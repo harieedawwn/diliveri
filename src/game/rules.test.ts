@@ -2,14 +2,19 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   calculateDeliveryResult,
+  calculateRunResult,
   computeImpactDamage,
   dampAngle,
   generateOrderOffers,
+  getReputationStage,
   wrapAnglePi,
 } from './rules';
 
 test('wrapAnglePi normalizes arbitrary angles to [-PI, PI]', () => {
-  assert.ok(Math.abs(wrapAnglePi(Math.PI * 3) - Math.PI) < 1e-6 || Math.abs(wrapAnglePi(Math.PI * 3) + Math.PI) < 1e-6);
+  assert.ok(
+    Math.abs(wrapAnglePi(Math.PI * 3) - Math.PI) < 1e-6 ||
+      Math.abs(wrapAnglePi(Math.PI * 3) + Math.PI) < 1e-6,
+  );
   assert.ok(Math.abs(wrapAnglePi(-Math.PI * 1.5) - Math.PI * 0.5) < 1e-6);
   assert.ok(Math.abs(wrapAnglePi(0.5) - 0.5) < 1e-6);
 });
@@ -18,19 +23,31 @@ test('dampAngle always rotates along the shortest arc across +/-PI seam', () => 
   const current = Math.PI - 0.1;
   const target = -Math.PI + 0.1;
   const next = dampAngle(current, target, 10, 0.05);
-  // Shortest arc moves from +3.04 across +PI toward -3.04 (so |next| should stay near PI, never pass near 0)
   assert.ok(Math.abs(next) > 2.9, `expected angle near +/-PI, got ${next}`);
 });
 
-test('generateOrderOffers returns 3 distinct orders and excludes recent template', () => {
-  const offers = generateOrderOffers(0);
-  assert.equal(offers.length, 3);
-  const ids = new Set(offers.map((o) => o.templateId));
-  assert.equal(ids.size, 3);
+test('generateOrderOffers stages normal orders early and introduces strange tags later', () => {
+  const stage0 = generateOrderOffers(0);
+  assert.equal(stage0.length, 4);
+  assert.equal(getReputationStage(0), 0);
+  assert.ok(
+    stage0.every((o) => o.minStage === 0),
+    'early shift should offer everyday Stage 0 orders',
+  );
 
-  const nextOffers = generateOrderOffers(1, offers[0].templateId);
-  assert.equal(nextOffers.length, 3);
-  assert.ok(nextOffers.every((o) => o.templateId !== offers[0].templateId));
+  const stage1 = generateOrderOffers(2, stage0[0].templateId);
+  assert.equal(stage1.length, 4);
+  assert.ok(stage1.every((o) => o.templateId !== stage0[0].templateId));
+  assert.ok(
+    stage1.some((o) => o.minStage >= 1),
+    'stage 1 should introduce strange cargo orders',
+  );
+
+  const stage2 = generateOrderOffers(5);
+  assert.ok(
+    stage2.some((o) => o.minStage === 2),
+    'stage 2 should surface surreal-calm orders',
+  );
 });
 
 test('computeImpactDamage ignores light bumps and scales hard impacts', () => {
@@ -53,24 +70,20 @@ test('calculateDeliveryResult awards intact bonus only above integrity threshold
   assert.equal(damaged.totalPay, damaged.basePay);
 });
 
-test('three consecutive deliveries accumulate earnings cleanly across distinct offers', () => {
-  let money = 0;
-  let completed = 0;
-  let lastTemplateId: string | undefined;
+test('calculateRunResult computes Tiền công, Thưởng giữ nguyên, Thưởng ghép đơn, and average Độ nguyên vẹn for multi-order runs', () => {
+  const offers = generateOrderOffers(2);
+  const runResult = calculateRunResult([
+    { order: offers[0], deliveredIntegrity: 100 },
+    { order: offers[1], deliveredIntegrity: 80 },
+    { order: offers[2], deliveredIntegrity: 96 },
+  ]);
 
-  for (let trip = 0; trip < 3; trip++) {
-    const offers = generateOrderOffers(completed, lastTemplateId);
-    assert.equal(offers.length, 3);
-    const chosen = offers[0];
-    if (lastTemplateId) {
-      assert.notEqual(chosen.templateId, lastTemplateId);
-    }
-    const result = calculateDeliveryResult(chosen, trip === 1 ? 82 : 100);
-    money += result.totalPay;
-    completed += 1;
-    lastTemplateId = chosen.templateId;
-  }
-
-  assert.equal(completed, 3);
-  assert.ok(money >= 80000, `expected accumulated pay >= 80000, got ${money}`);
+  assert.equal(runResult.items.length, 3);
+  assert.equal(runResult.comboBonus, 24000); // 2 extra orders * 12,000đ
+  assert.equal(runResult.integrity, Math.round((100 + 80 + 96) / 3));
+  assert.equal(runResult.intactBonus, offers[0].intactBonus + offers[2].intactBonus);
+  assert.equal(
+    runResult.totalPay,
+    runResult.basePay + runResult.intactBonus + runResult.comboBonus,
+  );
 });

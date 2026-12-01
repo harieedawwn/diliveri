@@ -1,12 +1,17 @@
 export type GamePhase = 'title' | 'playing' | 'paused' | 'result';
 
+export type ZoneId = 'neighbourhood' | 'flight_test';
+
+export type CourierGender = 'female' | 'male';
+
 export type DestinationId =
   | 'blue_gate'
   | 'corner_pottery'
   | 'alley_grocery'
   | 'courtyard_cafe'
   | 'tile_roof_house'
-  | 'repair_shop';
+  | 'repair_shop'
+  | 'sky_pad';
 
 export type CargoTagId =
   | 'weight_shift'
@@ -15,6 +20,10 @@ export type CargoTagId =
   | 'restless'
   | 'float_leak'
   | 'temp_spike';
+
+export type GearId = 'calming_spray' | 'anchor_strap' | 'shock_foam' | 'heat_sink';
+
+export type CargoHandleAction = 'pat' | 'vent';
 
 export type LocomotionId =
   | 'tier_0_foot'
@@ -35,30 +44,63 @@ export interface OrderOffer {
   destinationAddress: string;
   basePay: number;
   intactBonus: number;
+  weightKg: number;
   tags: CargoTagId[];
+  minStage: number;
+  handleAction: CargoHandleAction;
 }
 
-export interface ActiveDelivery {
+export type PackingSlotItem =
+  | { kind: 'order'; orderId: string }
+  | { kind: 'gear'; gearId: GearId };
+
+export interface ActiveParcel {
   order: OrderOffer;
-  pickedUp: boolean;
+  slotIndex: number; // 0..3 in 2x2 backpack grid
   integrity: number; // 0..100
+  delivered: boolean;
+  deliveredIntegrity: number;
+}
+
+export interface ActiveRun {
+  parcels: ActiveParcel[];
+  slots: Array<PackingSlotItem | null>; // length 4 for on-foot backpack
+  equippedGear: GearId[];
+  foamCharges: number; // absorbs 1 heavy impact per shock_foam slot
   startedAt: number;
 }
 
-export interface DeliveryResult {
+export interface OrderResultLine {
   order: OrderOffer;
   basePay: number;
   intactBonus: number;
+  integrity: number;
+  wasIntact: boolean;
+}
+
+export interface DeliveryResult {
+  /** Primary/first order kept for single-order compatibility */
+  order: OrderOffer;
+  /** Full per-order breakdown for single or multi-order runs */
+  items: OrderResultLine[];
+  basePay: number;
+  intactBonus: number;
+  comboBonus: number;
   totalPay: number;
   integrity: number;
   wasIntact: boolean;
 }
+
+export type QualityTier = 'low' | 'medium' | 'high';
+export type QualitySetting = 'auto' | QualityTier;
 
 export interface SaveDataV1 {
   version: 1;
   money: number;
   completedOrders: number;
   muted: boolean;
+  gender: CourierGender;
+  quality?: QualitySetting;
 }
 
 export interface PlayerInputFrame {
@@ -73,13 +115,16 @@ export interface PlayerInputFrame {
 }
 
 export interface ContextualPrompt {
-  type: 'pickup' | 'deliver' | 'orders';
+  type: 'pickup' | 'deliver' | 'orders' | 'handle';
   label: string;
   hint: string;
+  orderId?: string;
+  handleAction?: CargoHandleAction;
 }
 
 export interface DebugStats {
   fps: number;
   drawCalls: number;
   triangles: number;
+  quality: QualityTier;
 }

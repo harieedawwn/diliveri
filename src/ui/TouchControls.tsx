@@ -22,9 +22,11 @@ export function TouchControls() {
   const originRef = useRef({ x: 0, y: 0 });
 
   const prompt = useGameStore((s) => s.prompt);
+  const locomotionId = useGameStore((s) => s.locomotionId);
   const openOrderApp = useGameStore((s) => s.openOrderApp);
-  const pickupParcel = useGameStore((s) => s.pickupParcel);
-  const completeDelivery = useGameStore((s) => s.completeDelivery);
+  const deliverStop = useGameStore((s) => s.deliverStop);
+  const triggerCargoHandle = useGameStore((s) => s.triggerCargoHandle);
+  const isBioFlight = locomotionId === 'tier_6_bio';
 
   useEffect(() => {
     const check = () => {
@@ -51,7 +53,6 @@ export function TouchControls() {
     const ny = dist > 0.001 ? (dy / dist) * clamped : 0;
 
     setKnob({ x: nx, y: ny, active: true });
-    // Screen Y down is backward, screen Y up is forward (+moveY)
     inputManager.setTouchMove(nx / STICK_RADIUS, -ny / STICK_RADIUS);
   };
 
@@ -64,8 +65,8 @@ export function TouchControls() {
   const handleActionPress = () => {
     if (prompt) {
       if (prompt.type === 'orders') openOrderApp();
-      else if (prompt.type === 'pickup') pickupParcel();
-      else if (prompt.type === 'deliver') completeDelivery();
+      else if (prompt.type === 'deliver' && prompt.orderId) deliverStop(prompt.orderId);
+      else if (prompt.type === 'handle') triggerCargoHandle();
     } else {
       inputManager.triggerInteract();
     }
@@ -106,23 +107,24 @@ export function TouchControls() {
         }}
         onPointerCancel={resetStick}
         style={{ touchAction: 'none' }}
-        className="pointer-events-auto relative w-[112px] h-[112px] rounded-full bg-[#2b2726]/22 border-2 border-[#f6efe4]/55 flex items-center justify-center"
+        className="pointer-events-auto relative w-[112px] h-[112px] rounded-full bg-[#2c2a2e]/26 border-2 border-[#f7f1e6] flex items-center justify-center"
       >
         <div
           style={{
             transform: `translate3d(${knob.x}px, ${knob.y}px, 0) scale(${knob.active ? 0.96 : 1})`,
           }}
-          className="w-[46px] h-[46px] rounded-full bg-[#f6efe4]/92 border border-[#2b2726]/20 shadow-md transition-transform duration-75"
+          className="w-[46px] h-[46px] rounded-full bg-[#f7f1e6] border border-[#d6c8b6] shadow-md transition-transform duration-75"
         />
       </div>
 
-      {/* Right 3 Action Buttons (<= 3 buttons, >= 48px hit area) */}
+      {/* Right 3 Action Buttons (<= 3 buttons, >= 48px hit area, opaque warm-ivory) */}
       <div className="pointer-events-auto flex items-end gap-2.5">
         <button
           type="button"
           style={{ touchAction: 'none' }}
           onPointerDown={(e) => {
             e.stopPropagation();
+            e.currentTarget.setPointerCapture(e.pointerId);
             setSprinting(true);
             inputManager.setTouchSprint(true);
           }}
@@ -135,17 +137,13 @@ export function TouchControls() {
             setSprinting(false);
             inputManager.setTouchSprint(false);
           }}
-          onPointerLeave={() => {
-            setSprinting(false);
-            inputManager.setTouchSprint(false);
-          }}
-          className={`min-w-[54px] h-[54px] px-3 rounded-full font-semibold text-xs border shadow-md transition-transform duration-100 select-none ${
+          className={`min-w-[58px] h-[54px] px-3 rounded-full font-semibold text-xs border shadow-md transition-transform duration-100 select-none whitespace-nowrap ${
             sprinting
-              ? 'bg-[#df6b4e] text-[#fdf9f2] border-[#fdf9f2]/70 scale-[0.96]'
-              : 'bg-[#f6efe4]/90 text-[#2b2726] border-[#2b2726]/18'
+              ? 'bg-[#2c2a2e] text-[#fdf9f2] border-[#2c2a2e] scale-[0.97]'
+              : 'bg-[#f7f1e6] text-[#2c2a2e] border-[#d6c8b6]'
           }`}
         >
-          {VI.buttons.run}
+          {isBioFlight ? VI.buttons.dive : VI.buttons.run}
         </button>
 
         <button
@@ -153,6 +151,7 @@ export function TouchControls() {
           style={{ touchAction: 'none' }}
           onPointerDown={(e) => {
             e.stopPropagation();
+            e.currentTarget.setPointerCapture(e.pointerId);
             setJumping(true);
             inputManager.setTouchJump(true);
           }}
@@ -165,13 +164,13 @@ export function TouchControls() {
             setJumping(false);
             inputManager.setTouchJump(false);
           }}
-          className={`min-w-[56px] h-[56px] px-3 rounded-full font-semibold text-xs border shadow-md transition-transform duration-100 select-none ${
+          className={`min-w-[60px] h-[56px] px-3 rounded-full font-semibold text-xs border shadow-md transition-transform duration-100 select-none whitespace-nowrap ${
             jumping
-              ? 'bg-[#df6b4e] text-[#fdf9f2] border-[#fdf9f2]/70 scale-[0.96]'
-              : 'bg-[#f6efe4]/90 text-[#2b2726] border-[#2b2726]/18'
+              ? 'bg-[#2c2a2e] text-[#fdf9f2] border-[#2c2a2e] scale-[0.97]'
+              : 'bg-[#f7f1e6] text-[#2c2a2e] border-[#d6c8b6]'
           }`}
         >
-          {VI.buttons.jump}
+          {isBioFlight ? VI.buttons.flap : VI.buttons.jump}
         </button>
 
         <button
@@ -183,8 +182,8 @@ export function TouchControls() {
           }}
           className={`min-w-[64px] h-[64px] px-3 rounded-full font-semibold text-xs border shadow-md active:scale-[0.97] transition-transform duration-100 select-none ${
             prompt
-              ? 'bg-[#df6b4e] text-[#fdf9f2] border-[#fdf9f2]/80'
-              : 'bg-[#3b3e46]/88 text-[#f6efe4] border-[#f6efe4]/35'
+              ? 'bg-[#df6b4e] text-[#fdf9f2] border-[#ce5a3e]'
+              : 'bg-[#2c2a2e] text-[#fdf9f2] border-[#4b4540]'
           }`}
         >
           {actionLabel}

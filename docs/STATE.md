@@ -1,18 +1,26 @@
 # DILIVERI — Trạng thái dự án (STATE)
 
-## Hiện có (Bản chơi thử đầu tiên — Ca đi bộ)
-- **Kiến trúc nền tảng**: Đầy đủ cấu trúc thư mục (`game`, `locomotion`, `cargo`, `world`, `character`, `fx`, `audio`, `ui`, `config`, `content`), chuỗi ngôn ngữ độc quyền tại `src/content/vi.ts` chép nguyên văn từ `docs/bible.md`, thông số cảm giác tập trung tại `src/config/tuning.ts`, lưu trạng thái có phiên bản (`diliveri_save_v1`) trong `localStorage`.
-- **Khu phố chiều muộn (120 × 120 m)**: Hệ thống đường chính, ngõ hẻm tắt, vỉa hè bậc thấp, 28 ngôi nhà và cửa tiệm cách điệu (InstancedMesh), trạm Diliveri, tháp nước làm mốc định hướng, cây xanh, đèn đường, cột điện với dây võng, hàng rào/cổng khép kín rìa khu phố. Bầu trời hoàng hôn chuyển sắc khớp màu sương mù, một nguồn nắng đổ bóng bấm lưới texel tránh rung bóng.
-- **Nhân vật & Khăn choàng**: Mô hình shipper sau giao diện `CharacterRig` (áo kem viền san hô, mũ phẳng, tóc trắng, mặt nạ hai mắt sáng nhẹ, ba lô chở thùng hàng bật tắt theo trạng thái), chu kỳ đi/chạy đồng bộ bước chân, nghiêng vào cua, nén khi tiếp đất, và dải khăn choàng vật lý Verlet phản ứng với gió, vận tốc và cảnh báo va đập.
-- **Điều khiển & Camera**: `tier_0_foot` chạy theo bước vật lý cố định `1/60s` có nội suy khung hình, trèo vỉa hè mượt, trượt tường không giật, xoay hướng cung ngắn nhất. Camera góc nhìn thứ ba có độ trễ, kéo xoay bằng chuột/chạm, tự căn lại nhẹ sau lưng, tự thu gần khi gặp tường nhà, mở FOV theo tốc độ và rung chấn tắt dần (`trauma²`).
-- **Vòng lặp giao hàng**: Màn hình mở đầu ("Vào ca") → Ứng dụng đơn hàng Diliveri trên điện thoại (3 đơn, ghi chú đời thường, "Nhận đơn") → Lấy hàng tại trạm → Đi theo bản đồ nhỏ và cột sáng định hướng tới 6 điểm giao → "Bàn giao" → Tổng kết ("Tiền công", "Thưởng giữ nguyên", "Độ nguyên vẹn", "Nhận chuyến tiếp").
-- **Tiện ích**: Điều khiển cảm ứng ngang cho điện thoại (joystick trái + 3 nút phải), tạm dừng ("Nghỉ ca", bật/tắt âm thanh), âm thanh tổng hợp WebAudio tắt mặc định tới lần chạm đầu, bảng `?debug` tải lười hiển thị FPS, lệnh vẽ, tam giác và thanh trượt gắn trực tiếp vào `tuning.ts`.
+## Hiện có (Nguyên mẫu bay `tier_6_bio` tại Bãi thử bay + Hệ thống kiện hàng & khu phố)
+- **Nguyên mẫu bay `tier_6_bio` (`src/locomotion/flight.ts`, `src/world/FlightTestZone.tsx`, `src/world/flightZoneData.ts`)**:
+  - Mở khóa thử nghiệm riêng từ bảng **`?debug` → `Bãi thử bay`** (có nút `Về khu phố` và `Bay lại`).
+  - **Không gian thử bay**: quần đảo đá lơ lửng trên biển mây nắng chiều cao và sáng hơn khu phố, có 3 vòm đá tự nhiên, 6 cột khí ấm bốc lên (hạt bụi vàng xoắn + vòng khí mờ), 6 vòng bay trên cao, sàn gỗ xuất phát ở đảo thấp và bãi đáp + cửa bàn giao **Trạm gió đỉnh tháp** trên đảo cao.
+  - **Biến hình khăn thành cánh (`src/character/CourierRig.ts`, `src/fx/ScarfRibbon.ts`)**: nhảy + giữ `Space` trên không sẽ bung đôi cánh lông phát sáng ấm từ vai trong ~0,4 giây theo lò xo có độ vọt nhẹ; tiếp đất tự khép mượt về khăn choàng, tách lớp chiều sâu + `polygonOffset` không nháy mặt, không cắt đột ngột.
+  - **Mô hình bay hai nhịp (`src/locomotion/flight.ts`)**:
+    - *Bay êm*: lượn hạ chậm, nghiêng cánh ôm cua nhạy tức thì, vào cột khí ấm tự nâng độ cao không cần bấm và hồi năng lượng khăn.
+    - *Bay nhanh*: giữ `Shift` / `Bổ nhào` để khép cánh lao xuống tích tốc độ, nhả ra để bung cánh chuyển hóa động năng thành cú vọt tiến + vút lên; bay sát vách đá hoặc cắt qua biển mây cộng tốc độ lướt gió (`skim`).
+    - *Đập cánh & Khăn đo năng lượng*: nhấn `Space` / `Đập cánh` để đẩy lên tốn năng lượng khăn; độ dài và độ sáng của dải khăn choàng hiển thị trực tiếp mức năng lượng (không cần thanh HUD).
+    - *Hạ cánh & Đơn thử dễ vỡ*: mang kiện **Hộp mẫu thủy tinh tầng cao** (`fragile`) từ đảo thấp lên đảo cao; kéo cần về sau để hãm cánh tiếp đất êm giúp kiện nguyên vẹn, lao mạnh sẽ nứt hàng.
+  - **Cảm giác bay & Điều khiển cảm ứng (`src/fx/CameraRig.tsx`, `src/fx/SpeedLines.ts`, `src/audio/sound.ts`, `src/ui/TouchControls.tsx`, `src/config/tuning.ts`)**:
+    - Tiếng gió liên tục đổi tần số theo tốc độ/bổ nhào/cột khí ấm, cộng thêm âm bung cánh, đập cánh, khép cánh và chuông vòng bay; FOV nới theo tốc độ, vệt gió viền màn hình khi bay nhanh, camera lùi nhẹ nhìn đón hướng bay.
+    - Điều khiển cảm ứng giữ gọn cần trái + 3 nút phải (`Bổ nhào`, `Đập cánh`, `Xử lý` / `Bàn giao`), vừa vặn ở màn ngang `800×360`. Toàn bộ thông số bay nằm trong `src/config/tuning.ts` và chỉnh trực tiếp trên bảng `?debug`.
+- **Hệ thống kiện hàng dị, đồ nghề & Khu phố đi bộ**:
+  - Đủ 6 thuộc tính kiện hàng (`weight_shift`, `fragile`, `keep_moving`, `restless`, `float_leak`, `temp_spike`), 4 đồ nghề 2×2 tại màn hình **Xếp lên khoang**, chuyến ghép 1–4 đơn, ánh sáng chiều muộn khóa thị giác và 3 mức đồ họa (`Thấp / Vừa / Cao`).
 
 ## Bước tiếp theo
-- Mở rộng bộ thuộc tính kiện hàng (`src/cargo/`) và đồ nghề ứng biến (`calming_spray`, `anchor_strap`, `shock_foam`, `heat_sink`).
-- Bổ sung phương tiện tiếp theo (`tier_1_bike` — Xe đạp khung thép) và mở rộng quận lân cận.
-- Nâng cấp mô hình nhân vật GLB thay thế `CourierRig` qua giao diện `CharacterRig`.
+- Xây dựng chuỗi phương tiện trung gian (`tier_1_bike` → `tier_2_moto` → `tier_3_van` → `tier_4_gravboots` → `tier_5_mech`) theo chung giao diện `LocomotionMode`.
+- Mở rộng dần các quận lân cận và tuyến leo tầng mây để mở khóa tự nhiên `tier_6_bio` ở cuối tiến trình.
+- Thay âm thanh tổng hợp WebAudio bằng tệp âm thanh thu sẵn khi chốt bộ tiếng.
 
 ## Vấn đề đã biết
-- Chưa có thuộc tính hàng dị (bản hiện tại chỉ chạy kiện hàng thường để khóa cảm giác đi bộ và vòng lặp lõi).
-- Âm thanh đang tổng hợp bằng WebAudio cho tới khi bổ sung tệp âm thanh thu sẵn.
+- Âm thanh (kể cả tiếng gió và đập cánh) hiện vẫn tổng hợp bằng WebAudio chưa có tệp thu sẵn.
+- Trên trình duyệt không có GPU phần cứng (software WebGL), hậu kỳ bloom tự tắt để giữ khung hình ổn định.

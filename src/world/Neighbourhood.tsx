@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { useGameStore } from '../game/store';
+import { runtimeState, useGameStore } from '../game/store';
+import { applyVerticalGradient, createSoftRadialTexture } from './geometryHelpers';
 import { createWorldMaterials } from './materials';
 import {
   BUILDINGS,
@@ -20,61 +22,284 @@ import {
 const _dummy = new THREE.Object3D();
 const _color = new THREE.Color();
 
+// Handcrafted potted plant spots along storefronts, alley entrances, and plazas
+const PLANTERS: Array<{ x: number; z: number; flowerColor: string }> = [
+  { x: -11.5, z: 3.1, flowerColor: '#e67d62' },
+  { x: -11.5, z: 8.9, flowerColor: '#f2b866' },
+  { x: 11.7, z: -8.6, flowerColor: '#e87a5e' },
+  { x: 11.7, z: -16.2, flowerColor: '#f4c57a' },
+  { x: -6.4, z: -8.6, flowerColor: '#e4856e' },
+  { x: 6.8, z: 8.2, flowerColor: '#f2be6b' },
+  { x: -13.6, z: -31.8, flowerColor: '#d9697b' },
+  { x: -7.5, z: -31.8, flowerColor: '#d9697b' },
+  { x: -25.8, z: 23.6, flowerColor: '#e67d62' },
+  { x: -25.8, z: 31.4, flowerColor: '#f3be68' },
+  { x: 31.3, z: 7.8, flowerColor: '#e5865a' },
+  { x: 31.3, z: 15.2, flowerColor: '#f0bc69' },
+  { x: 8.2, z: 32.0, flowerColor: '#df7862' },
+  { x: 14.8, z: 32.0, flowerColor: '#f2c170' },
+  { x: 30.2, z: -25.0, flowerColor: '#e38063' },
+  { x: 30.2, z: -32.0, flowerColor: '#f0b866' },
+];
+
+// Alley & courtyard string-lantern spans (pair of 3D endpoints)
+const LANTERN_SPANS: Array<[[number, number, number], [number, number, number]]> = [
+  [[-11.8, 3.6, 8.8], [-6.6, 4.4, 15.2]],
+  [[-14.2, 4.4, -12.5], [-20.4, 4.4, -12.5]],
+  [[-14.2, 4.4, -26.5], [-20.4, 4.4, -26.5]],
+  [[14.8, 4.3, 12.0], [22.0, 4.3, 11.5]],
+  [[14.8, 4.3, 27.5], [22.0, 4.3, 27.5]],
+  [[-25.1, 3.8, 24.5], [-29.0, 4.4, 21.8]],
+];
+
+const BOLLARDS: Array<[number, number]> = [
+  [-6.2, -6.2], [-6.2, -7.8], [-7.8, -6.2],
+  [6.2, -6.2], [6.2, -7.8], [7.8, -6.2],
+  [-6.2, 6.2], [-7.8, 6.2],
+  [6.2, 6.2], [6.2, 7.8], [7.8, 6.2],
+];
+
+const BENCHES: Array<{ x: number; z: number; rotY: number }> = [
+  { x: -9.8, z: 12.2, rotY: Math.PI },
+  { x: 9.2, z: -7.0, rotY: 0 },
+  { x: -23.0, z: 6.8, rotY: Math.PI },
+  { x: 18.5, z: -33.2, rotY: 0 },
+  { x: -16.5, z: 32.8, rotY: Math.PI },
+];
+
+interface AoPadSpec {
+  x: number;
+  y: number;
+  z: number;
+  sx: number;
+  sz: number;
+}
+
 /**
- * Stylized 120x120m late-afternoon Vietnamese neighbourhood.
- * Uses InstancedMesh and merged geometry to stay well under 80 draw calls on phones.
+ * Rich, stylized 120x120m Vietnamese late-afternoon neighbourhood.
+ * Consistent soft high-roughness PBR materials, baked vertical vertex-color gradients,
+ * rounded bevels on architecture & props, instanced ground contact AO pads, and
+ * distant horizon town silhouettes fading seamlessly into the afternoon fog.
  */
 export function Neighbourhood() {
   const { gl } = useThree();
+  const effectiveQuality = useGameStore((s) => s.effectiveQuality);
   const materials = useMemo(
     () => createWorldMaterials(gl.capabilities.getMaxAnisotropy()),
     [gl],
   );
 
-  // Refs for instanced meshes
+  // Building instanced meshes
+  const buildingPlinthRef = useRef<THREE.InstancedMesh>(null);
   const buildingBodyRef = useRef<THREE.InstancedMesh>(null);
   const buildingParapetRef = useRef<THREE.InstancedMesh>(null);
   const pitchedRoofRef = useRef<THREE.InstancedMesh>(null);
   const trimBandRef = useRef<THREE.InstancedMesh>(null);
+  const doorFrameRef = useRef<THREE.InstancedMesh>(null);
   const doorRef = useRef<THREE.InstancedMesh>(null);
   const windowRef = useRef<THREE.InstancedMesh>(null);
+  const shutterRef = useRef<THREE.InstancedMesh>(null);
+  const balconySlabRef = useRef<THREE.InstancedMesh>(null);
+  const balconyRailRef = useRef<THREE.InstancedMesh>(null);
   const awningRef = useRef<THREE.InstancedMesh>(null);
   const waterTankRef = useRef<THREE.InstancedMesh>(null);
+  const acUnitRef = useRef<THREE.InstancedMesh>(null);
 
+  // Ground contact AO pads (1 single draw call for all buildings, trees, planters, benches & poles)
+  const groundAoRef = useRef<THREE.InstancedMesh>(null);
+
+  // Foliage & street props instanced meshes
   const treeTrunkRef = useRef<THREE.InstancedMesh>(null);
   const treeCrownLowerRef = useRef<THREE.InstancedMesh>(null);
   const treeCrownUpperRef = useRef<THREE.InstancedMesh>(null);
+  const treeCrownSideRef = useRef<THREE.InstancedMesh>(null);
+
+  const planterPotRef = useRef<THREE.InstancedMesh>(null);
+  const planterBushRef = useRef<THREE.InstancedMesh>(null);
+  const planterFlowerRef = useRef<THREE.InstancedMesh>(null);
+  const lanternOrbRef = useRef<THREE.InstancedMesh>(null);
+  const bollardRef = useRef<THREE.InstancedMesh>(null);
+  const benchSeatRef = useRef<THREE.InstancedMesh>(null);
+  const benchBackRef = useRef<THREE.InstancedMesh>(null);
 
   const lampPostRef = useRef<THREE.InstancedMesh>(null);
   const lampHeadRef = useRef<THREE.InstancedMesh>(null);
   const poleRef = useRef<THREE.InstancedMesh>(null);
   const poleCrossbarRef = useRef<THREE.InstancedMesh>(null);
 
-  // Beacon marker for active pickup/destination (toggled via visible, never unmounted)
+  // Floating golden dust motes & active target beacon
+  const dustPointsRef = useRef<THREE.Points>(null);
   const beaconGroupRef = useRef<THREE.Group>(null);
   const beaconRingRef = useRef<THREE.Mesh>(null);
   const beaconBeamRef = useRef<THREE.Mesh>(null);
   const beaconMatRef = useRef<THREE.MeshBasicMaterial>(null);
 
-  const activeDelivery = useGameStore((s) => s.activeDelivery);
+  const activeRun = useGameStore((s) => s.activeRun);
 
-  // Derived counts for instanced meshes
-  const pitchedBuildings = useMemo(
-    () => BUILDINGS.filter((b) => b.roofType === 'pitched'),
-    [],
-  );
-  const awningBuildings = useMemo(
-    () => BUILDINGS.filter((b) => b.hasAwning),
-    [],
-  );
-  const tankBuildings = useMemo(
-    () => BUILDINGS.filter((b) => b.hasWaterTank),
+  const pitchedBuildings = useMemo(() => BUILDINGS.filter((b) => b.roofType === 'pitched'), []);
+  const awningBuildings = useMemo(() => BUILDINGS.filter((b) => b.hasAwning), []);
+  const tankBuildings = useMemo(() => BUILDINGS.filter((b) => b.hasWaterTank), []);
+  const balconyBuildings = useMemo(
+    () => BUILDINGS.filter((b) => b.h >= 6.4 && b.id !== 'depot_booth'),
     [],
   );
 
-  // Precompute all window placements (2-4 clean stylized windows per building)
+  // Shared rounded & vertex-gradient baked geometries (eliminates raw sharp boxes!)
+  const sharedGeos = useMemo(() => {
+    const roundedWall = applyVerticalGradient(
+      new RoundedBoxGeometry(1, 1, 1, 1, 0.045),
+      '#d9cbbe',
+      '#ffffff',
+      0.85,
+    );
+    const roundedPlinth = applyVerticalGradient(
+      new RoundedBoxGeometry(1, 1, 1, 1, 0.06),
+      '#cbb9a7',
+      '#f7efe6',
+      0.8,
+    );
+    const roundedParapet = applyVerticalGradient(
+      new RoundedBoxGeometry(1, 1, 1, 1, 0.08),
+      '#e2d2c3',
+      '#ffffff',
+      0.7,
+    );
+    const roundedTrim = applyVerticalGradient(
+      new RoundedBoxGeometry(1, 1, 1, 1, 0.09),
+      '#e5d9cc',
+      '#ffffff',
+      0.7,
+    );
+    const roundedProp = applyVerticalGradient(
+      new RoundedBoxGeometry(1, 1, 1, 1, 0.09),
+      '#dfd1c3',
+      '#ffffff',
+      0.8,
+    );
+    const roundedClean = new RoundedBoxGeometry(1, 1, 1, 1, 0.08);
+    const pitchedRoof = applyVerticalGradient(
+      new THREE.ConeGeometry(1, 1, 4),
+      '#d8c3b2',
+      '#ffffff',
+      0.75,
+    );
+    const treeTrunk = applyVerticalGradient(
+      new THREE.CylinderGeometry(0.45, 0.68, 1, 8),
+      '#b8a290',
+      '#f8eee4',
+      0.75,
+    );
+    const treeFoliage = applyVerticalGradient(
+      new THREE.DodecahedronGeometry(1, 1),
+      '#c2b8a3',
+      '#ffffff',
+      0.75,
+    );
+    const planterPot = applyVerticalGradient(
+      new THREE.CylinderGeometry(1, 0.72, 1, 10),
+      '#c5a594',
+      '#ffffff',
+      0.8,
+    );
+    const waterTowerTank = applyVerticalGradient(
+      new THREE.CylinderGeometry(2.35, 2.35, 3.8, 18),
+      '#d5c7b8',
+      '#ffffff',
+      0.8,
+    );
+    const waterTowerBand = applyVerticalGradient(
+      new THREE.CylinderGeometry(2.41, 2.41, 0.72, 18),
+      '#d4b4a2',
+      '#ffffff',
+      0.8,
+    );
+    const waterTowerRoof = applyVerticalGradient(
+      new THREE.ConeGeometry(2.55, 1.5, 18),
+      '#d9c1ae',
+      '#ffffff',
+      0.7,
+    );
+    const cafeTableTop = applyVerticalGradient(
+      new THREE.CylinderGeometry(0.42, 0.42, 0.06, 14),
+      '#d8c8b9',
+      '#ffffff',
+      0.7,
+    );
+    const cafeStool = applyVerticalGradient(
+      new THREE.CylinderGeometry(0.19, 0.16, 0.36, 10),
+      '#c6a897',
+      '#ffffff',
+      0.75,
+    );
+    const groundAoPlane = new THREE.PlaneGeometry(1, 1);
+    groundAoPlane.rotateX(-Math.PI / 2);
+
+    const pollenSprite = createSoftRadialTexture(
+      'rgba(255, 240, 198, 0.92)',
+      'rgba(255, 224, 162, 0.35)',
+      'rgba(255, 212, 145, 0.0)',
+      32,
+    );
+
+    return {
+      roundedWall,
+      roundedPlinth,
+      roundedParapet,
+      roundedTrim,
+      roundedProp,
+      roundedClean,
+      pitchedRoof,
+      treeTrunk,
+      treeFoliage,
+      planterPot,
+      waterTowerTank,
+      waterTowerBand,
+      waterTowerRoof,
+      cafeTableTop,
+      cafeStool,
+      groundAoPlane,
+      pollenSprite,
+    };
+  }, []);
+
+  // Precompute ground contact AO pad placements under all major buildings & street props
+  const aoPads = useMemo<AoPadSpec[]>(() => {
+    const pads: AoPadSpec[] = [];
+    for (const b of BUILDINGS) {
+      pads.push({ x: b.x, y: 0.172, z: b.z, sx: b.w * 1.24, sz: b.d * 1.24 });
+    }
+    for (const t of TREES) {
+      const sc = t.scale ?? 1;
+      pads.push({ x: t.x, y: 0.174, z: t.z, sx: 2.8 * sc, sz: 2.8 * sc });
+    }
+    for (const p of PLANTERS) {
+      pads.push({ x: p.x, y: 0.175, z: p.z, sx: 1.05, sz: 1.05 });
+    }
+    for (const b of BENCHES) {
+      pads.push({ x: b.x, y: 0.174, z: b.z, sx: 2.1, sz: 1.05 });
+    }
+    for (const [bx, bz] of BOLLARDS) {
+      pads.push({ x: bx, y: 0.175, z: bz, sx: 0.62, sz: 0.62 });
+    }
+    for (const l of STREET_LAMPS) {
+      pads.push({ x: l.x, y: 0.175, z: l.z, sx: 0.78, sz: 0.78 });
+    }
+    pads.push({ x: LANDMARK_TOWER.x, y: 0.03, z: LANDMARK_TOWER.z, sx: 5.2, sz: 5.2 });
+    return pads;
+  }, []);
+
+  // Precompute window & shutter placements
   const windowPlacements = useMemo(() => {
-    const list: Array<{ x: number; y: number; z: number; rotY: number; w: number; h: number }> = [];
+    const list: Array<{
+      x: number;
+      y: number;
+      z: number;
+      rotY: number;
+      nx: number;
+      nz: number;
+      tx: number;
+      tz: number;
+    }> = [];
     for (const b of BUILDINGS) {
       if (b.id === 'depot_booth') continue;
       const rotY =
@@ -88,18 +313,20 @@ export function Neighbourhood() {
 
       const floors = b.h >= 7.2 ? 2 : 1;
       for (let f = 0; f < floors; f++) {
-        const y = 3.55 + f * 2.55;
-        if (y + 0.8 > b.h) continue;
+        const y = 3.6 + f * 2.55;
+        if (y + 0.85 > b.h) continue;
         const cols = span >= 11 ? 3 : 2;
         for (let c = 0; c < cols; c++) {
-          const offset = ((c + 0.5) / cols - 0.5) * (span * 0.64);
+          const offset = ((c + 0.5) / cols - 0.5) * (span * 0.62);
           list.push({
             x: b.x + nx * faceDist + tx * offset,
             y,
             z: b.z + nz * faceDist + tz * offset,
             rotY,
-            w: 1.25,
-            h: 1.2,
+            nx,
+            nz,
+            tx,
+            tz,
           });
         }
       }
@@ -107,7 +334,25 @@ export function Neighbourhood() {
     return list;
   }, []);
 
-  // Merge all sagging power wires into a SINGLE BufferGeometry (1 draw call!)
+  // Precompute hanging warm string-lantern orb positions
+  const lanternOrbs = useMemo(() => {
+    const orbs: Array<[number, number, number]> = [];
+    for (const [a, b] of LANTERN_SPANS) {
+      const count = 5;
+      for (let i = 1; i <= count; i++) {
+        const t = i / (count + 1);
+        const sag = Math.sin(t * Math.PI) * 0.48;
+        orbs.push([
+          a[0] + (b[0] - a[0]) * t,
+          a[1] + (b[1] - a[1]) * t - sag,
+          a[2] + (b[2] - a[2]) * t,
+        ]);
+      }
+    }
+    return orbs;
+  }, []);
+
+  // Merge all overhead power wires AND lantern strings into 1 single draw call
   const mergedWiresGeo = useMemo(() => {
     const parts: THREE.BufferGeometry[] = [];
     for (const [ia, ib] of WIRE_PAIRS) {
@@ -122,20 +367,26 @@ export function Neighbourhood() {
 
         const p0 = new THREE.Vector3(a.x + px, 6.25, a.z + pz);
         const p2 = new THREE.Vector3(b.x + px, 6.25, b.z + pz);
-        const mid = new THREE.Vector3((p0.x + p2.x) * 0.5, 5.45, (p0.z + p2.z) * 0.5);
+        const mid = new THREE.Vector3((p0.x + p2.x) * 0.5, 5.42, (p0.z + p2.z) * 0.5);
         const curve = new THREE.QuadraticBezierCurve3(p0, mid, p2);
-        parts.push(new THREE.TubeGeometry(curve, 12, 0.024, 5, false));
+        parts.push(new THREE.TubeGeometry(curve, 12, 0.022, 5, false));
       }
+    }
+    for (const [a, b] of LANTERN_SPANS) {
+      const p0 = new THREE.Vector3(a[0], a[1], a[2]);
+      const p2 = new THREE.Vector3(b[0], b[1], b[2]);
+      const mid = new THREE.Vector3((a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5 - 0.52, (a[2] + b[2]) * 0.5);
+      const curve = new THREE.QuadraticBezierCurve3(p0, mid, p2);
+      parts.push(new THREE.TubeGeometry(curve, 10, 0.015, 4, false));
     }
     const merged = mergeGeometries(parts, false);
     for (const p of parts) p.dispose();
     return merged;
   }, []);
 
-  // Merge road dashes into a single geometry (1 draw call, zero Z-fighting at y = 0.045)
+  // Merge road dashes & crosswalks into 1 draw call (disjoint height y = 0.045)
   const mergedRoadDashesGeo = useMemo(() => {
     const parts: THREE.BufferGeometry[] = [];
-    // N-S main avenue dashes
     for (let z = -42; z <= 42; z += 5.5) {
       if (Math.abs(z) < 7) continue;
       const g = new THREE.PlaneGeometry(0.24, 2.6);
@@ -143,7 +394,6 @@ export function Neighbourhood() {
       g.translate(0, 0.045, z);
       parts.push(g);
     }
-    // E-W main avenue dashes
     for (let x = -42; x <= 42; x += 5.5) {
       if (Math.abs(x) < 7) continue;
       const g = new THREE.PlaneGeometry(2.6, 0.24);
@@ -151,7 +401,6 @@ export function Neighbourhood() {
       g.translate(x, 0.045, 0);
       parts.push(g);
     }
-    // Crosswalk bars at the main intersection
     for (let i = -3; i <= 3; i++) {
       const offset = i * 1.15;
       for (const side of [-6.8, 6.8]) {
@@ -171,64 +420,181 @@ export function Neighbourhood() {
     return merged;
   }, []);
 
-  // Populate all static InstancedMeshes once on mount
+  // Sculpted ceramic vase geometry for Tiệm gốm góc ngã tư vignette
+  const ceramicVaseGeo = useMemo(() => {
+    const pts = [
+      new THREE.Vector2(0.0, 0.0),
+      new THREE.Vector2(0.14, 0.0),
+      new THREE.Vector2(0.2, 0.18),
+      new THREE.Vector2(0.18, 0.36),
+      new THREE.Vector2(0.09, 0.48),
+      new THREE.Vector2(0.12, 0.56),
+      new THREE.Vector2(0.08, 0.56),
+    ];
+    return new THREE.LatheGeometry(pts, 14);
+  }, []);
+
+  // Soft distant silhouette hills framing the golden-hour horizon
+  const distantHillsGeo = useMemo(() => {
+    const parts: THREE.BufferGeometry[] = [];
+    const hills: Array<[number, number, number, number]> = [
+      [-92, -92, 46, 20],
+      [-22, -104, 54, 24],
+      [52, -96, 48, 18],
+      [98, -32, 46, 21],
+      [98, 44, 52, 19],
+      [26, 102, 56, 22],
+      [-48, 98, 48, 18],
+      [-100, 16, 46, 20],
+    ];
+    for (const [hx, hz, r, h] of hills) {
+      const g = new THREE.SphereGeometry(r, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.5);
+      g.scale(1.22, h / r, 1.0);
+      g.translate(hx, -1.5, hz);
+      parts.push(applyVerticalGradient(g, '#b99c88', '#efe0cf', 0.85));
+    }
+    const merged = mergeGeometries(parts, false);
+    for (const p of parts) p.dispose();
+    return merged;
+  }, []);
+
+  // Distant neighbourhood skyline silhouettes beyond the perimeter walls (1 draw call!)
+  const distantTownGeo = useMemo(() => {
+    const parts: THREE.BufferGeometry[] = [];
+    let seed = 7171;
+    const rnd = () => {
+      seed = (seed * 16807) % 2147483647;
+      return (seed - 1) / 2147483646;
+    };
+    const ringCount = 30;
+    for (let i = 0; i < ringCount; i++) {
+      const angle = (i / ringCount) * Math.PI * 2 + (rnd() - 0.5) * 0.08;
+      const dist = 64 + rnd() * 24;
+      const bx = Math.cos(angle) * dist;
+      const bz = Math.sin(angle) * dist;
+      const w = 6 + rnd() * 7;
+      const d = 5 + rnd() * 6;
+      const h = 7 + rnd() * 14;
+
+      const block = new RoundedBoxGeometry(w, h, d, 1, 0.35);
+      block.rotateY(angle + (rnd() - 0.5) * 0.4);
+      block.translate(bx, h * 0.5 - 0.5, bz);
+      parts.push(applyVerticalGradient(block, '#a99180', '#e8d7c5', 0.85));
+
+      // Occasional distant pitched roof or rooftop tower silhouette
+      if (i % 3 === 0) {
+        const rawCap = new THREE.ConeGeometry(Math.max(w, d) * 0.62, 3.2, 4);
+        const cap = rawCap.toNonIndexed();
+        rawCap.dispose();
+        cap.rotateY(angle + Math.PI * 0.25);
+        cap.translate(bx, h + 1.0, bz);
+        parts.push(applyVerticalGradient(cap, '#c4a691', '#efe0cf', 0.8));
+      }
+    }
+    const merged = mergeGeometries(parts, false);
+    for (const p of parts) p.dispose();
+    return merged;
+  }, []);
+
+  // Floating golden afternoon sunlit pollen motes (1 draw call!)
+  const dustMotesGeo = useMemo(() => {
+    const count = 90;
+    const arr = new Float32Array(count * 3);
+    let seed = 9001;
+    const rnd = () => {
+      seed = (seed * 16807) % 2147483647;
+      return (seed - 1) / 2147483646;
+    };
+    for (let i = 0; i < count; i++) {
+      arr[i * 3 + 0] = (rnd() - 0.5) * 84;
+      arr[i * 3 + 1] = 0.8 + rnd() * 7.5;
+      arr[i * 3 + 2] = (rnd() - 0.5) * 84;
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(arr, 3));
+    return g;
+  }, []);
+
+  // Populate all static InstancedMeshes once
   useEffect(() => {
-    // 1. Buildings: bodies, roof parapets, trim bands, doors
+    // 0. Ground Contact AO pads
+    if (groundAoRef.current) {
+      aoPads.forEach((p, i) => {
+        _dummy.position.set(p.x, p.y, p.z);
+        _dummy.rotation.set(0, 0, 0);
+        _dummy.scale.set(p.sx, 1, p.sz);
+        _dummy.updateMatrix();
+        groundAoRef.current!.setMatrixAt(i, _dummy.matrix);
+      });
+      groundAoRef.current.instanceMatrix.needsUpdate = true;
+      groundAoRef.current.computeBoundingSphere();
+    }
+
+    // 1. Buildings: plinths, bodies, parapets, trims, door frames, doors
     if (
+      buildingPlinthRef.current &&
       buildingBodyRef.current &&
       buildingParapetRef.current &&
       trimBandRef.current &&
+      doorFrameRef.current &&
       doorRef.current
     ) {
       BUILDINGS.forEach((b, i) => {
-        // Main body (bottom flush at y = 0.02)
-        _dummy.position.set(b.x, b.h * 0.5, b.z);
+        _dummy.position.set(b.x, 0.36, b.z);
         _dummy.rotation.set(0, 0, 0);
+        _dummy.scale.set(b.w + 0.14, 0.72, b.d + 0.14);
+        _dummy.updateMatrix();
+        buildingPlinthRef.current!.setMatrixAt(i, _dummy.matrix);
+
+        _dummy.position.set(b.x, b.h * 0.5, b.z);
         _dummy.scale.set(b.w, b.h, b.d);
         _dummy.updateMatrix();
         buildingBodyRef.current!.setMatrixAt(i, _dummy.matrix);
         _color.set(b.wallColor);
         buildingBodyRef.current!.setColorAt(i, _color);
 
-        // Roof cornice / parapet cap
-        _dummy.position.set(b.x, b.h + 0.16, b.z);
-        _dummy.rotation.set(0, 0, 0);
-        _dummy.scale.set(b.w + 0.24, 0.34, b.d + 0.24);
+        _dummy.position.set(b.x, b.h + 0.18, b.z);
+        _dummy.scale.set(b.w + 0.32, 0.38, b.d + 0.32);
         _dummy.updateMatrix();
         buildingParapetRef.current!.setMatrixAt(i, _dummy.matrix);
         _color.set(b.roofColor);
         buildingParapetRef.current!.setColorAt(i, _color);
 
-        // Architectural mid-level trim band
-        _dummy.position.set(b.x, Math.min(2.7, b.h * 0.45), b.z);
-        _dummy.scale.set(b.w + 0.12, 0.2, b.d + 0.12);
+        _dummy.position.set(b.x, Math.min(2.75, b.h * 0.45), b.z);
+        _dummy.scale.set(b.w + 0.16, 0.22, b.d + 0.16);
         _dummy.updateMatrix();
         trimBandRef.current!.setMatrixAt(i, _dummy.matrix);
         _color.set(b.trimColor);
         trimBandRef.current!.setColorAt(i, _color);
 
-        // Front doorway facing the street/alley
         const rotY =
           b.facing === 'N' ? Math.PI : b.facing === 'S' ? 0 : b.facing === 'E' ? Math.PI / 2 : -Math.PI / 2;
         const nx = b.facing === 'E' ? 1 : b.facing === 'W' ? -1 : 0;
         const nz = b.facing === 'S' ? 1 : b.facing === 'N' ? -1 : 0;
         const faceDist = b.facing === 'N' || b.facing === 'S' ? b.d * 0.5 + 0.04 : b.w * 0.5 + 0.04;
-        const doorW = b.isShop ? 2.4 : 1.55;
-        const doorH = b.isShop ? 2.35 : 2.25;
+        const doorW = b.isShop ? 2.45 : 1.55;
+        const doorH = b.isShop ? 2.4 : 2.3;
 
-        _dummy.position.set(b.x + nx * faceDist, 0.16 + doorH * 0.5, b.z + nz * faceDist);
+        _dummy.position.set(b.x + nx * (faceDist - 0.01), 0.16 + doorH * 0.5 + 0.06, b.z + nz * (faceDist - 0.01));
         _dummy.rotation.set(0, rotY, 0);
-        _dummy.scale.set(doorW, doorH, 0.14);
+        _dummy.scale.set(doorW + 0.26, doorH + 0.16, 0.18);
+        _dummy.updateMatrix();
+        doorFrameRef.current!.setMatrixAt(i, _dummy.matrix);
+
+        _dummy.position.set(b.x + nx * (faceDist + 0.04), 0.16 + doorH * 0.5, b.z + nz * (faceDist + 0.04));
+        _dummy.scale.set(doorW, doorH, 0.12);
         _dummy.updateMatrix();
         doorRef.current!.setMatrixAt(i, _dummy.matrix);
-        _color.set(b.doorColor ?? '#5b4b40');
+        _color.set(b.doorColor ?? '#5f4b3e');
         doorRef.current!.setColorAt(i, _color);
       });
 
       for (const m of [
+        buildingPlinthRef.current,
         buildingBodyRef.current,
         buildingParapetRef.current,
         trimBandRef.current,
+        doorFrameRef.current,
         doorRef.current,
       ]) {
         m.instanceMatrix.needsUpdate = true;
@@ -237,13 +603,13 @@ export function Neighbourhood() {
       }
     }
 
-    // 2. Pitched roofs
+    // 2. Pitched tiled roofs
     if (pitchedRoofRef.current) {
       pitchedBuildings.forEach((b, i) => {
-        _dummy.position.set(b.x, b.h + 1.05, b.z);
+        _dummy.position.set(b.x, b.h + 1.1, b.z);
         _dummy.rotation.set(0, Math.PI * 0.25, 0);
-        const radius = Math.max(b.w, b.d) * 0.74;
-        _dummy.scale.set(radius, 1.8, radius);
+        const radius = Math.max(b.w, b.d) * 0.76;
+        _dummy.scale.set(radius, 1.9, radius);
         _dummy.updateMatrix();
         pitchedRoofRef.current!.setMatrixAt(i, _dummy.matrix);
         _color.set(b.roofColor);
@@ -254,20 +620,58 @@ export function Neighbourhood() {
       pitchedRoofRef.current.computeBoundingSphere();
     }
 
-    // 3. Shop awnings
+    // 3. Projecting 2nd-floor balconies with wrought-iron railings
+    if (balconySlabRef.current && balconyRailRef.current && acUnitRef.current) {
+      balconyBuildings.forEach((b, i) => {
+        const rotY =
+          b.facing === 'N' ? Math.PI : b.facing === 'S' ? 0 : b.facing === 'E' ? Math.PI / 2 : -Math.PI / 2;
+        const nx = b.facing === 'E' ? 1 : b.facing === 'W' ? -1 : 0;
+        const nz = b.facing === 'S' ? 1 : b.facing === 'N' ? -1 : 0;
+        const tx = -nz;
+        const tz = nx;
+        const faceDist = (b.facing === 'N' || b.facing === 'S' ? b.d * 0.5 : b.w * 0.5) + 0.42;
+        const span = Math.min(4.6, (b.facing === 'N' || b.facing === 'S' ? b.w : b.d) * 0.56);
+
+        _dummy.position.set(b.x + nx * faceDist, 3.02, b.z + nz * faceDist);
+        _dummy.rotation.set(0, rotY, 0);
+        _dummy.scale.set(span, 0.16, 0.85);
+        _dummy.updateMatrix();
+        balconySlabRef.current!.setMatrixAt(i, _dummy.matrix);
+
+        _dummy.position.set(b.x + nx * (faceDist + 0.36), 3.48, b.z + nz * (faceDist + 0.36));
+        _dummy.scale.set(span, 0.76, 0.08);
+        _dummy.updateMatrix();
+        balconyRailRef.current!.setMatrixAt(i, _dummy.matrix);
+
+        _dummy.position.set(
+          b.x + nx * (faceDist - 0.16) + tx * (span * 0.5 + 0.55),
+          3.45,
+          b.z + nz * (faceDist - 0.16) + tz * (span * 0.5 + 0.55),
+        );
+        _dummy.scale.set(0.66, 0.48, 0.32);
+        _dummy.updateMatrix();
+        acUnitRef.current!.setMatrixAt(i, _dummy.matrix);
+      });
+      for (const m of [balconySlabRef.current, balconyRailRef.current, acUnitRef.current]) {
+        m.instanceMatrix.needsUpdate = true;
+        m.computeBoundingSphere();
+      }
+    }
+
+    // 4. Striped shop awnings
     if (awningRef.current) {
       awningBuildings.forEach((b, i) => {
         const rotY =
           b.facing === 'N' ? Math.PI : b.facing === 'S' ? 0 : b.facing === 'E' ? Math.PI / 2 : -Math.PI / 2;
         const nx = b.facing === 'E' ? 1 : b.facing === 'W' ? -1 : 0;
         const nz = b.facing === 'S' ? 1 : b.facing === 'N' ? -1 : 0;
-        const faceDist = (b.facing === 'N' || b.facing === 'S' ? b.d * 0.5 : b.w * 0.5) + 0.78;
-        const span = (b.facing === 'N' || b.facing === 'S' ? b.w : b.d) * 0.72;
+        const faceDist = (b.facing === 'N' || b.facing === 'S' ? b.d * 0.5 : b.w * 0.5) + 0.82;
+        const span = (b.facing === 'N' || b.facing === 'S' ? b.w : b.d) * 0.76;
 
-        _dummy.position.set(b.x + nx * faceDist, 2.72, b.z + nz * faceDist);
+        _dummy.position.set(b.x + nx * faceDist, 2.75, b.z + nz * faceDist);
         _dummy.rotation.set(0, rotY, 0);
         _dummy.rotateX(0.24);
-        _dummy.scale.set(span, 0.14, 1.55);
+        _dummy.scale.set(span, 0.12, 1.65);
         _dummy.updateMatrix();
         awningRef.current!.setMatrixAt(i, _dummy.matrix);
         _color.set(b.awningColor ?? '#d96b4e');
@@ -278,7 +682,7 @@ export function Neighbourhood() {
       awningRef.current.computeBoundingSphere();
     }
 
-    // 4. Rooftop stainless water tanks (iconic Vietnamese urban roofline detail)
+    // 5. Rooftop stainless water tanks
     if (waterTankRef.current) {
       tankBuildings.forEach((b, i) => {
         _dummy.position.set(b.x + b.w * 0.2, b.h + 1.15, b.z - b.d * 0.2);
@@ -291,52 +695,162 @@ export function Neighbourhood() {
       waterTankRef.current.computeBoundingSphere();
     }
 
-    // 5. Windows
-    if (windowRef.current) {
+    // 6. Windows + paired sage wooden shutters
+    if (windowRef.current && shutterRef.current) {
       windowPlacements.forEach((w, i) => {
         _dummy.position.set(w.x, w.y, w.z);
         _dummy.rotation.set(0, w.rotY, 0);
-        _dummy.scale.set(w.w, w.h, 0.12);
+        _dummy.scale.set(1.25, 1.28, 0.12);
         _dummy.updateMatrix();
         windowRef.current!.setMatrixAt(i, _dummy.matrix);
+
+        for (let side = 0; side < 2; side++) {
+          const dir = side === 0 ? -1 : 1;
+          _dummy.position.set(
+            w.x + w.tx * dir * 0.78 + w.nx * 0.05,
+            w.y,
+            w.z + w.tz * dir * 0.78 + w.nz * 0.05,
+          );
+          _dummy.rotation.set(0, w.rotY + dir * 0.18, 0);
+          _dummy.scale.set(0.32, 1.24, 0.06);
+          _dummy.updateMatrix();
+          shutterRef.current!.setMatrixAt(i * 2 + side, _dummy.matrix);
+        }
       });
       windowRef.current.instanceMatrix.needsUpdate = true;
+      shutterRef.current.instanceMatrix.needsUpdate = true;
       windowRef.current.computeBoundingSphere();
+      shutterRef.current.computeBoundingSphere();
     }
 
-    // 6. Stylized rounded trees with varied warm olive / sage / sunlit green tint
-    const foliagePalette = ['#7c9668', '#8ba16b', '#6d8a62', '#99a86c', '#749164'];
-    if (treeTrunkRef.current && treeCrownLowerRef.current && treeCrownUpperRef.current) {
+    // 7. 3-Lobe Fluffy Stylized Trees with sunlit afternoon warmth
+    const foliagePalette = ['#7d9a66', '#8ea66a', '#6d8d61', '#a0ac6a', '#769363'];
+    if (
+      treeTrunkRef.current &&
+      treeCrownLowerRef.current &&
+      treeCrownUpperRef.current &&
+      treeCrownSideRef.current
+    ) {
       TREES.forEach((t, i) => {
         const sc = t.scale ?? 1;
         _dummy.position.set(t.x, 1.35 * sc, t.z);
         _dummy.rotation.set(0, i * 1.1, 0);
-        _dummy.scale.set(0.28 * sc, 2.7 * sc, 0.28 * sc);
+        _dummy.scale.set(0.28 * sc, 2.75 * sc, 0.28 * sc);
         _dummy.updateMatrix();
         treeTrunkRef.current!.setMatrixAt(i, _dummy.matrix);
 
         _dummy.position.set(t.x, 3.15 * sc, t.z);
-        _dummy.scale.set(1.55 * sc, 1.25 * sc, 1.55 * sc);
+        _dummy.scale.set(1.6 * sc, 1.25 * sc, 1.6 * sc);
         _dummy.updateMatrix();
         treeCrownLowerRef.current!.setMatrixAt(i, _dummy.matrix);
         _color.set(foliagePalette[i % foliagePalette.length]);
         treeCrownLowerRef.current!.setColorAt(i, _color);
 
-        _dummy.position.set(t.x + 0.28 * sc, 4.15 * sc, t.z - 0.18 * sc);
-        _dummy.scale.set(1.1 * sc, 0.95 * sc, 1.1 * sc);
+        _dummy.position.set(t.x + 0.34 * sc, 4.18 * sc, t.z - 0.2 * sc);
+        _dummy.scale.set(1.18 * sc, 0.96 * sc, 1.18 * sc);
         _dummy.updateMatrix();
         treeCrownUpperRef.current!.setMatrixAt(i, _dummy.matrix);
-        _color.set(foliagePalette[(i + 2) % foliagePalette.length]).offsetHSL(0, 0, 0.04);
+        _color.set(foliagePalette[(i + 2) % foliagePalette.length]).offsetHSL(0.01, 0.04, 0.05);
         treeCrownUpperRef.current!.setColorAt(i, _color);
+
+        _dummy.position.set(t.x - 0.65 * sc, 3.55 * sc, t.z + 0.45 * sc);
+        _dummy.scale.set(0.95 * sc, 0.85 * sc, 0.95 * sc);
+        _dummy.updateMatrix();
+        treeCrownSideRef.current!.setMatrixAt(i, _dummy.matrix);
+        _color.set(foliagePalette[(i + 1) % foliagePalette.length]).offsetHSL(0, 0.02, 0.02);
+        treeCrownSideRef.current!.setColorAt(i, _color);
       });
-      for (const m of [treeTrunkRef.current, treeCrownLowerRef.current, treeCrownUpperRef.current]) {
+      for (const m of [
+        treeTrunkRef.current,
+        treeCrownLowerRef.current,
+        treeCrownUpperRef.current,
+        treeCrownSideRef.current,
+      ]) {
         m.instanceMatrix.needsUpdate = true;
         if (m.instanceColor) m.instanceColor.needsUpdate = true;
         m.computeBoundingSphere();
       }
     }
 
-    // 7. Street lamps
+    // 8. Terracotta Planters with Foliage & Tiny Warm Blooms
+    if (planterPotRef.current && planterBushRef.current && planterFlowerRef.current) {
+      PLANTERS.forEach((p, i) => {
+        _dummy.position.set(p.x, 0.36, p.z);
+        _dummy.rotation.set(0, i * 0.9, 0);
+        _dummy.scale.set(0.32, 0.42, 0.32);
+        _dummy.updateMatrix();
+        planterPotRef.current!.setMatrixAt(i, _dummy.matrix);
+
+        _dummy.position.set(p.x, 0.72, p.z);
+        _dummy.scale.set(0.42, 0.36, 0.42);
+        _dummy.updateMatrix();
+        planterBushRef.current!.setMatrixAt(i, _dummy.matrix);
+        _color.set(i % 2 === 0 ? '#749460' : '#85a066');
+        planterBushRef.current!.setColorAt(i, _color);
+
+        _dummy.position.set(p.x + 0.14, 0.92, p.z - 0.1);
+        _dummy.scale.set(0.16, 0.14, 0.16);
+        _dummy.updateMatrix();
+        planterFlowerRef.current!.setMatrixAt(i, _dummy.matrix);
+        _color.set(p.flowerColor);
+        planterFlowerRef.current!.setColorAt(i, _color);
+      });
+      for (const m of [planterPotRef.current, planterBushRef.current, planterFlowerRef.current]) {
+        m.instanceMatrix.needsUpdate = true;
+        if (m.instanceColor) m.instanceColor.needsUpdate = true;
+        m.computeBoundingSphere();
+      }
+    }
+
+    // 9. Warm Hanging String Lanterns
+    if (lanternOrbRef.current) {
+      lanternOrbs.forEach(([lx, ly, lz], i) => {
+        _dummy.position.set(lx, ly - 0.12, lz);
+        _dummy.rotation.set(0, 0, 0);
+        _dummy.scale.set(0.14, 0.18, 0.14);
+        _dummy.updateMatrix();
+        lanternOrbRef.current!.setMatrixAt(i, _dummy.matrix);
+      });
+      lanternOrbRef.current.instanceMatrix.needsUpdate = true;
+      lanternOrbRef.current.computeBoundingSphere();
+    }
+
+    // 10. Roadside Bollards & Cozy Benches
+    if (bollardRef.current) {
+      BOLLARDS.forEach(([bx, bz], i) => {
+        _dummy.position.set(bx, 0.48, bz);
+        _dummy.rotation.set(0, 0, 0);
+        _dummy.scale.set(0.12, 0.65, 0.12);
+        _dummy.updateMatrix();
+        bollardRef.current!.setMatrixAt(i, _dummy.matrix);
+      });
+      bollardRef.current.instanceMatrix.needsUpdate = true;
+      bollardRef.current.computeBoundingSphere();
+    }
+
+    if (benchSeatRef.current && benchBackRef.current) {
+      BENCHES.forEach((b, i) => {
+        _dummy.position.set(b.x, 0.56, b.z);
+        _dummy.rotation.set(0, b.rotY, 0);
+        _dummy.scale.set(1.65, 0.1, 0.52);
+        _dummy.updateMatrix();
+        benchSeatRef.current!.setMatrixAt(i, _dummy.matrix);
+
+        const bz = Math.cos(b.rotY) * -0.22;
+        const bx = Math.sin(b.rotY) * -0.22;
+        _dummy.position.set(b.x + bx, 0.86, b.z + bz);
+        _dummy.rotation.set(-0.15, b.rotY, 0);
+        _dummy.scale.set(1.65, 0.36, 0.08);
+        _dummy.updateMatrix();
+        benchBackRef.current!.setMatrixAt(i, _dummy.matrix);
+      });
+      benchSeatRef.current.instanceMatrix.needsUpdate = true;
+      benchBackRef.current.instanceMatrix.needsUpdate = true;
+      benchSeatRef.current.computeBoundingSphere();
+      benchBackRef.current.computeBoundingSphere();
+    }
+
+    // 11. Street Lamps & Power Poles
     if (lampPostRef.current && lampHeadRef.current) {
       STREET_LAMPS.forEach((l, i) => {
         const rot = l.rotY ?? 0;
@@ -350,7 +864,7 @@ export function Neighbourhood() {
         const armZ = Math.cos(rot) * 0.65;
         _dummy.position.set(l.x + armX, 5.15, l.z + armZ);
         _dummy.rotation.set(0, rot, 0);
-        _dummy.scale.set(0.26, 0.18, 0.34);
+        _dummy.scale.set(0.28, 0.2, 0.36);
         _dummy.updateMatrix();
         lampHeadRef.current!.setMatrixAt(i, _dummy.matrix);
       });
@@ -360,7 +874,6 @@ export function Neighbourhood() {
       lampHeadRef.current.computeBoundingSphere();
     }
 
-    // 8. Power poles & crossbars
     if (poleRef.current && poleCrossbarRef.current) {
       POWER_POLES.forEach((p, i) => {
         _dummy.position.set(p.x, 3.3, p.z);
@@ -380,39 +893,87 @@ export function Neighbourhood() {
       poleRef.current.computeBoundingSphere();
       poleCrossbarRef.current.computeBoundingSphere();
     }
-  }, [pitchedBuildings, awningBuildings, tankBuildings, windowPlacements]);
+  }, [aoPads, pitchedBuildings, awningBuildings, tankBuildings, balconyBuildings, windowPlacements, lanternOrbs]);
 
-  // Dispose procedural materials & merged geometries on unmount
+  // Dispose procedural materials & geometries on unmount
   useEffect(() => {
     return () => {
       materials.dispose();
       mergedWiresGeo?.dispose();
       mergedRoadDashesGeo?.dispose();
+      distantHillsGeo?.dispose();
+      distantTownGeo?.dispose();
+      ceramicVaseGeo.dispose();
+      dustMotesGeo.dispose();
+      sharedGeos.roundedWall.dispose();
+      sharedGeos.roundedPlinth.dispose();
+      sharedGeos.roundedParapet.dispose();
+      sharedGeos.roundedTrim.dispose();
+      sharedGeos.roundedProp.dispose();
+      sharedGeos.roundedClean.dispose();
+      sharedGeos.pitchedRoof.dispose();
+      sharedGeos.treeTrunk.dispose();
+      sharedGeos.treeFoliage.dispose();
+      sharedGeos.planterPot.dispose();
+      sharedGeos.waterTowerTank.dispose();
+      sharedGeos.waterTowerBand.dispose();
+      sharedGeos.waterTowerRoof.dispose();
+      sharedGeos.cafeTableTop.dispose();
+      sharedGeos.cafeStool.dispose();
+      sharedGeos.groundAoPlane.dispose();
+      sharedGeos.pollenSprite.dispose();
     };
-  }, [materials, mergedWiresGeo, mergedRoadDashesGeo]);
+  }, [
+    materials,
+    mergedWiresGeo,
+    mergedRoadDashesGeo,
+    distantHillsGeo,
+    distantTownGeo,
+    ceramicVaseGeo,
+    dustMotesGeo,
+    sharedGeos,
+  ]);
 
-  // Gentle animation for the active target / depot beacon (always mounted, toggled via visible)
-  useFrame((state) => {
+  // Gentle animation for floating golden motes and active pickup/destination beacon
+  useFrame((state, rawDt) => {
+    const dt = Math.min(rawDt, 0.05);
+
+    if (dustPointsRef.current) {
+      dustPointsRef.current.rotation.y += dt * 0.012;
+      dustPointsRef.current.position.y = Math.sin(state.clock.elapsedTime * 0.55) * 0.25;
+    }
+
     const group = beaconGroupRef.current;
     if (!group) return;
 
-    if (!activeDelivery) {
+    if (!activeRun) {
+      group.visible = false;
+      return;
+    }
+
+    let nearestDest: (typeof DESTINATIONS)[keyof typeof DESTINATIONS] | null = null;
+    let bestDistSq = Infinity;
+    for (let i = 0; i < activeRun.parcels.length; i++) {
+      const p = activeRun.parcels[i];
+      if (p.delivered) continue;
+      const d = DESTINATIONS[p.order.destinationId];
+      const dx = d.x - runtimeState.playerX;
+      const dz = d.z - runtimeState.playerZ;
+      const dSq = dx * dx + dz * dz;
+      if (dSq < bestDistSq) {
+        bestDistSq = dSq;
+        nearestDest = d;
+      }
+    }
+
+    if (!nearestDest) {
       group.visible = false;
       return;
     }
 
     group.visible = true;
     const t = state.clock.elapsedTime;
-    const isPickup = !activeDelivery.pickedUp;
-    const target = isPickup
-      ? { x: DEPOT_POINT.x, z: DEPOT_POINT.z, color: '#e68c52' }
-      : {
-          x: DESTINATIONS[activeDelivery.order.destinationId].x,
-          z: DESTINATIONS[activeDelivery.order.destinationId].z,
-          color: DESTINATIONS[activeDelivery.order.destinationId].markerColor,
-        };
-
-    group.position.set(target.x, 0.2, target.z);
+    group.position.set(nearestDest.x, 0.2, nearestDest.z);
 
     if (beaconRingRef.current) {
       const pulse = 1 + 0.08 * Math.sin(t * 2.8);
@@ -422,21 +983,23 @@ export function Neighbourhood() {
       beaconBeamRef.current.position.y = 3.2 + Math.sin(t * 2.0) * 0.2;
     }
     if (beaconMatRef.current) {
-      beaconMatRef.current.color.set(target.color);
+      beaconMatRef.current.color.set(nearestDest.markerColor);
     }
   });
 
   return (
     <group name="Neighbourhood">
-      {/* Extended warm ground apron so terrain never clips into empty void */}
+      {/* Extended warm earth apron, distant town silhouettes & horizon hills */}
       <mesh
         rotation={[-Math.PI / 2, 0, 0]}
         position={[0, 0, 0]}
         material={materials.groundApron}
         receiveShadow
       >
-        <planeGeometry args={[280, 280]} />
+        <planeGeometry args={[320, 320]} />
       </mesh>
+      {distantHillsGeo && <mesh geometry={distantHillsGeo} material={materials.distantHill} />}
+      {distantTownGeo && <mesh geometry={distantTownGeo} material={materials.distantTown} />}
 
       {/* Roads, narrow alleys, sidewalks, and plazas at disjoint Y heights (zero Z-fighting) */}
       {ROAD_RECTS.map((r, i) => {
@@ -466,63 +1029,81 @@ export function Neighbourhood() {
         <mesh geometry={mergedRoadDashesGeo} material={materials.roadMark} receiveShadow />
       )}
 
-      {/* Instanced Townhouses & Shops */}
+      {/* Grounded contact ambient occlusion pads under buildings, trees, planters & street props (1 draw call) */}
+      <instancedMesh
+        ref={groundAoRef}
+        args={[sharedGeos.groundAoPlane, materials.groundAo, aoPads.length]}
+      />
+
+      {/* Instanced Rounded Townhouses with Vertex-Color Vertical Gradients */}
+      <instancedMesh
+        ref={buildingPlinthRef}
+        args={[sharedGeos.roundedPlinth, materials.buildingPlinth, BUILDINGS.length]}
+        receiveShadow
+      />
+
       <instancedMesh
         ref={buildingBodyRef}
-        args={[undefined, undefined, BUILDINGS.length]}
-        material={materials.buildingWall}
+        args={[sharedGeos.roundedWall, materials.buildingWall, BUILDINGS.length]}
         castShadow
         receiveShadow
-      >
-        <boxGeometry args={[1, 1, 1]} />
-      </instancedMesh>
+      />
 
       <instancedMesh
         ref={buildingParapetRef}
-        args={[undefined, undefined, BUILDINGS.length]}
-        material={materials.buildingRoof}
+        args={[sharedGeos.roundedParapet, materials.buildingRoof, BUILDINGS.length]}
         castShadow
         receiveShadow
-      >
-        <boxGeometry args={[1, 1, 1]} />
-      </instancedMesh>
+      />
 
       <instancedMesh
         ref={trimBandRef}
-        args={[undefined, undefined, BUILDINGS.length]}
-        material={materials.buildingTrim}
+        args={[sharedGeos.roundedTrim, materials.buildingTrim, BUILDINGS.length]}
         receiveShadow
-      >
-        <boxGeometry args={[1, 1, 1]} />
-      </instancedMesh>
+      />
+
+      <instancedMesh
+        ref={doorFrameRef}
+        args={[sharedGeos.roundedProp, materials.gardenWall, BUILDINGS.length]}
+        receiveShadow
+      />
 
       <instancedMesh
         ref={doorRef}
-        args={[undefined, undefined, BUILDINGS.length]}
-        material={materials.doorWood}
+        args={[sharedGeos.roundedClean, materials.doorWood, BUILDINGS.length]}
         receiveShadow
-      >
-        <boxGeometry args={[1, 1, 1]} />
-      </instancedMesh>
+      />
 
       <instancedMesh
         ref={pitchedRoofRef}
-        args={[undefined, undefined, pitchedBuildings.length]}
-        material={materials.buildingRoof}
+        args={[sharedGeos.pitchedRoof, materials.buildingRoof, pitchedBuildings.length]}
         castShadow
         receiveShadow
-      >
-        <coneGeometry args={[1, 1, 4]} />
-      </instancedMesh>
+      />
+
+      <instancedMesh
+        ref={balconySlabRef}
+        args={[sharedGeos.roundedProp, materials.gardenWall, balconyBuildings.length]}
+        castShadow
+        receiveShadow
+      />
+
+      <instancedMesh
+        ref={balconyRailRef}
+        args={[sharedGeos.roundedClean, materials.metalDark, balconyBuildings.length]}
+      />
+
+      <instancedMesh
+        ref={acUnitRef}
+        args={[sharedGeos.roundedClean, materials.acUnit, balconyBuildings.length]}
+        castShadow
+      />
 
       <instancedMesh
         ref={awningRef}
-        args={[undefined, undefined, awningBuildings.length]}
-        material={materials.buildingTrim}
+        args={[sharedGeos.roundedProp, materials.shopAwning, awningBuildings.length]}
         castShadow
-      >
-        <boxGeometry args={[1, 1, 1]} />
-      </instancedMesh>
+      />
 
       <instancedMesh
         ref={waterTankRef}
@@ -535,41 +1116,113 @@ export function Neighbourhood() {
 
       <instancedMesh
         ref={windowRef}
-        args={[undefined, undefined, windowPlacements.length]}
-        material={materials.windowGlass}
-      >
-        <boxGeometry args={[1, 1, 1]} />
-      </instancedMesh>
+        args={[sharedGeos.roundedClean, materials.windowGlass, windowPlacements.length]}
+      />
 
-      {/* Perimeter garden walls and dead-end iron gates */}
+      <instancedMesh
+        ref={shutterRef}
+        args={[sharedGeos.roundedClean, materials.shutterWood, windowPlacements.length * 2]}
+      />
+
+      {/* Rounded perimeter garden walls & dead-end iron gates */}
       {PERIMETER_WALLS.map((w) => (
         <mesh
           key={w.id}
           position={[w.x, w.h * 0.5, w.z]}
+          scale={[w.w, w.h, w.d]}
+          geometry={w.kind === 'gate' ? sharedGeos.roundedClean : sharedGeos.roundedWall}
           material={w.kind === 'gate' ? materials.metalDark : materials.gardenWall}
           castShadow
           receiveShadow
-        >
-          <boxGeometry args={[w.w, w.h, w.d]} />
-        </mesh>
+        />
       ))}
 
-      {/* Diliveri Depot Courtyard Props: stacked parcels beside booth */}
-      <group position={[DEPOT_POINT.x - 1.1, 0.16, DEPOT_POINT.z - 0.5]}>
-        <mesh position={[0, 0.25, 0]} material={materials.parcelCardboard} castShadow receiveShadow>
-          <boxGeometry args={[0.62, 0.5, 0.52]} />
-        </mesh>
-        <mesh position={[0.55, 0.19, 0.35]} rotation={[0, 0.3, 0]} material={materials.parcelCardboard} castShadow receiveShadow>
-          <boxGeometry args={[0.46, 0.38, 0.44]} />
-        </mesh>
-        <mesh position={[0.06, 0.68, -0.04]} rotation={[0, -0.18, 0]} material={materials.parcelCardboard} castShadow receiveShadow>
-          <boxGeometry args={[0.42, 0.36, 0.38]} />
-        </mesh>
+      {/* Handcrafted Vignette 1: Diliveri Depot Courtyard Parcel Rack */}
+      <group position={[DEPOT_POINT.x - 1.1, 0.16, DEPOT_POINT.z - 0.4]}>
+        <mesh
+          position={[0, 0.25, 0]}
+          scale={[0.64, 0.5, 0.54]}
+          geometry={sharedGeos.roundedClean}
+          material={materials.parcelCardboard}
+          castShadow
+          receiveShadow
+        />
+        <mesh
+          position={[0.56, 0.19, 0.36]}
+          rotation={[0, 0.3, 0]}
+          scale={[0.48, 0.38, 0.44]}
+          geometry={sharedGeos.roundedClean}
+          material={materials.parcelCardboard}
+          castShadow
+          receiveShadow
+        />
+        <mesh
+          position={[0.06, 0.68, -0.04]}
+          rotation={[0, -0.18, 0]}
+          scale={[0.42, 0.36, 0.38]}
+          geometry={sharedGeos.roundedClean}
+          material={materials.parcelCardboard}
+          castShadow
+          receiveShadow
+        />
+        <mesh
+          position={[-0.2, 0.46, 1.45]}
+          scale={[0.7, 0.92, 1.4]}
+          geometry={sharedGeos.roundedProp}
+          material={materials.cafeWood}
+          castShadow
+          receiveShadow
+        />
       </group>
 
-      {/* Tall Neighbourhood Water Tower Landmark visible from spawn down the main street */}
+      {/* Handcrafted Vignette 2: Tiệm gốm góc ngã tư ceramic display vases */}
+      <group position={[11.6, 0.16, -10.5]}>
+        <mesh
+          position={[0, 0.28, 0]}
+          scale={[0.7, 0.56, 1.8]}
+          geometry={sharedGeos.roundedProp}
+          material={materials.cafeWood}
+          castShadow
+          receiveShadow
+        />
+        <mesh position={[0.05, 0.56, -0.45]} geometry={ceramicVaseGeo} material={materials.ceramicVase} castShadow />
+        <mesh position={[-0.08, 0.56, 0.15]} scale={0.78} geometry={ceramicVaseGeo} material={materials.ceramicVase} castShadow />
+        <mesh position={[0.08, 0.56, 0.62]} scale={0.65} geometry={ceramicVaseGeo} material={materials.parcelCardboard} castShadow />
+      </group>
+
+      {/* Handcrafted Vignette 3: Quán cà phê sân gạch low courtyard tables & stools */}
+      <group position={[-26.2, 0.16, 25.5]}>
+        {[0, 2.6].map((dz, idx) => (
+          <group key={`cafe_set_${idx}`} position={[0, 0, dz]}>
+            <mesh position={[0, 0.46, 0]} geometry={sharedGeos.cafeTableTop} material={materials.cafeWood} castShadow />
+            <mesh position={[0, 0.23, 0]} material={materials.metalDark}>
+              <cylinderGeometry args={[0.05, 0.07, 0.46, 8]} />
+            </mesh>
+            {[-0.62, 0.62].map((sx, sIdx) => (
+              <mesh
+                key={`stool_${sIdx}`}
+                position={[sx, 0.18, 0.1]}
+                geometry={sharedGeos.cafeStool}
+                material={materials.terracottaPot}
+                castShadow
+              />
+            ))}
+          </group>
+        ))}
+      </group>
+
+      {/* Handcrafted Vignette 4: Iconic Blue Iron Gate frame at Nhà cửa sắt xanh */}
+      <group position={[-10.5, 0.16, -31.42]}>
+        {[-0.95, -0.45, 0.0, 0.45, 0.95].map((bx, i) => (
+          <mesh key={`bar_${i}`} position={[bx, 1.15, 0]} material={materials.blueIron} castShadow>
+            <cylinderGeometry args={[0.035, 0.035, 2.3, 6]} />
+          </mesh>
+        ))}
+        <mesh position={[0, 2.25, 0]} scale={[2.1, 0.12, 0.12]} geometry={sharedGeos.roundedClean} material={materials.blueIron} />
+      </group>
+
+      {/* Tall Neighbourhood Water Tower Landmark visible from spawn */}
       <group position={[LANDMARK_TOWER.x, 0, LANDMARK_TOWER.z]}>
-        {/* 4 angled support legs */}
         {[-1, 1].map((sx) =>
           [-1, 1].map((sz) => (
             <mesh
@@ -583,80 +1236,66 @@ export function Neighbourhood() {
             </mesh>
           )),
         )}
-        {/* Cylindrical tank drum */}
-        <mesh position={[0, 15.6, 0]} material={materials.gardenWall} castShadow receiveShadow>
-          <cylinderGeometry args={[2.35, 2.35, 3.8, 18]} />
-        </mesh>
-        {/* Terracotta coral band & conical cap */}
-        <mesh position={[0, 15.8, 0]} material={materials.buildingTrim}>
-          <cylinderGeometry args={[2.4, 2.4, 0.72, 18]} />
-        </mesh>
-        <mesh position={[0, 18.2, 0]} material={materials.buildingRoof} castShadow>
-          <coneGeometry args={[2.55, 1.5, 18]} />
-        </mesh>
+        <mesh position={[0, 15.6, 0]} geometry={sharedGeos.waterTowerTank} material={materials.gardenWall} castShadow receiveShadow />
+        <mesh position={[0, 15.8, 0]} geometry={sharedGeos.waterTowerBand} material={materials.terracottaPot} />
+        <mesh position={[0, 18.2, 0]} geometry={sharedGeos.waterTowerRoof} material={materials.buildingRoof} castShadow />
       </group>
 
-      {/* Instanced Stylized Trees */}
-      <instancedMesh
-        ref={treeTrunkRef}
-        args={[undefined, undefined, TREES.length]}
-        material={materials.trunk}
-        castShadow
-      >
-        <cylinderGeometry args={[0.45, 0.65, 1, 8]} />
-      </instancedMesh>
+      {/* Instanced 3-Lobe Stylized Trees with Vertical Shading */}
+      <instancedMesh ref={treeTrunkRef} args={[sharedGeos.treeTrunk, materials.trunk, TREES.length]} castShadow />
       <instancedMesh
         ref={treeCrownLowerRef}
-        args={[undefined, undefined, TREES.length]}
-        material={materials.foliage}
+        args={[sharedGeos.treeFoliage, materials.foliage, TREES.length]}
         castShadow
         receiveShadow
-      >
-        <dodecahedronGeometry args={[1, 1]} />
-      </instancedMesh>
-      <instancedMesh
-        ref={treeCrownUpperRef}
-        args={[undefined, undefined, TREES.length]}
-        material={materials.foliage}
-        castShadow
-      >
-        <dodecahedronGeometry args={[1, 1]} />
+      />
+      <instancedMesh ref={treeCrownUpperRef} args={[sharedGeos.treeFoliage, materials.foliage, TREES.length]} castShadow />
+      <instancedMesh ref={treeCrownSideRef} args={[sharedGeos.treeFoliage, materials.foliage, TREES.length]} castShadow />
+
+      {/* Instanced Planters, Flowers, Hanging Warm Lanterns, Bollards & Benches */}
+      <instancedMesh ref={planterPotRef} args={[sharedGeos.planterPot, materials.terracottaPot, PLANTERS.length]} castShadow />
+      <instancedMesh ref={planterBushRef} args={[sharedGeos.treeFoliage, materials.foliage, PLANTERS.length]} castShadow />
+      <instancedMesh ref={planterFlowerRef} args={[undefined, undefined, PLANTERS.length]} material={materials.blossom}>
+        <dodecahedronGeometry args={[1, 0]} />
       </instancedMesh>
 
-      {/* Instanced Street Lamps */}
-      <instancedMesh
-        ref={lampPostRef}
-        args={[undefined, undefined, STREET_LAMPS.length]}
-        material={materials.metalDark}
-        castShadow
-      >
+      <instancedMesh ref={lanternOrbRef} args={[undefined, undefined, lanternOrbs.length]} material={materials.lanternGlow}>
+        <sphereGeometry args={[1, 8, 8]} />
+      </instancedMesh>
+
+      <instancedMesh ref={bollardRef} args={[undefined, undefined, BOLLARDS.length]} material={materials.metalDark} castShadow>
+        <cylinderGeometry args={[0.7, 0.85, 1, 8]} />
+      </instancedMesh>
+
+      <instancedMesh ref={benchSeatRef} args={[sharedGeos.roundedProp, materials.cafeWood, BENCHES.length]} castShadow />
+      <instancedMesh ref={benchBackRef} args={[sharedGeos.roundedProp, materials.cafeWood, BENCHES.length]} castShadow />
+
+      {/* Instanced Street Lamps & Power Poles */}
+      <instancedMesh ref={lampPostRef} args={[undefined, undefined, STREET_LAMPS.length]} material={materials.metalDark} castShadow>
         <cylinderGeometry args={[0.5, 0.75, 1, 8]} />
       </instancedMesh>
-      <instancedMesh
-        ref={lampHeadRef}
-        args={[undefined, undefined, STREET_LAMPS.length]}
-        material={materials.lampGlow}
-      >
+      <instancedMesh ref={lampHeadRef} args={[undefined, undefined, STREET_LAMPS.length]} material={materials.lampGlow}>
         <sphereGeometry args={[0.5, 8, 8]} />
       </instancedMesh>
 
-      {/* Instanced Power Poles & Merged Sagging Wires */}
-      <instancedMesh
-        ref={poleRef}
-        args={[undefined, undefined, POWER_POLES.length]}
-        material={materials.trunk}
-        castShadow
-      >
-        <cylinderGeometry args={[0.48, 0.65, 1, 8]} />
-      </instancedMesh>
-      <instancedMesh
-        ref={poleCrossbarRef}
-        args={[undefined, undefined, POWER_POLES.length]}
-        material={materials.metalDark}
-      >
-        <boxGeometry args={[1, 1, 1]} />
-      </instancedMesh>
+      <instancedMesh ref={poleRef} args={[sharedGeos.treeTrunk, materials.trunk, POWER_POLES.length]} castShadow />
+      <instancedMesh ref={poleCrossbarRef} args={[sharedGeos.roundedClean, materials.metalDark, POWER_POLES.length]} />
       {mergedWiresGeo && <mesh geometry={mergedWiresGeo} material={materials.wire} />}
+
+      {/* Warm Soft-Sprite Sunlit Dust/Pollen Motes */}
+      {effectiveQuality !== 'low' && (
+        <points ref={dustPointsRef} geometry={dustMotesGeo}>
+          <pointsMaterial
+            map={sharedGeos.pollenSprite}
+            color="#fff0cc"
+            size={0.28}
+            transparent
+            opacity={0.72}
+            depthWrite={false}
+            sizeAttenuation
+          />
+        </points>
+      )}
 
       {/* Subtle Diegetic In-World Pickup / Delivery Beacon */}
       <group ref={beaconGroupRef} visible={false}>
@@ -666,7 +1305,7 @@ export function Neighbourhood() {
             ref={beaconMatRef}
             color="#e68c52"
             transparent
-            opacity={0.72}
+            opacity={0.75}
             depthWrite={false}
             side={THREE.DoubleSide}
           />

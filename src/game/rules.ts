@@ -1,6 +1,14 @@
 import { TUNING } from '../config/tuning';
 import { VI } from '../content/vi';
-import type { DeliveryResult, DestinationId, OrderOffer } from './types';
+import type {
+  ActiveParcel,
+  CargoHandleAction,
+  CargoTagId,
+  DeliveryResult,
+  DestinationId,
+  OrderOffer,
+  OrderResultLine,
+} from './types';
 
 /**
  * Wraps an angle difference strictly into [-PI, PI] so character rotation
@@ -30,26 +38,48 @@ export function dampScalar(current: number, target: number, lambda: number, dt: 
 }
 
 /**
- * Generates 3 distinct order offers for the Diliveri phone app.
- * Always prioritizes showing the iconic bible orders first on early shifts,
- * while avoiding repeating the most recently completed order.
+ * Maps completed order count to progression stage:
+ * - Stage 0 (0–1 completed): mostly everyday parcels (fragile, keep_moving, weight_shift)
+ * - Stage 1 (2–4 completed): strange parcels appear (restless, temp_spike, float_leak)
+ * - Stage 2 (5+ completed): surreal calm parcels & trickier tag combinations
+ */
+export function getReputationStage(completedCount: number): number {
+  if (completedCount >= 4) return 2;
+  if (completedCount >= 1) return 1;
+  return 0;
+}
+
+/**
+ * Generates stage-appropriate distinct order offers for the Diliveri phone app.
+ * Offers 4 orders (so players can accept 1–4 orders into their 4-slot backpack)
+ * while prioritizing distinct destinations and excluding the most recently completed template.
  */
 export function generateOrderOffers(
   completedCount: number,
   excludeTemplateId?: string,
+  count: number = 4,
 ): OrderOffer[] {
-  const templates = VI.orderTemplates;
-  const eligible = templates.filter((t) => t.id !== excludeTemplateId);
+  const stage = getReputationStage(completedCount);
+  const allTemplates = VI.orderTemplates;
 
-  // Deterministic rotation seeded by completedCount so orders feel varied across trips
-  const startIdx = (completedCount * 2) % eligible.length;
+  const stageEligible = allTemplates.filter(
+    (t) => t.minStage <= stage && t.id !== excludeTemplateId,
+  );
+  const pool =
+    stageEligible.length >= count
+      ? stageEligible
+      : allTemplates.filter((t) => t.id !== excludeTemplateId);
+
   const picked: OrderOffer[] = [];
+  const usedDestinations = new Set<string>();
+  const usedTemplates = new Set<string>();
 
-  for (let i = 0; i < 3 && i < eligible.length; i++) {
-    const tpl = eligible[(startIdx + i) % eligible.length];
+  const pushTemplate = (tpl: (typeof allTemplates)[number]) => {
+    usedDestinations.add(tpl.destinationId);
+    usedTemplates.add(tpl.id);
     const dest = VI.destinations[tpl.destinationId as DestinationId];
     picked.push({
-      id: `${tpl.id}_${completedCount}_${i}`,
+      id: `${tpl.id}_${completedCount}_${picked.length}`,
       templateId: tpl.id,
       itemName: tpl.itemName,
       customerNote: tpl.customerNote,
@@ -58,15 +88,49 @@ export function generateOrderOffers(
       destinationAddress: dest.address,
       basePay: tpl.basePay,
       intactBonus: tpl.intactBonus,
-      tags: [],
+      weightKg: tpl.weightKg,
+      tags: [...tpl.tags] as CargoTagId[],
+      minStage: tpl.minStage,
+      handleAction: tpl.handleAction as CargoHandleAction,
     });
+  };
+
+  // When stage >= 1, guarantee at least 2 strange/surreal orders from the unlocked stage tier
+  if (stage >= 1) {
+    const unlockedPool = pool.filter((t) => t.minStage === stage);
+    const strangePool = pool.filter((t) => t.minStage >= 1);
+    const featured = unlockedPool.length > 0 ? unlockedPool : strangePool;
+    const featStart = completedCount % Math.max(1, featured.length);
+    const targetFeatured = Math.min(2, count, featured.length);
+
+    for (let offset = 0; offset < featured.length && picked.length < targetFeatured; offset++) {
+      const tpl = featured[(featStart + offset) % featured.length];
+      if (usedDestinations.has(tpl.destinationId) || usedTemplates.has(tpl.id)) continue;
+      pushTemplate(tpl);
+    }
+  }
+
+  const startIdx = (completedCount * 2) % Math.max(1, pool.length);
+
+  // Pass 1: fill remaining offers with distinct destinations
+  for (let offset = 0; offset < pool.length && picked.length < count; offset++) {
+    const tpl = pool[(startIdx + offset) % pool.length];
+    if (usedDestinations.has(tpl.destinationId) || usedTemplates.has(tpl.id)) continue;
+    pushTemplate(tpl);
+  }
+
+  // Pass 2: fill any remaining slots if destinations collided
+  for (let offset = 0; offset < pool.length && picked.length < count; offset++) {
+    const tpl = pool[(startIdx + offset) % pool.length];
+    if (usedTemplates.has(tpl.id)) continue;
+    pushTemplate(tpl);
   }
 
   return picked;
 }
 
 /**
- * Computes integrity damage from either a hard landing or slamming into a wall.
+ * Computes base integrity damage from either a hard landing or slamming into a wall.
  */
 export function computeImpactDamage(
   kind: 'fall' | 'wall',
@@ -82,7 +146,7 @@ export function computeImpactDamage(
 }
 
 /**
- * Calculates final payout and intact bonus for a completed delivery.
+ * Calculates final payout and intact bonus for a single completed delivery.
  */
 export function calculateDeliveryResult(
   order: OrderOffer,
@@ -95,12 +159,72 @@ export function calculateDeliveryResult(
   const basePay = Math.round((order.basePay * integrityMultiplier) / 1000) * 1000;
   const intactBonus = wasIntact ? order.intactBonus : 0;
 
-  return {
+  const line: OrderResultLine = {
     order,
     basePay,
     intactBonus,
+    integrity: clampedIntegrity,
+    wasIntact,
+  };
+
+  return {
+    order,
+    items: [line],
+    basePay,
+    intactBonus,
+    comboBonus: 0,
     totalPay: basePay + intactBonus,
     integrity: clampedIntegrity,
     wasIntact,
+  };
+}
+
+/**
+ * Calculates combined payout for a single or multi-order run (1–4 orders),
+ * including Tiền công, Thưởng giữ nguyên, Thưởng ghép đơn, and average Độ nguyên vẹn.
+ */
+export function calculateRunResult(
+  parcels: ReadonlyArray<Pick<ActiveParcel, 'order' | 'deliveredIntegrity'>>,
+  intactThreshold: number = TUNING.intactThreshold,
+  comboBonusPerExtra: number = TUNING.comboBonusPerExtraOrder,
+): DeliveryResult {
+  const items: OrderResultLine[] = [];
+  let totalBasePay = 0;
+  let totalIntactBonus = 0;
+  let integritySum = 0;
+
+  for (const p of parcels) {
+    const clampedIntegrity = Math.max(0, Math.min(100, Math.round(p.deliveredIntegrity)));
+    const wasIntact = clampedIntegrity >= intactThreshold;
+    const mult = clampedIntegrity >= 40 ? 1 : 0.7;
+    const basePay = Math.round((p.order.basePay * mult) / 1000) * 1000;
+    const intactBonus = wasIntact ? p.order.intactBonus : 0;
+
+    items.push({
+      order: p.order,
+      basePay,
+      intactBonus,
+      integrity: clampedIntegrity,
+      wasIntact,
+    });
+    totalBasePay += basePay;
+    totalIntactBonus += intactBonus;
+    integritySum += clampedIntegrity;
+  }
+
+  const count = Math.max(1, items.length);
+  const avgIntegrity = Math.round(integritySum / count);
+  const comboBonus = items.length >= 2 ? (items.length - 1) * comboBonusPerExtra : 0;
+  const allIntact = items.every((i) => i.wasIntact);
+
+  return {
+    order: items[0].order,
+    items,
+    basePay: totalBasePay,
+    intactBonus: totalIntactBonus,
+    comboBonus,
+    totalPay: totalBasePay + totalIntactBonus + comboBonus,
+    integrity: avgIntegrity,
+    wasIntact: allIntact,
   };
 }

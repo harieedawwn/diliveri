@@ -7,6 +7,8 @@ export const DEFAULT_SAVE: SaveDataV1 = {
   money: 0,
   completedOrders: 0,
   muted: true,
+  gender: 'female',
+  quality: 'auto',
 };
 
 export function loadSave(): SaveDataV1 {
@@ -19,6 +21,9 @@ export function loadSave(): SaveDataV1 {
     const parsed = JSON.parse(raw) as Partial<SaveDataV1>;
     if (parsed.version !== 1) return { ...DEFAULT_SAVE };
 
+    const q = parsed.quality;
+    const validQuality = q === 'auto' || q === 'low' || q === 'medium' || q === 'high' ? q : 'auto';
+
     return {
       version: 1,
       money: typeof parsed.money === 'number' && Number.isFinite(parsed.money) ? Math.max(0, Math.round(parsed.money)) : 0,
@@ -27,6 +32,8 @@ export function loadSave(): SaveDataV1 {
           ? Math.max(0, Math.round(parsed.completedOrders))
           : 0,
       muted: typeof parsed.muted === 'boolean' ? parsed.muted : true,
+      gender: parsed.gender === 'male' || parsed.gender === 'female' ? parsed.gender : 'female',
+      quality: validQuality,
     };
   } catch {
     return { ...DEFAULT_SAVE };

@@ -1,10 +1,11 @@
 import { Suspense, lazy, useEffect, useMemo } from 'react';
-import { AnimatePresence } from 'motion/react';
+import { AnimatePresence, MotionConfig } from 'motion/react';
 import { GameScene } from './game/GameScene';
 import { inputManager } from './game/input';
 import { useGameStore } from './game/store';
 import { HUD } from './ui/HUD';
 import { OrderAppModal } from './ui/OrderAppModal';
+import { PackingModal } from './ui/PackingModal';
 import { PauseModal } from './ui/PauseModal';
 import { ResultModal } from './ui/ResultModal';
 import { StartScreen } from './ui/StartScreen';
@@ -15,6 +16,7 @@ const LazyDebugOverlay = lazy(() => import('./ui/DebugOverlay'));
 export default function App() {
   const phase = useGameStore((s) => s.phase);
   const orderAppOpen = useGameStore((s) => s.orderAppOpen);
+  const packingOpen = useGameStore((s) => s.packingOpen);
 
   const queryFlags = useMemo(() => {
     const params = new URLSearchParams(window.location.search);
@@ -46,7 +48,9 @@ export default function App() {
 
       if (e.code === 'Escape' || e.code === 'KeyP') {
         e.preventDefault();
-        if (store.orderAppOpen) {
+        if (store.packingOpen) {
+          store.closePackingToOrders();
+        } else if (store.orderAppOpen) {
           store.closeOrderApp();
         } else if (store.phase === 'playing') {
           store.setPaused(true);
@@ -56,9 +60,10 @@ export default function App() {
         return;
       }
 
-      if (e.code === 'Tab' && store.phase === 'playing') {
+      if (e.code === 'Tab' && store.phase === 'playing' && store.activeZone === 'neighbourhood') {
         e.preventDefault();
-        if (store.orderAppOpen) store.closeOrderApp();
+        if (store.packingOpen) store.closePacking();
+        else if (store.orderAppOpen) store.closeOrderApp();
         else store.openOrderApp();
       }
     };
@@ -71,38 +76,45 @@ export default function App() {
   }, [queryFlags.autostart]);
 
   return (
-    <main className="relative w-full h-[100dvh] overflow-hidden select-none">
-      {/* Persistent 3D viewport mounted once outside UI overlays */}
-      <GameScene />
+    <MotionConfig reducedMotion="user">
+      <main className="relative w-full h-[100dvh] overflow-hidden select-none">
+        {/* Persistent 3D viewport mounted once outside UI overlays */}
+        <GameScene />
 
-      {/* Title Screen */}
-      <AnimatePresence>{phase === 'title' && <StartScreen />}</AnimatePresence>
+        {/* Title Screen */}
+        <AnimatePresence>{phase === 'title' && <StartScreen />}</AnimatePresence>
 
-      {/* Active Gameplay HUD & Touch Controls */}
-      {phase === 'playing' && (
-        <>
-          <HUD />
-          {!orderAppOpen && <TouchControls />}
-        </>
-      )}
+        {/* Active Gameplay HUD & Touch Controls */}
+        {phase === 'playing' && (
+          <>
+            <HUD />
+            {!orderAppOpen && !packingOpen && <TouchControls />}
+          </>
+        )}
 
-      {/* In-game Diliveri Order Phone App */}
-      <AnimatePresence>
-        {phase === 'playing' && orderAppOpen && <OrderAppModal />}
-      </AnimatePresence>
+        {/* In-game Diliveri Order Phone App */}
+        <AnimatePresence>
+          {phase === 'playing' && orderAppOpen && <OrderAppModal />}
+        </AnimatePresence>
 
-      {/* Delivery Result Summary */}
-      <AnimatePresence>{phase === 'result' && <ResultModal />}</AnimatePresence>
+        {/* 4-Slot Carrying Grid ("Xếp lên khoang") */}
+        <AnimatePresence>
+          {phase === 'playing' && packingOpen && <PackingModal />}
+        </AnimatePresence>
 
-      {/* Pause Menu */}
-      <AnimatePresence>{phase === 'paused' && <PauseModal />}</AnimatePresence>
+        {/* Delivery Result Summary */}
+        <AnimatePresence>{phase === 'result' && <ResultModal />}</AnimatePresence>
 
-      {/* Lazy ?debug performance & tuning panel */}
-      {queryFlags.debug && (
-        <Suspense fallback={null}>
-          <LazyDebugOverlay />
-        </Suspense>
-      )}
-    </main>
+        {/* Pause Menu */}
+        <AnimatePresence>{phase === 'paused' && <PauseModal />}</AnimatePresence>
+
+        {/* Lazy ?debug performance & tuning panel */}
+        {queryFlags.debug && (
+          <Suspense fallback={null}>
+            <LazyDebugOverlay />
+          </Suspense>
+        )}
+      </main>
+    </MotionConfig>
   );
 }

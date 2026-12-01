@@ -121,9 +121,19 @@ export const DESTINATIONS: Record<DestinationId, DestinationSpec> = {
     z: -28.5,
     markerColor: '#5c8c89',
   },
+  sky_pad: {
+    id: 'sky_pad',
+    name: VI.destinations.sky_pad.name,
+    address: VI.destinations.sky_pad.address,
+    x: 0,
+    z: -124,
+    markerColor: '#df6b4e',
+  },
 };
 
-export const DESTINATION_LIST: DestinationSpec[] = Object.values(DESTINATIONS);
+export const DESTINATION_LIST: DestinationSpec[] = Object.values(DESTINATIONS).filter(
+  (d) => d.id !== 'sky_pad',
+);
 
 // Road network: Main N-S street (x=0, w=11), Main E-W street (z=0, w=11),
 // plus side streets & narrow Vietnamese-style alleys (hẻm) creating shortcuts!

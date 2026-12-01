@@ -1,6 +1,33 @@
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { TUNING } from '../config/tuning';
 import { dampScalar } from '../game/rules';
+import type { CourierGender } from '../game/types';
+import {
+  buildBraidedBunParts,
+  buildCurvedHairLockGeo,
+  buildGlideWingGeo,
+  buildMagneticPackParts,
+  buildOrganicScarfCowlGeo,
+  buildSculptedBootParts,
+  buildSculptedCoatGeo,
+  buildSculptedHandGeo,
+  buildSculptedHeadGeo,
+  buildSkinnedLegGeo,
+  buildSkinnedSleeveGeo,
+  buildVisorCapParts,
+} from './geometry';
+import {
+  createFemaleCoatTextures,
+  createGlideWingTextures,
+  createHeadTextures,
+  createLegTextures,
+  createMaleCoatTextures,
+  createParcelPackTextures,
+  createSleeveTextures,
+  type TextureBundle,
+} from './textures';
 import type { CharacterMotionSnapshot, CharacterRig } from './types';
 
 // Reusable scratch objects (zero allocation inside update)
@@ -16,9 +43,9 @@ function makeContactShadowTexture(): THREE.CanvasTexture {
   canvas.height = size;
   const ctx = canvas.getContext('2d')!;
   const grad = ctx.createRadialGradient(size / 2, size / 2, 2, size / 2, size / 2, size / 2);
-  grad.addColorStop(0, 'rgba(35, 28, 25, 0.55)');
-  grad.addColorStop(0.55, 'rgba(35, 28, 25, 0.22)');
-  grad.addColorStop(1, 'rgba(35, 28, 25, 0)');
+  grad.addColorStop(0, 'rgba(32, 24, 20, 0.52)');
+  grad.addColorStop(0.55, 'rgba(32, 24, 20, 0.2)');
+  grad.addColorStop(1, 'rgba(32, 24, 20, 0)');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, size, size);
   const tex = new THREE.CanvasTexture(canvas);
@@ -26,302 +53,911 @@ function makeContactShadowTexture(): THREE.CanvasTexture {
   return tex;
 }
 
+interface GenderVisuals {
+  hairGroup: THREE.Group;
+  coatMesh: THREE.Mesh;
+  leftSleeve: THREE.SkinnedMesh;
+  rightSleeve: THREE.SkinnedMesh;
+  leftLeg: THREE.SkinnedMesh;
+  rightLeg: THREE.SkinnedMesh;
+  extras: THREE.Object3D[];
+  leftBun?: THREE.Group;
+  rightBun?: THREE.Group;
+}
+
 /**
- * Stylized Diliveri courier assembled from soft rounded primitives behind CharacterRig:
- * ivory jacket with coral trim & front pockets, flat ivory cap over short white hair,
- * smooth white face mask with two softly glowing eyes, charcoal trousers, grey boots,
- * and a boxy parcel backpack that visibly mounts the active parcel.
+ * Studio-crafted 3D CourierRig faithful 1:1 to both official Diliveri 3D Model Sheets:
+ * - Female (Nữ): Minimalist ivory 6-panel visor cap, swept white bangs & twin braided buns
+ *   with coral ribbons, smooth dark face + contoured white lower mask + glowing golden eyes,
+ *   flared sage-teal & ivory tunic coat, slim leather belt & crossbody satchel, smooth SkinnedMesh
+ *   bell sleeves & shin-wrapped trousers, sculpted Grav-Ready boots, ivory Magnetic Parcel Pack,
+ *   pleated coral starlight cowl & unfolding feathered Glide Wings.
+ * - Male (Nam): Minimalist ivory 6-panel visor cap, windswept tapered white hair & layered nape,
+ *   same expressive dark face + seamless contoured white mask + golden eyes, warm ivory parka
+ *   with dusty-terracotta yoke & glowing golden diamond chest emblem, wide terracotta cuffs,
+ *   relaxed cropped charcoal trousers exposing slim ankles, Grav-Ready boots, ivory Magnetic
+ *   Parcel Pack, pleated coral starlight cowl & unfolding feathered Glide Wings.
  */
 export class CourierRig implements CharacterRig {
   readonly group = new THREE.Group();
 
+  // Articulated skeleton hierarchy (Bones power seamless SkinnedMesh arms & legs!)
   private bodyRoot = new THREE.Group();
-  private torsoPivot = new THREE.Group();
+  private pelvisPivot = new THREE.Group();
+  private chestPivot = new THREE.Group();
   private headPivot = new THREE.Group();
-  private leftArmPivot = new THREE.Group();
-  private rightArmPivot = new THREE.Group();
-  private leftLegPivot = new THREE.Group();
-  private rightLegPivot = new THREE.Group();
+
+  private leftShoulderBone = new THREE.Bone();
+  private leftElbowBone = new THREE.Bone();
+  private rightShoulderBone = new THREE.Bone();
+  private rightElbowBone = new THREE.Bone();
+
+  private leftHipBone = new THREE.Bone();
+  private leftKneeBone = new THREE.Bone();
+  private leftAnklePivot = new THREE.Group();
+
+  private rightHipBone = new THREE.Bone();
+  private rightKneeBone = new THREE.Bone();
+  private rightAnklePivot = new THREE.Group();
+
+  private satchelPivot = new THREE.Group();
   private backpackPivot = new THREE.Group();
   private parcelGroup = new THREE.Group();
+  private parcelStackBoxes: THREE.Object3D[] = [];
+  private leftWingPivot = new THREE.Group();
+  private rightWingPivot = new THREE.Group();
+  private glideWingMat!: THREE.MeshStandardMaterial;
   private scarfAnchorNode = new THREE.Object3D();
   private contactShadow: THREE.Mesh;
 
+  private femaleVisuals!: GenderVisuals;
+  private maleVisuals!: GenderVisuals;
+  private currentGender: CourierGender = 'female';
+
   private geometries: THREE.BufferGeometry[] = [];
   private materials: THREE.Material[] = [];
-  private shadowTex: THREE.CanvasTexture;
+  private textures: THREE.Texture[] = [];
 
-  // Procedural animation state
+  // Smooth procedural animation state
   private gaitPhase = 0;
   private idleTime = 0;
-  private moveBlend = 0; // 0 = idle, 1 = moving
-  private runBlend = 0; // 0 = walk, 1 = run
-  private airBlend = 0; // 0 = grounded, 1 = air
+  private moveBlend = 0;
+  private runBlend = 0;
+  private airBlend = 0;
+  private flightBlend = 0;
+  private wingLagPitch = 0;
+  private wingLagRoll = 0;
   private squashY = 1;
   private leanRoll = 0;
   private leanPitch = 0;
   private headLookYaw = 0;
   private backpackBob = 0;
   private backpackVel = 0;
+  private satchelSwing = 0;
+  private satchelVel = 0;
+  private bunBounce = 0;
+  private bunVel = 0;
 
-  constructor() {
+  constructor(initialGender: CourierGender = 'female') {
     this.group.name = 'CourierRig';
+    this.currentGender = initialGender;
 
-    const matIvory = this.trackMat(
-      new THREE.MeshStandardMaterial({ color: '#f4ede0', roughness: 0.78, metalness: 0.02 }),
-    );
-    const matCoral = this.trackMat(
-      new THREE.MeshStandardMaterial({ color: '#df6b4e', roughness: 0.72, metalness: 0.03 }),
-    );
-    const matHair = this.trackMat(
-      new THREE.MeshStandardMaterial({ color: '#faf6ee', roughness: 0.85, metalness: 0.0 }),
-    );
-    const matMask = this.trackMat(
-      new THREE.MeshStandardMaterial({ color: '#fdfbf7', roughness: 0.32, metalness: 0.05 }),
+    // --- Track procedural PBR texture bundles ---
+    const headTex = this.trackBundle(createHeadTextures());
+    const fCoatTex = this.trackBundle(createFemaleCoatTextures());
+    const mCoatTex = this.trackBundle(createMaleCoatTextures());
+    const fSleeveTex = this.trackBundle(createSleeveTextures('female'));
+    const mSleeveTex = this.trackBundle(createSleeveTextures('male'));
+    const fLegTex = this.trackBundle(createLegTextures('female'));
+    const mLegTex = this.trackBundle(createLegTextures('male'));
+    const packTex = this.trackBundle(createParcelPackTextures());
+    const wingTex = this.trackBundle(createGlideWingTextures());
+
+    // --- Stylized soft matte vinyl/clay PBR materials (consistent surface response) ---
+    const matHead = this.trackMat(
+      new THREE.MeshStandardMaterial({
+        map: headTex.albedo,
+        bumpMap: headTex.bump,
+        bumpScale: 0.008,
+        roughness: 0.68,
+        metalness: 0.02,
+      }),
     );
     const matEye = this.trackMat(
       new THREE.MeshStandardMaterial({
-        color: '#fff4d6',
-        emissive: '#ffcf86',
-        emissiveIntensity: 1.35,
+        color: '#ffd98a',
+        emissive: '#ff9e32',
+        emissiveIntensity: 1.55,
+        roughness: 0.16,
+      }),
+    );
+    const matDarkSkin = this.trackMat(
+      new THREE.MeshStandardMaterial({ color: '#33323a', roughness: 0.72, metalness: 0.02 }),
+    );
+    const matHair = this.trackMat(
+      new THREE.MeshStandardMaterial({ color: '#f2ede4', roughness: 0.75, metalness: 0.01 }),
+    );
+    const matCap = this.trackMat(
+      new THREE.MeshStandardMaterial({ color: '#efe7d9', roughness: 0.7, metalness: 0.02 }),
+    );
+    const matCoral = this.trackMat(
+      new THREE.MeshStandardMaterial({
+        color: '#e16a4e',
+        emissive: '#ff9658',
+        emissiveIntensity: 0.14,
+        roughness: 0.66,
+        metalness: 0.02,
+      }),
+    );
+    const matRibbon = this.trackMat(
+      new THREE.MeshStandardMaterial({ color: '#dd6c52', roughness: 0.65, metalness: 0.02 }),
+    );
+    const matStarGold = this.trackMat(
+      new THREE.MeshStandardMaterial({
+        color: '#fff5cc',
+        emissive: '#ffc464',
+        emissiveIntensity: 1.9,
         roughness: 0.2,
       }),
     );
-    const matTrousers = this.trackMat(
-      new THREE.MeshStandardMaterial({ color: '#3b3e46', roughness: 0.84, metalness: 0.02 }),
+    const matGlove = this.trackMat(
+      new THREE.MeshStandardMaterial({ color: '#3e3d44', roughness: 0.68, metalness: 0.04 }),
     );
-    const matBoots = this.trackMat(
-      new THREE.MeshStandardMaterial({ color: '#6b6f75', roughness: 0.65, metalness: 0.08 }),
+    const matBootUpper = this.trackMat(
+      new THREE.MeshStandardMaterial({ color: '#78685f', roughness: 0.62, metalness: 0.06 }),
     );
-    const matPack = this.trackMat(
-      new THREE.MeshStandardMaterial({ color: '#ccb89c', roughness: 0.78, metalness: 0.04 }),
+    const matBootSole = this.trackMat(
+      new THREE.MeshStandardMaterial({ color: '#e8dbc2', roughness: 0.56, metalness: 0.05 }),
     );
-    const matStrap = this.trackMat(
-      new THREE.MeshStandardMaterial({ color: '#5b524b', roughness: 0.82, metalness: 0.05 }),
+    const matLeather = this.trackMat(
+      new THREE.MeshStandardMaterial({ color: '#7b5f4a', roughness: 0.66, metalness: 0.06 }),
+    );
+    const matSatchel = this.trackMat(
+      new THREE.MeshStandardMaterial({ color: '#a89079', roughness: 0.7, metalness: 0.04 }),
+    );
+    const matSatchelFlap = this.trackMat(
+      new THREE.MeshStandardMaterial({ color: '#c4af97', roughness: 0.68, metalness: 0.04 }),
+    );
+    const matBeigeStrap = this.trackMat(
+      new THREE.MeshStandardMaterial({ color: '#c9b8a1', roughness: 0.74, metalness: 0.03 }),
+    );
+    const matSteel = this.trackMat(
+      new THREE.MeshStandardMaterial({ color: '#b4b1ac', roughness: 0.34, metalness: 0.58 }),
+    );
+    const matPackShell = this.trackMat(
+      new THREE.MeshStandardMaterial({
+        map: packTex.albedo,
+        bumpMap: packTex.bump,
+        bumpScale: 0.008,
+        roughness: 0.62,
+        metalness: 0.04,
+      }),
     );
     const matParcel = this.trackMat(
-      new THREE.MeshStandardMaterial({ color: '#d7a978', roughness: 0.76, metalness: 0.02 }),
+      new THREE.MeshStandardMaterial({ color: '#d7a674', roughness: 0.78, metalness: 0.02 }),
     );
     const matTape = this.trackMat(
-      new THREE.MeshStandardMaterial({ color: '#ece3d0', roughness: 0.55, metalness: 0.02 }),
+      new THREE.MeshStandardMaterial({ color: '#f3ece0', roughness: 0.72, metalness: 0.01 }),
     );
 
-    // Contact shadow disc grounded directly under feet
-    this.shadowTex = makeContactShadowTexture();
-    const shadowGeo = this.trackGeo(new THREE.CircleGeometry(0.56, 20));
+    const matFemaleCoat = this.trackMat(
+      new THREE.MeshStandardMaterial({
+        map: fCoatTex.albedo,
+        bumpMap: fCoatTex.bump,
+        bumpScale: 0.012,
+        roughness: 0.76,
+        metalness: 0.02,
+      }),
+    );
+    const matMaleCoat = this.trackMat(
+      new THREE.MeshStandardMaterial({
+        map: mCoatTex.albedo,
+        bumpMap: mCoatTex.bump,
+        bumpScale: 0.011,
+        emissive: '#ffd278',
+        emissiveMap: mCoatTex.emissive,
+        emissiveIntensity: 1.9,
+        roughness: 0.75,
+        metalness: 0.02,
+      }),
+    );
+    const matFemaleSleeve = this.trackMat(
+      new THREE.MeshStandardMaterial({
+        map: fSleeveTex.albedo,
+        bumpMap: fSleeveTex.bump,
+        bumpScale: 0.009,
+        roughness: 0.75,
+        metalness: 0.02,
+      }),
+    );
+    const matMaleSleeve = this.trackMat(
+      new THREE.MeshStandardMaterial({
+        map: mSleeveTex.albedo,
+        bumpMap: mSleeveTex.bump,
+        bumpScale: 0.009,
+        roughness: 0.75,
+        metalness: 0.02,
+      }),
+    );
+    const matFemaleLeg = this.trackMat(
+      new THREE.MeshStandardMaterial({
+        map: fLegTex.albedo,
+        bumpMap: fLegTex.bump,
+        bumpScale: 0.014,
+        roughness: 0.8,
+        metalness: 0.02,
+      }),
+    );
+    const matMaleLeg = this.trackMat(
+      new THREE.MeshStandardMaterial({
+        map: mLegTex.albedo,
+        bumpMap: mLegTex.bump,
+        bumpScale: 0.01,
+        roughness: 0.8,
+        metalness: 0.02,
+      }),
+    );
+    const matGlideWing = this.trackMat(
+      new THREE.MeshStandardMaterial({
+        map: wingTex.albedo,
+        emissive: '#ffb862',
+        emissiveMap: wingTex.emissive,
+        emissiveIntensity: 1.22,
+        transparent: true,
+        alphaTest: 0.22,
+        roughness: 0.44,
+        metalness: 0.02,
+        side: THREE.DoubleSide,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1,
+      }),
+    );
+    this.glideWingMat = matGlideWing;
+
+    // --- Soft grounded contact shadow directly under boots ---
+    const shadowTex = makeContactShadowTexture();
+    this.textures.push(shadowTex);
+    const shadowGeo = this.trackGeo(new THREE.CircleGeometry(0.56, 24));
     shadowGeo.rotateX(-Math.PI / 2);
     const shadowMat = this.trackMat(
       new THREE.MeshBasicMaterial({
-        map: this.shadowTex,
+        map: shadowTex,
         transparent: true,
         depthWrite: false,
-        opacity: 0.78,
+        opacity: 0.82,
       }),
     );
     this.contactShadow = new THREE.Mesh(shadowGeo, shadowMat);
-    this.contactShadow.position.y = 0.02;
+    this.contactShadow.position.y = 0.016;
     this.group.add(this.contactShadow);
 
     this.group.add(this.bodyRoot);
 
-    // --- Legs & Boots (hip height ~0.62) ---
-    const legGeo = this.trackGeo(new THREE.CapsuleGeometry(0.095, 0.34, 6, 12));
-    const bootGeo = this.trackGeo(new THREE.CapsuleGeometry(0.105, 0.11, 6, 12));
-    const soleGeo = this.trackGeo(new THREE.CylinderGeometry(0.115, 0.125, 0.06, 12));
+    // =========================================================================
+    // SKELETON ROOT HIERARCHY (exact proportions matching both 3D Model Sheets)
+    // Ground is y = 0; boot soles touch y = 0 cleanly!
+    // =========================================================================
+    this.pelvisPivot.position.set(0, 0.755, 0);
+    this.bodyRoot.add(this.pelvisPivot);
 
-    const buildLeg = (pivot: THREE.Group, side: number) => {
-      pivot.position.set(side * 0.145, 0.64, 0);
-      const legMesh = this.makeShadowMesh(legGeo, matTrousers);
-      legMesh.position.set(0, -0.24, 0);
-      pivot.add(legMesh);
+    this.chestPivot.position.set(0, 0.13, 0);
+    this.pelvisPivot.add(this.chestPivot);
 
-      const bootMesh = this.makeShadowMesh(bootGeo, matBoots);
-      bootMesh.rotation.x = Math.PI * 0.45;
-      bootMesh.position.set(0, -0.52, 0.045);
-      pivot.add(bootMesh);
+    this.headPivot.position.set(0, 0.425, 0.008);
+    this.chestPivot.add(this.headPivot);
 
-      const soleMesh = this.makeShadowMesh(soleGeo, matTrousers);
-      soleMesh.position.set(0, -0.58, 0.03);
-      pivot.add(soleMesh);
-      this.bodyRoot.add(pivot);
-    };
+    // Arm Bones (2-bone SkinnedMesh per arm for seamless elbow bend!)
+    this.leftShoulderBone.position.set(-0.228, 0.315, 0);
+    this.leftElbowBone.position.set(0, -0.22, 0);
+    this.leftShoulderBone.add(this.leftElbowBone);
+    this.chestPivot.add(this.leftShoulderBone);
 
-    buildLeg(this.leftLegPivot, -1);
-    buildLeg(this.rightLegPivot, 1);
+    this.rightShoulderBone.position.set(0.228, 0.315, 0);
+    this.rightElbowBone.position.set(0, -0.22, 0);
+    this.rightShoulderBone.add(this.rightElbowBone);
+    this.chestPivot.add(this.rightShoulderBone);
 
-    // --- Torso: Ivory jacket with coral trim & two front pockets ---
-    this.torsoPivot.position.set(0, 0.66, 0);
-    this.bodyRoot.add(this.torsoPivot);
+    const leftArmSkel = new THREE.Skeleton([this.leftShoulderBone, this.leftElbowBone]);
+    const rightArmSkel = new THREE.Skeleton([this.rightShoulderBone, this.rightElbowBone]);
 
-    const jacketGeo = this.trackGeo(new THREE.CapsuleGeometry(0.24, 0.34, 8, 16));
-    const jacketMesh = this.makeShadowMesh(jacketGeo, matIvory);
-    jacketMesh.position.set(0, 0.31, 0);
-    jacketMesh.scale.set(1.06, 1, 0.86);
-    this.torsoPivot.add(jacketMesh);
+    // Leg Bones (2-bone SkinnedMesh per leg for seamless knee bend!)
+    this.leftHipBone.position.set(-0.118, 0, 0);
+    this.leftKneeBone.position.set(0, -0.34, 0);
+    this.leftHipBone.add(this.leftKneeBone);
+    this.pelvisPivot.add(this.leftHipBone);
 
-    // Coral hem trim ring around lower jacket
-    const trimGeo = this.trackGeo(new THREE.TorusGeometry(0.235, 0.032, 8, 20));
-    trimGeo.rotateX(Math.PI / 2);
-    const trimMesh = this.makeShadowMesh(trimGeo, matCoral);
-    trimMesh.position.set(0, 0.1, 0);
-    trimMesh.scale.set(1.04, 1, 0.86);
-    this.torsoPivot.add(trimMesh);
+    this.rightHipBone.position.set(0.118, 0, 0);
+    this.rightKneeBone.position.set(0, -0.34, 0);
+    this.rightHipBone.add(this.rightKneeBone);
+    this.pelvisPivot.add(this.rightHipBone);
 
-    // Coral front placket / zipper stripe
-    const placketGeo = this.trackGeo(new THREE.CapsuleGeometry(0.022, 0.34, 4, 8));
-    const placket = this.makeShadowMesh(placketGeo, matCoral);
-    placket.position.set(0, 0.3, 0.2);
-    this.torsoPivot.add(placket);
+    const leftLegSkel = new THREE.Skeleton([this.leftHipBone, this.leftKneeBone]);
+    const rightLegSkel = new THREE.Skeleton([this.rightHipBone, this.rightKneeBone]);
 
-    // Two front pockets with coral top lip
-    const pocketGeo = this.trackGeo(new THREE.BoxGeometry(0.12, 0.11, 0.05));
-    const pocketLipGeo = this.trackGeo(new THREE.BoxGeometry(0.125, 0.026, 0.058));
-    for (const side of [-1, 1]) {
-      const pocket = this.makeShadowMesh(pocketGeo, matIvory);
-      pocket.position.set(side * 0.125, 0.21, 0.19);
-      pocket.rotation.y = side * 0.22;
-      this.torsoPivot.add(pocket);
+    // Ankle pivots attached directly to knee bones -> Grav-Ready Boots stay locked to legs!
+    this.leftAnklePivot.position.set(0, -0.298, 0);
+    this.leftKneeBone.add(this.leftAnklePivot);
 
-      const lip = this.makeShadowMesh(pocketLipGeo, matCoral);
-      lip.position.set(side * 0.125, 0.265, 0.193);
-      lip.rotation.y = side * 0.22;
-      this.torsoPivot.add(lip);
-    }
+    this.rightAnklePivot.position.set(0, -0.298, 0);
+    this.rightKneeBone.add(this.rightAnklePivot);
 
-    // Scarf collar wrap around neck
-    const collarGeo = this.trackGeo(new THREE.TorusGeometry(0.165, 0.068, 10, 20));
-    collarGeo.rotateX(Math.PI / 2);
-    const collar = this.makeShadowMesh(collarGeo, matCoral);
-    collar.position.set(0, 0.56, 0.01);
-    this.torsoPivot.add(collar);
-
-    // Scarf ribbon anchor draped cleanly over right shoulder past backpack so it stays visible
-    this.scarfAnchorNode.position.set(0.14, 0.56, -0.25);
-    this.torsoPivot.add(this.scarfAnchorNode);
-
-    // --- Arms & Oversized Stylized Hands ---
-    const armGeo = this.trackGeo(new THREE.CapsuleGeometry(0.072, 0.28, 6, 10));
-    const cuffGeo = this.trackGeo(new THREE.TorusGeometry(0.073, 0.018, 6, 12));
-    cuffGeo.rotateX(Math.PI / 2);
-    const handGeo = this.trackGeo(new THREE.SphereGeometry(0.088, 12, 10));
-
-    const buildArm = (pivot: THREE.Group, side: number) => {
-      pivot.position.set(side * 0.3, 0.5, 0);
-      const sleeve = this.makeShadowMesh(armGeo, matIvory);
-      sleeve.position.set(0, -0.17, 0);
-      pivot.add(sleeve);
-
-      const cuff = this.makeShadowMesh(cuffGeo, matCoral);
-      cuff.position.set(0, -0.31, 0);
-      pivot.add(cuff);
-
-      const hand = this.makeShadowMesh(handGeo, matMask);
-      hand.position.set(0, -0.37, 0.015);
-      hand.scale.set(0.95, 1.05, 0.85);
-      pivot.add(hand);
-
-      this.torsoPivot.add(pivot);
-    };
-
-    buildArm(this.leftArmPivot, -1);
-    buildArm(this.rightArmPivot, 1);
-
-    // --- Head: Slightly larger stylized proportions, white mask, glowing eyes, short white hair, flat ivory cap ---
-    this.headPivot.position.set(0, 0.62, 0.01);
-    this.torsoPivot.add(this.headPivot);
-
-    const headGeo = this.trackGeo(new THREE.SphereGeometry(0.245, 18, 16));
-    const headMesh = this.makeShadowMesh(headGeo, matMask);
-    headMesh.position.set(0, 0.21, 0);
-    headMesh.scale.set(0.96, 1.02, 0.94);
+    // =========================================================================
+    // SHARED SCULPTED HEAD CORE + GLOWING EYES + MINIMALIST 6-PANEL VISOR CAP
+    // =========================================================================
+    const headGeo = this.trackGeo(buildSculptedHeadGeo());
+    const headMesh = this.makeMesh(headGeo, matHead);
     this.headPivot.add(headMesh);
 
-    // Short white hair volume at back & sides
-    const hairBackGeo = this.trackGeo(new THREE.SphereGeometry(0.252, 16, 14));
-    const hairBack = this.makeShadowMesh(hairBackGeo, matHair);
-    hairBack.position.set(0, 0.23, -0.055);
-    hairBack.scale.set(1.02, 0.96, 0.92);
-    this.headPivot.add(hairBack);
+    // Smooth matte neck connecting head into scarf cowl
+    const neckGeo = this.trackGeo(new THREE.CylinderGeometry(0.068, 0.08, 0.12, 16));
+    const neckMesh = this.makeMesh(neckGeo, matDarkSkin);
+    neckMesh.position.set(0, 0.018, 0);
+    this.headPivot.add(neckMesh);
 
-    // Side hair tufts
-    const tuftGeo = this.trackGeo(new THREE.CapsuleGeometry(0.055, 0.09, 5, 8));
-    for (const side of [-1, 1]) {
-      const tuft = this.makeShadowMesh(tuftGeo, matHair);
-      tuft.position.set(side * 0.21, 0.2, 0.02);
-      tuft.rotation.z = side * 0.25;
-      this.headPivot.add(tuft);
-    }
-
-    // Two softly glowing eyes on the smooth white face mask
-    const eyeGeo = this.trackGeo(new THREE.CapsuleGeometry(0.024, 0.028, 6, 10));
+    // Two expressive glowing amber-gold oval eyes (flush & unobstructed on dark upper face!)
+    const eyeGeo = this.trackGeo(new THREE.SphereGeometry(0.025, 16, 12));
     for (const side of [-1, 1]) {
       const eye = new THREE.Mesh(eyeGeo, matEye);
-      eye.position.set(side * 0.078, 0.21, 0.215);
-      eye.rotation.z = Math.PI / 2;
+      eye.position.set(side * 0.064, 0.246, 0.178);
+      eye.rotation.y = side * 0.28;
+      eye.rotation.z = side * 0.05;
+      eye.scale.set(0.82, 1.08, 0.36);
       this.headPivot.add(eye);
     }
 
-    // Flat ivory cap + brim
-    const capCrownGeo = this.trackGeo(new THREE.CylinderGeometry(0.25, 0.265, 0.105, 18));
-    const capCrown = this.makeShadowMesh(capCrownGeo, matIvory);
-    capCrown.position.set(0, 0.4, -0.01);
-    capCrown.rotation.x = -0.08;
-    this.headPivot.add(capCrown);
+    // Minimalist Ivory 6-Panel Visor Cap hugging the brow cleanly (shared across BOTH 3D Model Sheets!)
+    const capParts = buildVisorCapParts();
+    const capGroup = new THREE.Group();
+    capGroup.position.set(0, 0.278, -0.006);
+    capGroup.rotation.x = -0.07;
+    capGroup.add(
+      this.makeMesh(this.trackGeo(capParts.crown), matCap),
+      this.makeMesh(this.trackGeo(capParts.brim), matCap),
+      this.makeMesh(this.trackGeo(capParts.button), matCap),
+    );
+    this.bakeStaticGroup(capGroup);
+    this.headPivot.add(capGroup);
 
-    const capBandGeo = this.trackGeo(new THREE.CylinderGeometry(0.266, 0.268, 0.032, 18));
-    const capBand = this.makeShadowMesh(capBandGeo, matCoral);
-    capBand.position.set(0, 0.355, -0.005);
-    capBand.rotation.x = -0.08;
-    this.headPivot.add(capBand);
+    // =========================================================================
+    // SHARED SCULPTED GLOVED HANDS & GRAV-READY BOOTS
+    // =========================================================================
+    const attachHand = (elbowBone: THREE.Bone, side: -1 | 1) => {
+      const handGroup = new THREE.Group();
+      handGroup.position.set(0, -0.205, 0.008);
+      const { palm, thumb } = buildSculptedHandGeo(side);
+      handGroup.add(
+        this.makeMesh(this.trackGeo(palm), matGlove),
+        this.makeMesh(this.trackGeo(thumb), matGlove),
+      );
+      this.bakeStaticGroup(handGroup);
+      elbowBone.add(handGroup);
+    };
+    attachHand(this.leftElbowBone, -1);
+    attachHand(this.rightElbowBone, 1);
 
-    const brimGeo = this.trackGeo(new THREE.CylinderGeometry(0.22, 0.23, 0.024, 16));
-    const brim = this.makeShadowMesh(brimGeo, matIvory);
-    brim.position.set(0, 0.345, 0.145);
-    brim.scale.set(0.95, 1, 0.72);
-    brim.rotation.x = 0.06;
-    this.headPivot.add(brim);
+    const bootParts = buildSculptedBootParts();
+    this.trackGeo(bootParts.upper);
+    this.trackGeo(bootParts.sole);
+    const attachBoot = (anklePivot: THREE.Group) => {
+      const bootGroup = new THREE.Group();
+      bootGroup.add(
+        this.makeMesh(bootParts.upper, matBootUpper),
+        this.makeMesh(bootParts.sole, matBootSole),
+      );
+      anklePivot.add(bootGroup);
+    };
+    attachBoot(this.leftAnklePivot);
+    attachBoot(this.rightAnklePivot);
 
-    // --- Boxy Parcel Backpack & Mountable Active Parcel ---
-    this.backpackPivot.position.set(0, 0.3, -0.24);
-    this.torsoPivot.add(this.backpackPivot);
+    // =========================================================================
+    // SHARED ORGANIC PLEATED CORAL SCARF COWL + GLOWING STARS + GLIDE WINGS
+    // =========================================================================
+    const cowlGeo = this.trackGeo(buildOrganicScarfCowlGeo());
+    const cowlMesh = this.makeMesh(cowlGeo, matCoral);
+    cowlMesh.position.set(0, 0.408, 0.006);
+    this.chestPivot.add(cowlMesh);
 
-    // Backpack frame (rounded capsule-like box silhouette)
-    const packBodyGeo = this.trackGeo(new THREE.BoxGeometry(0.4, 0.46, 0.24));
-    const packBody = this.makeShadowMesh(packBodyGeo, matPack);
-    packBody.position.set(0, 0.04, -0.08);
-    this.backpackPivot.add(packBody);
-
-    const packLidGeo = this.trackGeo(new THREE.BoxGeometry(0.42, 0.07, 0.26));
-    const packLid = this.makeShadowMesh(packLidGeo, matCoral);
-    packLid.position.set(0, 0.28, -0.08);
-    this.backpackPivot.add(packLid);
-
-    // Shoulder straps
-    const strapGeo = this.trackGeo(new THREE.BoxGeometry(0.055, 0.44, 0.36));
-    for (const side of [-1, 1]) {
-      const strap = this.makeShadowMesh(strapGeo, matStrap);
-      strap.position.set(side * 0.16, 0.05, 0.14);
-      this.backpackPivot.add(strap);
+    // Subtle glowing gold starlight diamonds inlaid along the diagonal front scarf fold (exact match to both sheets!)
+    const starGeo = this.trackGeo(new THREE.OctahedronGeometry(0.014, 0));
+    const cowlStarGroup = new THREE.Group();
+    const starOffsets: Array<[number, number, number, number]> = [
+      [-0.125, 0.422, 0.186, 0.85],
+      [-0.05, 0.394, 0.23, 1.15],
+      [0.032, 0.378, 0.235, 1.05],
+      [0.112, 0.398, 0.202, 0.85],
+    ];
+    for (const [sx, sy, sz, sc] of starOffsets) {
+      const star = new THREE.Mesh(starGeo, matStarGold);
+      star.position.set(sx, sy, sz);
+      star.scale.set(0.75 * sc, 1.25 * sc, 0.55 * sc);
+      cowlStarGroup.add(star);
     }
+    this.bakeStaticGroup(cowlStarGroup);
+    this.chestPivot.add(cowlStarGroup);
 
-    // Active parcel mounted cleanly on top of backpack rack (toggled via visible, never unmounted)
-    const parcelGeo = this.trackGeo(new THREE.BoxGeometry(0.38, 0.28, 0.3));
-    const parcelBox = this.makeShadowMesh(parcelGeo, matParcel);
-    this.parcelGroup.add(parcelBox);
+    // Scarf ribbon anchor offset slightly further back (-0.195) than wings (-0.135) to prevent z-fighting
+    this.scarfAnchorNode.position.set(-0.145, 0.405, -0.195);
+    this.chestPivot.add(this.scarfAnchorNode);
 
-    const tapeTopGeo = this.trackGeo(new THREE.BoxGeometry(0.39, 0.03, 0.08));
-    const tapeTop = new THREE.Mesh(tapeTopGeo, matTape);
-    tapeTop.position.set(0, 0.135, 0);
-    this.parcelGroup.add(tapeTop);
+    // Unfolding Starlight Glide Wings emerging smoothly from shoulder cowl (z = -0.135)
+    const leftWingGeo = this.trackGeo(buildGlideWingGeo(-1));
+    const rightWingGeo = this.trackGeo(buildGlideWingGeo(1));
+    const leftWingMesh = new THREE.Mesh(leftWingGeo, matGlideWing);
+    const rightWingMesh = new THREE.Mesh(rightWingGeo, matGlideWing);
+    leftWingMesh.frustumCulled = false;
+    rightWingMesh.frustumCulled = false;
 
-    const labelGeo = this.trackGeo(new THREE.BoxGeometry(0.11, 0.08, 0.015));
-    const label = new THREE.Mesh(labelGeo, matCoral);
-    label.position.set(0.08, 0.03, -0.152);
-    this.parcelGroup.add(label);
+    this.leftWingPivot.position.set(-0.085, 0.365, -0.135);
+    this.rightWingPivot.position.set(0.085, 0.365, -0.135);
+    this.leftWingPivot.add(leftWingMesh);
+    this.rightWingPivot.add(rightWingMesh);
+    this.leftWingPivot.visible = false;
+    this.rightWingPivot.visible = false;
+    this.chestPivot.add(this.leftWingPivot, this.rightWingPivot);
 
-    this.parcelGroup.position.set(0, 0.46, -0.08);
+    // =========================================================================
+    // SHARED IVORY MAGNETIC PARCEL PACK (identical on BOTH Back Views!) + PARCEL
+    // =========================================================================
+    this.backpackPivot.position.set(0, 0.145, -0.195);
+    this.chestPivot.add(this.backpackPivot);
+
+    const packParts = buildMagneticPackParts();
+    const packGroup = new THREE.Group();
+    const packShell = this.makeMesh(this.trackGeo(packParts.shell), matPackShell);
+    packShell.position.set(0, 0, -0.055);
+    packGroup.add(packShell);
+
+    const strapGeo = this.trackGeo(packParts.straps);
+    for (const sx of [-0.092, 0.092]) {
+      const s = this.makeMesh(strapGeo, matBeigeStrap);
+      s.position.set(sx, 0, -0.055);
+      packGroup.add(s);
+    }
+    const packClasp = this.makeMesh(this.trackGeo(packParts.clasp), matSteel);
+    packClasp.position.set(0, 0.03, -0.148);
+    packGroup.add(packClasp);
+
+    // Top shoulder pack harness loops wrapping over back shoulders
+    const backLoopGeo = this.trackGeo(new RoundedBoxGeometry(0.044, 0.24, 0.032, 2, 0.008));
+    for (const sx of [-0.105, 0.105]) {
+      const loop = this.makeMesh(backLoopGeo, matBeigeStrap);
+      loop.position.set(sx, 0.16, 0.03);
+      loop.rotation.x = 0.42;
+      packGroup.add(loop);
+    }
+    this.bakeStaticGroup(packGroup);
+    this.backpackPivot.add(packGroup);
+
+    // Active carried cardboard parcel stack snapped onto the Magnetic Parcel Pack (1–4 parcels)
+    const parcelBoxGeo = this.trackGeo(new RoundedBoxGeometry(0.32, 0.22, 0.24, 2, 0.018));
+    const baseBox = this.makeMesh(parcelBoxGeo, matParcel);
+    this.parcelGroup.add(baseBox);
+
+    const tapeGeo = this.trackGeo(new RoundedBoxGeometry(0.33, 0.022, 0.068, 1, 0.005));
+    const tape = new THREE.Mesh(tapeGeo, matTape);
+    tape.position.set(0, 0.106, 0);
+    this.parcelGroup.add(tape);
+
+    const tagGeo = this.trackGeo(new RoundedBoxGeometry(0.1, 0.068, 0.012, 1, 0.004));
+    const tag = new THREE.Mesh(tagGeo, matCoral);
+    tag.position.set(0.06, 0.01, -0.122);
+    this.parcelGroup.add(tag);
+
+    // Extra stacked boxes toggled visible cleanly for 2..4 multi-order runs (zero mount/unmount)
+    const midBoxGeo = this.trackGeo(new RoundedBoxGeometry(0.25, 0.17, 0.2, 2, 0.016));
+    const midBox = this.makeMesh(midBoxGeo, matParcel);
+    midBox.position.set(0.015, 0.19, 0.01);
+    midBox.rotation.y = 0.09;
+    midBox.visible = false;
+    this.parcelGroup.add(midBox);
+
+    const topBoxGeo = this.trackGeo(new RoundedBoxGeometry(0.2, 0.14, 0.17, 2, 0.014));
+    const topBox = this.makeMesh(topBoxGeo, matSatchelFlap);
+    topBox.position.set(-0.02, 0.335, 0.0);
+    topBox.rotation.y = -0.14;
+    topBox.visible = false;
+    this.parcelGroup.add(topBox);
+
+    this.parcelStackBoxes = [baseBox, midBox, topBox];
+
+    this.parcelGroup.position.set(0, 0.275, -0.055);
     this.parcelGroup.visible = false;
     this.backpackPivot.add(this.parcelGroup);
+
+    // =========================================================================
+    // BUILD FEMALE (NỮ) VARIANT — Faithful 1:1 to Female 3D Model Sheet (Image 2)
+    // =========================================================================
+    this.group.updateMatrixWorld(true);
+
+    const fHairGroup = this.buildFemaleHair(matHair, matRibbon);
+    this.headPivot.add(fHairGroup.group);
+
+    const fCoatGeo = this.trackGeo(buildSculptedCoatGeo('female'));
+    const fCoatMesh = this.makeMesh(fCoatGeo, matFemaleCoat);
+    this.chestPivot.add(fCoatMesh);
+
+    // Seamless SkinnedMesh Sleeves (zero elbow gap!)
+    const fLeftSleeve = this.makeSkinnedLimb(
+      buildSkinnedSleeveGeo('female', 0, 1),
+      matFemaleSleeve,
+      leftArmSkel,
+      this.leftShoulderBone.position,
+      this.chestPivot,
+    );
+    const fRightSleeve = this.makeSkinnedLimb(
+      buildSkinnedSleeveGeo('female', 0, 1),
+      matFemaleSleeve,
+      rightArmSkel,
+      this.rightShoulderBone.position,
+      this.chestPivot,
+    );
+
+    // Seamless SkinnedMesh Trouser Legs with sculpted shin-wrap shading!
+    const fLeftLeg = this.makeSkinnedLimb(
+      buildSkinnedLegGeo('female', 0, 1),
+      matFemaleLeg,
+      leftLegSkel,
+      this.leftHipBone.position,
+      this.pelvisPivot,
+    );
+    const fRightLeg = this.makeSkinnedLimb(
+      buildSkinnedLegGeo('female', 0, 1),
+      matFemaleLeg,
+      rightLegSkel,
+      this.rightHipBone.position,
+      this.pelvisPivot,
+    );
+
+    // Female signature Crossbody Messenger Satchel + flush curved strap (Image 2!)
+    const fStrapGroup = this.buildFemaleSatchelStrap(matLeather, matSteel);
+    this.chestPivot.add(fStrapGroup);
+
+    this.satchelPivot.position.set(-0.262, -0.04, 0.03);
+    this.pelvisPivot.add(this.satchelPivot);
+    const satchelBodyGroup = this.buildFemaleSatchelBag(matSatchel, matSatchelFlap, matSteel);
+    this.satchelPivot.add(satchelBodyGroup);
+
+    this.femaleVisuals = {
+      hairGroup: fHairGroup.group,
+      coatMesh: fCoatMesh,
+      leftSleeve: fLeftSleeve,
+      rightSleeve: fRightSleeve,
+      leftLeg: fLeftLeg,
+      rightLeg: fRightLeg,
+      extras: [fStrapGroup, this.satchelPivot],
+      leftBun: fHairGroup.leftBun,
+      rightBun: fHairGroup.rightBun,
+    };
+
+    // =========================================================================
+    // BUILD MALE (NAM) VARIANT — Faithful 1:1 to Male 3D Model Sheet (Image 4)
+    // =========================================================================
+    const mHairGroup = this.buildMaleHair(matHair);
+    this.headPivot.add(mHairGroup);
+
+    const mCoatGeo = this.trackGeo(buildSculptedCoatGeo('male'));
+    const mCoatMesh = this.makeMesh(mCoatGeo, matMaleCoat);
+    this.chestPivot.add(mCoatMesh);
+
+    const mLeftSleeve = this.makeSkinnedLimb(
+      buildSkinnedSleeveGeo('male', 0, 1),
+      matMaleSleeve,
+      leftArmSkel,
+      this.leftShoulderBone.position,
+      this.chestPivot,
+    );
+    const mRightSleeve = this.makeSkinnedLimb(
+      buildSkinnedSleeveGeo('male', 0, 1),
+      matMaleSleeve,
+      rightArmSkel,
+      this.rightShoulderBone.position,
+      this.chestPivot,
+    );
+
+    const mLeftLeg = this.makeSkinnedLimb(
+      buildSkinnedLegGeo('male', 0, 1),
+      matMaleLeg,
+      leftLegSkel,
+      this.leftHipBone.position,
+      this.pelvisPivot,
+    );
+    const mRightLeg = this.makeSkinnedLimb(
+      buildSkinnedLegGeo('male', 0, 1),
+      matMaleLeg,
+      rightLegSkel,
+      this.rightHipBone.position,
+      this.pelvisPivot,
+    );
+
+    this.maleVisuals = {
+      hairGroup: mHairGroup,
+      coatMesh: mCoatMesh,
+      leftSleeve: mLeftSleeve,
+      rightSleeve: mRightSleeve,
+      leftLeg: mLeftLeg,
+      rightLeg: mRightLeg,
+      extras: [],
+    };
+
+    this.applyGenderVisibility();
+  }
+
+  private buildFemaleHair(
+    matHair: THREE.Material,
+    matRibbon: THREE.Material,
+  ): { group: THREE.Group; leftBun: THREE.Group; rightBun: THREE.Group } {
+    const group = new THREE.Group();
+
+    // Smooth white back-hair cap hugging the back of the skull (leaving dark front face clean!)
+    const backShellGeo = this.trackGeo(
+      new THREE.SphereGeometry(0.203, 24, 18, Math.PI * 0.94, Math.PI * 1.12, Math.PI * 0.14, Math.PI * 0.68),
+    );
+    const backShell = this.makeMesh(backShellGeo, matHair);
+    backShell.position.set(0, 0.22, -0.008);
+    group.add(backShell);
+
+    // Swept sculpted organic side cheek locks curving gracefully along temples & jawline (Image 2!)
+    const sideLockGeo = this.trackGeo(buildCurvedHairLockGeo(0.22, 0.062, 0.04, 0.038, 0.0));
+    for (const side of [-1, 1]) {
+      const lock = this.makeMesh(sideLockGeo, matHair);
+      lock.position.set(side * 0.168, 0.302, 0.088);
+      lock.rotation.set(0.08, side * 0.36, -side * 0.12);
+      group.add(lock);
+    }
+
+    // Crisp, sleek swept forehead bangs parted gracefully above brow (100% clear of eyes!)
+    const bangLeftGeo = this.trackGeo(buildCurvedHairLockGeo(0.095, 0.072, 0.032, 0.022, -0.034));
+    const bangLeft = this.makeMesh(bangLeftGeo, matHair);
+    bangLeft.position.set(-0.072, 0.322, 0.166);
+    bangLeft.rotation.set(-0.16, -0.34, -0.44);
+    group.add(bangLeft);
+
+    const bangRightGeo = this.trackGeo(buildCurvedHairLockGeo(0.092, 0.072, 0.032, 0.022, 0.034));
+    const bangRight = this.makeMesh(bangRightGeo, matHair);
+    bangRight.position.set(0.072, 0.322, 0.166);
+    bangRight.rotation.set(-0.16, 0.34, 0.44);
+    group.add(bangRight);
+
+    const bangCenterGeo = this.trackGeo(buildCurvedHairLockGeo(0.062, 0.056, 0.028, 0.016, 0.022));
+    const bangCenter = this.makeMesh(bangCenterGeo, matHair);
+    bangCenter.position.set(0.01, 0.326, 0.18);
+    bangCenter.rotation.set(-0.18, 0.08, 0.24);
+    group.add(bangCenter);
+
+    // Bake static head hair into 1 clean mesh before attaching animated twin braided buns
+    this.bakeStaticGroup(group);
+
+    // Twin sculpted twisted braided white buns with neat coral ribbon bows!
+    const bunParts = buildBraidedBunParts();
+    this.trackGeo(bunParts.hairBun);
+    this.trackGeo(bunParts.ribbonBow);
+    const bunCoreGeo = this.trackGeo(new THREE.SphereGeometry(0.056, 14, 12));
+    const bowLoopGeo = this.trackGeo(new THREE.SphereGeometry(0.022, 10, 8));
+    const bowTailGeo = this.trackGeo(buildCurvedHairLockGeo(0.075, 0.026, 0.014, 0.015, 0));
+
+    const makeBun = (side: -1 | 1) => {
+      const pivot = new THREE.Group();
+      pivot.position.set(side * 0.205, 0.228, -0.058);
+
+      const core = this.makeMesh(bunCoreGeo, matHair);
+      core.position.set(side * 0.042, -0.005, -0.012);
+      pivot.add(core);
+
+      const braid = this.makeMesh(bunParts.hairBun, matHair);
+      braid.position.set(side * 0.048, -0.005, -0.012);
+      braid.scale.set(0.92, 0.96, 0.96);
+      pivot.add(braid);
+
+      const band = this.makeMesh(bunParts.ribbonBow, matRibbon);
+      band.position.set(side * 0.004, 0, -0.004);
+      pivot.add(band);
+
+      // Cute coral twin ribbon loops & trailing tails sitting neatly atop/behind each bun (Image 2 Back View!)
+      for (const s of [-1, 1]) {
+        const loop = this.makeMesh(bowLoopGeo, matRibbon);
+        loop.position.set(side * 0.006, 0.052, -0.022 + s * 0.024);
+        loop.scale.set(0.75, 0.65, 1.35);
+        loop.rotation.x = s * 0.35;
+        pivot.add(loop);
+
+        const tail = this.makeMesh(bowTailGeo, matRibbon);
+        tail.position.set(side * 0.005, 0.036, -0.024 + s * 0.016);
+        tail.rotation.set(-0.28, 0, side * 0.22 + s * 0.14);
+        pivot.add(tail);
+      }
+
+      this.bakeStaticGroup(pivot);
+      group.add(pivot);
+      return pivot;
+    };
+
+    const leftBun = makeBun(-1);
+    const rightBun = makeBun(1);
+
+    return { group, leftBun, rightBun };
+  }
+
+  private buildMaleHair(matHair: THREE.Material): THREE.Group {
+    const group = new THREE.Group();
+
+    // Smooth white back-hair shell tucked neatly beneath the ivory visor cap
+    const backShellGeo = this.trackGeo(
+      new THREE.SphereGeometry(0.203, 24, 18, Math.PI * 0.94, Math.PI * 1.12, Math.PI * 0.16, Math.PI * 0.6),
+    );
+    const backShell = this.makeMesh(backShellGeo, matHair);
+    backShell.position.set(0, 0.222, -0.008);
+    group.add(backShell);
+
+    // Sculpted windswept tapered bangs peeking cleanly from under visor brim (Image 4 Front View!)
+    const bangSpecs: Array<[number, number, number, number, number, number, number, number, number]> = [
+      // [x, y, z, rx, ry, rz, len, width, curveSide]
+      [-0.142, 0.306, 0.126, 0.08, -0.56, -0.26, 0.145, 0.054, -0.018],
+      [-0.075, 0.322, 0.166, -0.12, -0.3, -0.36, 0.1, 0.056, -0.025],
+      [-0.005, 0.326, 0.182, -0.16, 0.04, 0.24, 0.086, 0.058, 0.026],
+      [0.068, 0.322, 0.168, -0.12, 0.32, 0.42, 0.102, 0.056, 0.028],
+      [0.142, 0.306, 0.126, 0.08, 0.56, 0.26, 0.145, 0.054, 0.018],
+      // Swept temple sideburn locks framing the outer edge of the white mask
+      [-0.174, 0.278, 0.054, 0.12, -0.92, -0.14, 0.165, 0.052, 0],
+      [0.174, 0.278, 0.054, 0.12, 0.92, 0.14, 0.165, 0.052, 0],
+    ];
+    for (const [x, y, z, rx, ry, rz, len, wid, cSide] of bangSpecs) {
+      const geo = this.trackGeo(buildCurvedHairLockGeo(len, wid, 0.032, 0.024, cSide));
+      const lock = this.makeMesh(geo, matHair);
+      lock.position.set(x, y, z);
+      lock.rotation.set(rx, ry, rz);
+      group.add(lock);
+    }
+
+    // Layered tapered nape hair locks peeking cleanly below back of cap (exact match to Image 4 Back View!)
+    const napeSpecs: Array<[number, number, number, number, number]> = [
+      [-0.125, 0.24, -0.155, 0.18, -0.24],
+      [-0.065, 0.232, -0.182, 0.24, -0.12],
+      [0.0, 0.228, -0.19, 0.26, 0.0],
+      [0.065, 0.232, -0.182, 0.24, 0.12],
+      [0.125, 0.24, -0.155, 0.18, 0.24],
+    ];
+    for (const [x, y, z, rx, rz] of napeSpecs) {
+      const geo = this.trackGeo(buildCurvedHairLockGeo(0.14, 0.066, 0.038, -0.025, 0));
+      const tuft = this.makeMesh(geo, matHair);
+      tuft.position.set(x, y, z);
+      tuft.rotation.set(rx, Math.PI, rz);
+      group.add(tuft);
+    }
+
+    this.bakeStaticGroup(group);
+    return group;
+  }
+
+  private buildFemaleSatchelStrap(
+    matLeather: THREE.Material,
+    matSteel: THREE.Material,
+  ): THREE.Group {
+    const strapGroup = new THREE.Group();
+    // Flush body-hugging crossbody leather strap curving cleanly across Female coat (no floating gaps!)
+    const pts = [
+      new THREE.Vector3(0.155, 0.355, 0.115),
+      new THREE.Vector3(0.065, 0.225, 0.186),
+      new THREE.Vector3(-0.065, 0.095, 0.184),
+      new THREE.Vector3(-0.185, -0.025, 0.128),
+      new THREE.Vector3(-0.245, -0.11, 0.03),
+      new THREE.Vector3(-0.19, -0.01, -0.135),
+      new THREE.Vector3(-0.04, 0.145, -0.185),
+      new THREE.Vector3(0.12, 0.31, -0.135),
+      new THREE.Vector3(0.155, 0.355, -0.04),
+    ];
+    const curve = new THREE.CatmullRomCurve3(pts, true);
+    const tubeGeo = this.trackGeo(new THREE.TubeGeometry(curve, 36, 0.018, 6, true));
+    // Flatten slightly along normals visually by subtle scaling for crisp flat strap profile
+    const strapMesh = this.makeMesh(tubeGeo, matLeather);
+    strapGroup.add(strapMesh);
+
+    const buckleGeo = this.trackGeo(new RoundedBoxGeometry(0.046, 0.054, 0.022, 2, 0.006));
+    const buckle = this.makeMesh(buckleGeo, matSteel);
+    buckle.position.set(0.072, 0.238, 0.194);
+    buckle.rotation.set(-0.08, 0.28, -0.62);
+    strapGroup.add(buckle);
+
+    return strapGroup;
+  }
+
+  private buildFemaleSatchelBag(
+    matBody: THREE.Material,
+    matFlap: THREE.Material,
+    matSteel: THREE.Material,
+  ): THREE.Group {
+    const bag = new THREE.Group();
+    const bodyGeo = this.trackGeo(new RoundedBoxGeometry(0.1, 0.195, 0.205, 4, 0.026));
+    const body = this.makeMesh(bodyGeo, matBody);
+    body.position.set(-0.015, -0.105, 0);
+    body.rotation.z = -0.14;
+    bag.add(body);
+
+    const flapGeo = this.trackGeo(new RoundedBoxGeometry(0.112, 0.105, 0.214, 4, 0.024));
+    const flap = this.makeMesh(flapGeo, matFlap);
+    flap.position.set(-0.024, -0.06, 0);
+    flap.rotation.z = -0.14;
+    bag.add(flap);
+
+    const claspGeo = this.trackGeo(new RoundedBoxGeometry(0.024, 0.044, 0.034, 2, 0.005));
+    const clasp = this.makeMesh(claspGeo, matSteel);
+    clasp.position.set(-0.078, -0.11, 0);
+    clasp.rotation.z = -0.14;
+    bag.add(clasp);
+
+    return bag;
+  }
+
+  private makeSkinnedLimb(
+    geo: THREE.BufferGeometry,
+    mat: THREE.Material,
+    skeleton: THREE.Skeleton,
+    restPos: THREE.Vector3,
+    parent: THREE.Object3D,
+  ): THREE.SkinnedMesh {
+    this.trackGeo(geo);
+    const mesh = new THREE.SkinnedMesh(geo, mat);
+    mesh.position.copy(restPos);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    mesh.frustumCulled = false;
+    parent.add(mesh);
+    mesh.updateMatrixWorld(true);
+    mesh.bind(skeleton);
+    return mesh;
+  }
+
+  private bakeStaticGroup(group: THREE.Group): void {
+    const byMat = new Map<THREE.Material, THREE.Mesh[]>();
+    for (const child of group.children) {
+      if (child instanceof THREE.Mesh && !Array.isArray(child.material)) {
+        const list = byMat.get(child.material) ?? [];
+        list.push(child);
+        byMat.set(child.material, list);
+      }
+    }
+
+    for (const [mat, meshes] of byMat.entries()) {
+      if (meshes.length <= 1) continue;
+      const parts: THREE.BufferGeometry[] = [];
+      for (const m of meshes) {
+        m.updateMatrix();
+        const cloned = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
+        cloned.applyMatrix4(m.matrix);
+        for (const key of Object.keys(cloned.attributes)) {
+          if (key !== 'position' && key !== 'normal') {
+            cloned.deleteAttribute(key);
+          }
+        }
+        if (!cloned.getAttribute('normal')) {
+          cloned.computeVertexNormals();
+        }
+        parts.push(cloned);
+        group.remove(m);
+      }
+      const merged = mergeGeometries(parts, false);
+      for (const p of parts) p.dispose();
+      if (merged) {
+        this.trackGeo(merged);
+        group.add(this.makeMesh(merged, mat));
+      }
+    }
+  }
+
+  private toggleVisualSet(v: GenderVisuals, visible: boolean): void {
+    v.hairGroup.visible = visible;
+    v.coatMesh.visible = visible;
+    v.leftSleeve.visible = visible;
+    v.rightSleeve.visible = visible;
+    v.leftLeg.visible = visible;
+    v.rightLeg.visible = visible;
+    for (const ex of v.extras) ex.visible = visible;
+  }
+
+  private applyGenderVisibility(): void {
+    const isFemale = this.currentGender === 'female';
+    this.toggleVisualSet(this.femaleVisuals, isFemale);
+    this.toggleVisualSet(this.maleVisuals, !isFemale);
   }
 
   private trackGeo<T extends THREE.BufferGeometry>(g: T): T {
@@ -334,117 +970,321 @@ export class CourierRig implements CharacterRig {
     return m;
   }
 
-  private makeShadowMesh(geo: THREE.BufferGeometry, mat: THREE.Material): THREE.Mesh {
-    const m = new THREE.Mesh(geo, mat);
-    m.castShadow = true;
-    m.receiveShadow = true;
-    return m;
+  private trackBundle(bundle: TextureBundle): TextureBundle {
+    this.textures.push(bundle.albedo);
+    if (bundle.bump) this.textures.push(bundle.bump);
+    if (bundle.emissive) this.textures.push(bundle.emissive);
+    return bundle;
+  }
+
+  private makeMesh(geo: THREE.BufferGeometry, mat: THREE.Material): THREE.Mesh {
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    return mesh;
+  }
+
+  setGender(gender: CourierGender): void {
+    if (this.currentGender === gender) return;
+    this.currentGender = gender;
+    this.applyGenderVisibility();
   }
 
   setHasParcel(hasParcel: boolean): void {
     this.parcelGroup.visible = hasParcel;
   }
 
+  setParcelCount(count: number): void {
+    this.parcelGroup.visible = count > 0;
+    if (this.parcelStackBoxes.length >= 3) {
+      this.parcelStackBoxes[0].visible = count >= 1;
+      this.parcelStackBoxes[1].visible = count >= 2;
+      this.parcelStackBoxes[2].visible = count >= 3;
+    }
+  }
+
   getScarfAnchor(outPos: THREE.Vector3, outBackDir: THREE.Vector3): void {
     this.scarfAnchorNode.getWorldPosition(_worldPos);
     outPos.copy(_worldPos);
-    this.torsoPivot.getWorldQuaternion(_worldQuat);
-    outBackDir.set(0, 0, -1).applyQuaternion(_worldQuat).normalize();
+    this.chestPivot.getWorldQuaternion(_worldQuat);
+    // Slight diagonal drape toward courier's right-back shoulder matching both Front & Back Views!
+    outBackDir.set(-0.48, -0.1, -0.87).applyQuaternion(_worldQuat).normalize();
   }
 
   update(dt: number, motion: CharacterMotionSnapshot): void {
     this.idleTime += dt;
 
-    // Position & quaternion rotation of root group
     this.group.position.set(motion.x, motion.y, motion.z);
     _quat.setFromAxisAngle(_up, motion.yaw);
     this.group.quaternion.copy(_quat);
 
-    // Crossfade animation state weights over ~0.18s (lambda ~ 10..12)
+    // Smooth animation state crossfading (~0.18s)
     const speedNorm = Math.min(1, motion.speed / Math.max(0.1, TUNING.walkSpeed));
     const runNorm = Math.max(
       0,
-      Math.min(1, (motion.speed - TUNING.walkSpeed * 0.85) / Math.max(0.1, TUNING.runSpeed - TUNING.walkSpeed * 0.85)),
+      Math.min(
+        1,
+        (motion.speed - TUNING.walkSpeed * 0.85) /
+          Math.max(0.1, TUNING.runSpeed - TUNING.walkSpeed * 0.85),
+      ),
     );
 
     this.moveBlend = dampScalar(this.moveBlend, speedNorm, 11, dt);
     this.runBlend = dampScalar(this.runBlend, motion.running ? runNorm : 0, 10, dt);
-    this.airBlend = dampScalar(this.airBlend, motion.grounded ? 0 : 1, 14, dt);
+    this.airBlend = dampScalar(this.airBlend, motion.grounded ? 0 : 1, 13, dt);
+    this.flightBlend = dampScalar(this.flightBlend, motion.isFlying ? 1 : 0, 10, dt);
 
     // Jump stretch / landing squash
     if (motion.justJumped) {
-      this.squashY = 1.18;
+      this.squashY = 1.14;
     } else if (motion.justLanded) {
       const impact = Math.min(1, motion.landImpactSpeed / 9);
-      this.squashY = 1 - 0.18 * impact;
+      this.squashY = 1 - 0.16 * impact;
     }
     this.squashY = dampScalar(this.squashY, 1, 13, dt);
-    const invXZ = 1 / Math.sqrt(Math.max(0.65, this.squashY));
+    const invXZ = 1 / Math.sqrt(Math.max(0.7, this.squashY));
     this.bodyRoot.scale.set(invXZ, this.squashY, invXZ);
 
-    // Advance gait phase proportional to horizontal distance covered
+    // Full-body flight pitch (forward streamline in glide, steep nose-down in dive, upright flare on landing)
+    // and banking roll following flight velocity!
+    const glideBodyPitch =
+      (0.58 + motion.diveBlend * 0.62 - motion.flareBlend * 0.42 - motion.flightPitch * 0.48) *
+      this.flightBlend;
+    const glideBodyRoll = motion.flightRoll * this.flightBlend;
+    this.bodyRoot.rotation.x = dampScalar(this.bodyRoot.rotation.x, glideBodyPitch, 10, dt);
+    this.bodyRoot.rotation.z = dampScalar(this.bodyRoot.rotation.z, glideBodyRoll, 11, dt);
+
+    // Distance-locked gait cycle (zero foot sliding!)
     if (motion.grounded && motion.speed > 0.15) {
-      const strideFreq = 2.6 + this.runBlend * 0.85;
+      const strideFreq = 2.6 + this.runBlend * 0.8;
       this.gaitPhase += motion.speed * strideFreq * dt;
     }
 
     const s = Math.sin(this.gaitPhase);
     const c = Math.cos(this.gaitPhase);
-    const breath = Math.sin(this.idleTime * 2.3);
+    const breath = Math.sin(this.idleTime * 2.1);
+    const idleShift = Math.sin(this.idleTime * 1.05);
 
-    // Legs swing
-    const legAmp = (0.52 + this.runBlend * 0.34) * this.moveBlend * (1 - this.airBlend * 0.65);
-    const airTuck = this.airBlend * 0.32;
-    this.leftLegPivot.rotation.x = s * legAmp - airTuck;
-    this.rightLegPivot.rotation.x = -s * legAmp + airTuck * 0.5;
+    // --- Pelvis vertical bounce, lateral weight shift & hip counter-rotation ---
+    const strideBounce =
+      (Math.abs(c) - 0.5) * (0.052 + this.runBlend * 0.044) * this.moveBlend * (1 - this.airBlend);
+    const idleBob = breath * 0.008 * (1 - this.moveBlend);
+    const flightFloat = Math.sin(this.idleTime * 2.8) * 0.024 * this.flightBlend;
+    this.pelvisPivot.position.y = 0.755 + strideBounce + idleBob + flightFloat;
+    this.pelvisPivot.position.x =
+      (s * 0.016 * this.moveBlend + idleShift * 0.007 * (1 - this.moveBlend)) * (1 - this.flightBlend);
+    this.pelvisPivot.rotation.y =
+      -s * (0.11 + this.runBlend * 0.08) * this.moveBlend * (1 - this.flightBlend);
+    this.pelvisPivot.rotation.z =
+      (-s * 0.04 * this.moveBlend + idleShift * 0.014 * (1 - this.moveBlend)) * (1 - this.flightBlend);
 
-    // Arms swing opposite to legs
-    const armAmp = (0.44 + this.runBlend * 0.38) * this.moveBlend;
-    this.leftArmPivot.rotation.x = -s * armAmp * (1 - this.airBlend * 0.5) - this.airBlend * 0.4;
-    this.rightArmPivot.rotation.x = s * armAmp * (1 - this.airBlend * 0.5) - this.airBlend * 0.4;
-    this.leftArmPivot.rotation.z = 0.08 + this.airBlend * 0.18;
-    this.rightArmPivot.rotation.z = -0.08 - this.airBlend * 0.18;
+    // --- Seamless SkinnedMesh Legs: Gait -> Airborne Tuck -> Streamlined Flight / Flare Brace ---
+    const hipAmp = (0.46 + this.runBlend * 0.42) * this.moveBlend;
+    const idleLeftHipX = -0.05 * (1 - this.moveBlend);
+    const idleRightHipX = 0.06 * (1 - this.moveBlend);
+    const gLeftHipX = s * hipAmp + idleLeftHipX;
+    const gRightHipX = -s * hipAmp + idleRightHipX;
 
-    // Torso bob, breathing, forward lean & banking into turns
-    const walkBob = Math.abs(c) * (0.045 + this.runBlend * 0.035) * this.moveBlend * (1 - this.airBlend);
-    this.torsoPivot.position.y = 0.66 + walkBob + breath * 0.012 * (1 - this.moveBlend);
+    // Flight legs streamline gracefully behind in glide/dive, dropping forward during landing flare
+    const flyLeftHipX = 0.16 + motion.diveBlend * 0.12 - motion.flareBlend * 0.55;
+    const flyRightHipX = 0.34 + motion.diveBlend * 0.08 - motion.flareBlend * 0.42;
+    const airLeftHipX = -0.62 * (1 - this.flightBlend) + flyLeftHipX * this.flightBlend;
+    const airRightHipX = 0.24 * (1 - this.flightBlend) + flyRightHipX * this.flightBlend;
 
-    const targetRoll = THREE.MathUtils.clamp(-motion.turningRate * TUNING.leanFactor * this.moveBlend, -0.26, 0.26);
+    this.leftHipBone.rotation.x = gLeftHipX * (1 - this.airBlend) + airLeftHipX * this.airBlend;
+    this.rightHipBone.rotation.x = gRightHipX * (1 - this.airBlend) + airRightHipX * this.airBlend;
+
+    const gLeftKneeX =
+      Math.max(0, -Math.cos(this.gaitPhase + 0.35)) * (0.68 + this.runBlend * 0.5) * this.moveBlend +
+      0.06 * (1 - this.moveBlend);
+    const gRightKneeX =
+      Math.max(0, Math.cos(this.gaitPhase + 0.35)) * (0.68 + this.runBlend * 0.5) * this.moveBlend +
+      0.04 * (1 - this.moveBlend);
+
+    const flyLeftKnee = 0.38 * (1 - motion.diveBlend * 0.6) + motion.flareBlend * 0.35;
+    const flyRightKnee = 0.22 * (1 - motion.diveBlend * 0.5) + motion.flareBlend * 0.25;
+    const airLeftKnee = 0.98 * (1 - this.flightBlend) + flyLeftKnee * this.flightBlend;
+    const airRightKnee = 0.42 * (1 - this.flightBlend) + flyRightKnee * this.flightBlend;
+
+    this.leftKneeBone.rotation.x = gLeftKneeX * (1 - this.airBlend) + airLeftKnee * this.airBlend;
+    this.rightKneeBone.rotation.x = gRightKneeX * (1 - this.airBlend) + airRightKnee * this.airBlend;
+
+    const gLeftAnkle = Math.sin(this.gaitPhase - 0.6) * 0.22 * this.moveBlend;
+    const gRightAnkle = -Math.sin(this.gaitPhase - 0.6) * 0.22 * this.moveBlend;
+    const airAnkle = 0.44 + this.flightBlend * 0.16;
+    this.leftAnklePivot.rotation.x = gLeftAnkle * (1 - this.airBlend) + airAnkle * this.airBlend;
+    this.rightAnklePivot.rotation.x = gRightAnkle * (1 - this.airBlend) + airAnkle * this.airBlend;
+
+    // --- Upper Chest: Counter-twist, Forward Lean, Banking into Turns & Cargo Tilt ---
+    const targetRoll =
+      THREE.MathUtils.clamp(
+        -motion.turningRate * TUNING.leanFactor * this.moveBlend - motion.cargoTiltBias * 0.14,
+        -0.3,
+        0.3,
+      ) *
+      (1 - this.flightBlend);
     const targetPitch =
-      (0.06 + this.runBlend * 0.14) * this.moveBlend + motion.stopSettle * 0.12 - this.airBlend * 0.08;
+      ((0.065 + this.runBlend * 0.15) * this.moveBlend + motion.stopSettle * 0.11 + this.airBlend * 0.22) *
+      (1 - this.flightBlend);
     this.leanRoll = dampScalar(this.leanRoll, targetRoll, 10, dt);
     this.leanPitch = dampScalar(this.leanPitch, targetPitch, 10, dt);
 
-    this.torsoPivot.rotation.z = this.leanRoll;
-    this.torsoPivot.rotation.x = this.leanPitch;
-    this.torsoPivot.rotation.y = s * 0.07 * this.moveBlend;
+    this.chestPivot.rotation.z = this.leanRoll;
+    this.chestPivot.rotation.x = this.leanPitch + breath * 0.016 * (1 - this.moveBlend);
+    this.chestPivot.rotation.y =
+      s * (0.15 + this.runBlend * 0.1) * this.moveBlend * (1 - this.flightBlend);
 
-    // Head looks softly into turn direction & stays steady
-    const targetHeadYaw = THREE.MathUtils.clamp(motion.turningRate * 0.11, -0.35, 0.35);
-    this.headLookYaw = dampScalar(this.headLookYaw, targetHeadYaw, 9, dt);
+    // --- Seamless SkinnedMesh Arms: Relaxed A-Pose -> Glide Spread -> Sleek Dive Tuck ---
+    const armAmp = (0.44 + this.runBlend * 0.46) * this.moveBlend;
+    const gLeftShX = -s * armAmp;
+    const gRightShX = s * armAmp;
+    const flyArmX = 0.35 + motion.diveBlend * 0.55 - motion.flareBlend * 0.4;
+    const flyArmZ = 0.92 * (1 - motion.diveBlend * 0.72);
+
+    this.leftShoulderBone.rotation.x =
+      gLeftShX * (1 - this.airBlend) + (0.2 * (1 - this.flightBlend) + flyArmX * this.flightBlend) * this.airBlend;
+    this.rightShoulderBone.rotation.x =
+      gRightShX * (1 - this.airBlend) + (0.2 * (1 - this.flightBlend) + flyArmX * this.flightBlend) * this.airBlend;
+
+    const airArmAbduct = 0.88 * (1 - this.flightBlend) + flyArmZ * this.flightBlend;
+    this.leftShoulderBone.rotation.z =
+      (-0.26 - breath * 0.022 * (1 - this.moveBlend)) * (1 - this.airBlend) - airArmAbduct * this.airBlend;
+    this.rightShoulderBone.rotation.z =
+      (0.26 + breath * 0.022 * (1 - this.moveBlend)) * (1 - this.airBlend) + airArmAbduct * this.airBlend;
+
+    const gLeftElbowX =
+      -(0.2 + 0.32 * this.moveBlend + 0.44 * this.runBlend + Math.max(0, s) * 0.26 * this.moveBlend);
+    const gRightElbowX =
+      -(0.2 + 0.32 * this.moveBlend + 0.44 * this.runBlend + Math.max(0, -s) * 0.26 * this.moveBlend);
+    this.leftElbowBone.rotation.x = gLeftElbowX * (1 - this.airBlend) - 0.14 * this.airBlend;
+    this.rightElbowBone.rotation.x = gRightElbowX * (1 - this.airBlend) - 0.14 * this.airBlend;
+
+    // --- Head: Looks ahead along flight path even when body pitches into glide/dive! ---
+    const idleGlance = Math.sin(this.idleTime * 0.65) * 0.09 * (1 - this.moveBlend) * (1 - this.flightBlend);
+    const targetHeadYaw =
+      THREE.MathUtils.clamp(motion.turningRate * 0.14, -0.34, 0.34) + idleGlance;
+    this.headLookYaw = dampScalar(this.headLookYaw, targetHeadYaw, 8.5, dt);
     this.headPivot.rotation.y = this.headLookYaw;
-    this.headPivot.rotation.x = -this.leanPitch * 0.55 + breath * 0.015;
+    // Counter-pitch head upward in flight so glowing eyes look forward into the horizon!
+    const flightHeadLift = -glideBodyPitch * 0.72;
+    this.headPivot.rotation.x =
+      (-this.leanPitch * 0.52 + breath * 0.016) * (1 - this.flightBlend) + flightHeadLift;
+    this.headPivot.rotation.z =
+      Math.sin(this.idleTime * 0.55) * 0.03 * (1 - this.moveBlend) * (1 - this.flightBlend);
 
-    // Lagged spring bob for backpack & mounted parcel
-    const targetPackBob = -walkBob * 0.8 + (motion.grounded ? 0 : Math.min(0.07, -motion.vy * 0.01));
-    const stiffness = 110;
-    const damping = 12;
-    const acc = (targetPackBob - this.backpackBob) * stiffness - this.backpackVel * damping;
-    this.backpackVel += acc * dt;
+    // --- Smooth Interruptible Scarf-to-Wings Transformation (zero popping, zero z-fighting!) ---
+    // In tier_6_bio, spring-driven wingDeploy (0 -> 1.12 -> 1.0) controls full feathered wings;
+    // in tier_0_foot, subtle jump flutter remains gently visible via small airBlend fallback.
+    const effectiveWingDeploy =
+      motion.wingDeploy > 0.001
+        ? motion.wingDeploy
+        : motion.isFlying
+          ? 1.0
+          : this.airBlend * 0.42;
+
+    const showWings = effectiveWingDeploy > 0.015;
+    this.leftWingPivot.visible = showWings;
+    this.rightWingPivot.visible = showWings;
+
+    if (showWings) {
+      // Secondary feather trail lag reacts smoothly to speed, turns, and flaps
+      const targetWingLagPitch = THREE.MathUtils.clamp(-motion.vy * 0.026, -0.26, 0.28);
+      const targetWingLagRoll = THREE.MathUtils.clamp(-motion.flightRoll * 0.28, -0.24, 0.24);
+      this.wingLagPitch = dampScalar(this.wingLagPitch, targetWingLagPitch, 7.2, dt);
+      this.wingLagRoll = dampScalar(this.wingLagRoll, targetWingLagRoll, 7.2, dt);
+
+      // Smooth non-linear unfurl scale with crisp spring overshoot along wingspan!
+      const deployClamped = Math.max(0.01, effectiveWingDeploy);
+      const spanScale = deployClamped * (1.72 - motion.diveBlend * 0.62);
+      const chordScale = Math.min(1.5, 0.46 + deployClamped * 1.02) * (1 - motion.diveBlend * 0.3);
+
+      // Gentle air-current breathing + deep expressive downstroke on wing flap
+      const glideFlutter =
+        Math.sin(this.idleTime * (5.2 + motion.speed * 0.25)) * (0.065 + motion.diveBlend * 0.02);
+      const flapSweep = Math.sin(motion.flapPulse * Math.PI) * 0.62;
+      const diveSweepBack = motion.diveBlend * 1.08;
+      const foldSweepBack = Math.max(0, 1 - deployClamped) * 1.15;
+
+      this.leftWingPivot.scale.set(spanScale, chordScale, 1);
+      this.rightWingPivot.scale.set(spanScale, chordScale, 1);
+
+      // Left wing sweeps back (+Y rotation) when folding/diving, lifts cleanly in glide dihedral
+      this.leftWingPivot.rotation.set(
+        0.12 + this.wingLagPitch - motion.diveBlend * 0.2,
+        0.14 + foldSweepBack + diveSweepBack + glideFlutter * 0.45 - flapSweep * 0.38,
+        -0.16 + glideFlutter + flapSweep + this.wingLagRoll,
+      );
+      // Right wing mirrors cleanly (-Y rotation sweeps back)
+      this.rightWingPivot.rotation.set(
+        0.12 + this.wingLagPitch - motion.diveBlend * 0.2,
+        -(0.14 + foldSweepBack + diveSweepBack + glideFlutter * 0.45 - flapSweep * 0.38),
+        0.16 - glideFlutter - flapSweep + this.wingLagRoll,
+      );
+
+      // Diegetic energy glow: luminous sunset gold when scarfEnergy is full, softly dimmer when drained
+      const energyGlow = 0.35 + 1.15 * Math.max(0, Math.min(1, motion.scarfEnergy));
+      const flapFlash = motion.flapPulse * 0.45;
+      this.glideWingMat.emissiveIntensity = energyGlow + flapFlash;
+    }
+
+    // --- Secondary Spring Physics: Magnetic Pack, Crossbody Satchel & Female Twin Buns ---
+    const targetPackBob =
+      -strideBounce * 0.85 + (motion.grounded ? 0 : Math.min(0.055, -motion.vy * 0.008));
+    const packAcc = (targetPackBob - this.backpackBob) * 125 - this.backpackVel * 13;
+    this.backpackVel += packAcc * dt;
     this.backpackBob += this.backpackVel * dt;
-    this.backpackPivot.position.y = 0.3 + THREE.MathUtils.clamp(this.backpackBob, -0.06, 0.07);
-    this.backpackPivot.rotation.x = -this.backpackVel * 0.18;
+    this.backpackPivot.position.y = 0.145 + THREE.MathUtils.clamp(this.backpackBob, -0.045, 0.055);
+    this.backpackPivot.rotation.x = -this.backpackVel * 0.15;
 
-    // Contact shadow softens as player rises off ground
-    const heightAboveGround = Math.max(0, motion.y - 0.16);
-    const shadowScale = Math.max(0.55, 1 - heightAboveGround * 0.22);
-    this.contactShadow.scale.set(shadowScale, 1, shadowScale);
-    (this.contactShadow.material as THREE.MeshBasicMaterial).opacity = 0.78 * shadowScale;
+    // Live diegetic parcel physical reaction: shake, lateral tilt, and buoyant upward tug
+    if (this.parcelGroup.visible) {
+      const shake = motion.cargoShake;
+      const shakeX = shake > 0.01 ? Math.sin(this.idleTime * 46) * 0.028 * shake : 0;
+      const shakeY = shake > 0.01 ? Math.cos(this.idleTime * 58) * 0.018 * shake : 0;
+      const shakeRot = shake > 0.01 ? Math.sin(this.idleTime * 39) * 0.12 * shake : 0;
+      this.parcelGroup.position.set(shakeX, 0.275 + motion.cargoLiftY + shakeY, -0.055);
+      this.parcelGroup.rotation.set(
+        shake * 0.08 * Math.cos(this.idleTime * 34),
+        0,
+        THREE.MathUtils.clamp(motion.cargoTiltZ + shakeRot, -0.35, 0.35),
+      );
+    }
+
+    if (this.currentGender === 'female') {
+      const targetSatchel =
+        s * (0.14 + this.runBlend * 0.12) * this.moveBlend * (1 - this.flightBlend) +
+        this.airBlend * 0.26;
+      const satchelAcc = (targetSatchel - this.satchelSwing) * 85 - this.satchelVel * 9;
+      this.satchelVel += satchelAcc * dt;
+      this.satchelSwing += this.satchelVel * dt;
+      this.satchelPivot.rotation.x = THREE.MathUtils.clamp(this.satchelSwing, -0.38, 0.42);
+      this.satchelPivot.rotation.z = -Math.abs(this.satchelSwing) * 0.22;
+
+      if (this.femaleVisuals.leftBun && this.femaleVisuals.rightBun) {
+        const targetBun =
+          -strideBounce * 2.2 +
+          (motion.grounded ? 0 : THREE.MathUtils.clamp(-motion.vy * 0.03, -0.18, 0.18));
+        const bunAcc = (targetBun - this.bunBounce) * 140 - this.bunVel * 11;
+        this.bunVel += bunAcc * dt;
+        this.bunBounce += this.bunVel * dt;
+        const clampedBun = THREE.MathUtils.clamp(this.bunBounce, -0.22, 0.22);
+        this.femaleVisuals.leftBun.rotation.z = clampedBun;
+        this.femaleVisuals.rightBun.rotation.z = -clampedBun;
+      }
+    }
+
+    // Contact shadow grounds the courier on islands/streets and fades smoothly when soaring high
+    this.contactShadow.visible = motion.grounded || !motion.isFlying;
+    if (this.contactShadow.visible) {
+      const shadowScale = motion.grounded ? 1.0 : 0.62;
+      this.contactShadow.scale.set(shadowScale, 1, shadowScale);
+      (this.contactShadow.material as THREE.MeshBasicMaterial).opacity = 0.82 * shadowScale;
+    }
   }
 
   dispose(): void {
     for (const g of this.geometries) g.dispose();
     for (const m of this.materials) m.dispose();
-    this.shadowTex.dispose();
+    for (const t of this.textures) t.dispose();
   }
 }

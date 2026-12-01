@@ -1,70 +1,261 @@
 import * as THREE from 'three';
 import { TUNING } from '../config/tuning';
 
-const NODE_COUNT = 12;
-const SEG_LEN = 0.165;
+const PHYS_NODES = 9;
+const SEG_LEN = 0.138; // ~1.10m graceful sweep, never crumples on floor
+const RIBBON_SAMPLES = 22; // Catmull-Rom upsampled cross-sections for silky curvature
 const WIDTH_ROOT = 0.175;
-const WIDTH_TIP = 0.085;
+const WIDTH_TIP = 0.205;
+const THICKNESS_ROOT = 0.026; // Soft plush fabric thickness matching 3D model sheets!
+const THICKNESS_TIP = 0.008;
 
 const _dir = new THREE.Vector3();
 const _side = new THREE.Vector3();
+const _norm = new THREE.Vector3();
 const _up = new THREE.Vector3(0, 1, 0);
-const _baseColor = new THREE.Color('#df6b4e');
-const _alertEmissive = new THREE.Color('#ff8f42');
-const _calmEmissive = new THREE.Color('#3a150b');
+const _pSample = new THREE.Vector3();
+const _pNext = new THREE.Vector3();
+const _calmEmissive = new THREE.Color('#ffb566');
+const _alertEmissive = new THREE.Color('#ff6426');
 
 /**
- * Physical Verlet ribbon scarf anchored at the courier's collar.
- * Acts as a diegetic status indicator: trails with velocity/wind, and pulses warm
- * emissive glow when cargo experiences instability or impact.
+ * Generates high-craft Starlight Wing-Scarf textures matching both Diliveri 3D model sheets:
+ * coral-terracotta -> warm sunset peach -> luminous golden-cream sculpted 3-feather tail,
+ * a faint warm luminous glow along the scarf perimeter edge, and crisp small sparkle points.
+ */
+function createScarfTextures(): {
+  albedo: THREE.CanvasTexture;
+  emissive: THREE.CanvasTexture;
+} {
+  const w = 256;
+  const h = 512;
+
+  const cAlbedo = document.createElement('canvas');
+  cAlbedo.width = w;
+  cAlbedo.height = h;
+  const ctx = cAlbedo.getContext('2d')!;
+
+  const cEmissive = document.createElement('canvas');
+  cEmissive.width = w;
+  cEmissive.height = h;
+  const eCtx = cEmissive.getContext('2d')!;
+
+  ctx.clearRect(0, 0, w, h);
+  eCtx.fillStyle = '#000000';
+  eCtx.fillRect(0, 0, w, h);
+
+  // Organic tapered scarf silhouette ending in 3 sculpted glowing feather tips
+  const traceScarfShape = (t: CanvasRenderingContext2D) => {
+    t.beginPath();
+    t.moveTo(w * 0.1, 0);
+    t.lineTo(w * 0.9, 0);
+    t.bezierCurveTo(w * 0.95, h * 0.35, w * 0.98, h * 0.68, w * 0.9, h * 0.88);
+    // Feather 3 (outer right)
+    t.quadraticCurveTo(w * 0.86, h * 0.96, w * 0.78, h * 0.97);
+    t.quadraticCurveTo(w * 0.72, h * 0.88, w * 0.68, h * 0.82);
+    // Feather 2 (center longest golden feather tip)
+    t.quadraticCurveTo(w * 0.62, h * 0.96, w * 0.5, h * 0.995);
+    t.quadraticCurveTo(w * 0.38, h * 0.96, w * 0.32, h * 0.82);
+    // Feather 1 (outer left)
+    t.quadraticCurveTo(w * 0.28, h * 0.88, w * 0.22, h * 0.97);
+    t.quadraticCurveTo(w * 0.14, h * 0.96, w * 0.1, h * 0.88);
+    t.bezierCurveTo(w * 0.02, h * 0.68, w * 0.05, h * 0.35, w * 0.1, 0);
+    t.closePath();
+  };
+
+  ctx.save();
+  traceScarfShape(ctx);
+  ctx.clip();
+  const grad = ctx.createLinearGradient(0, 0, 0, h);
+  grad.addColorStop(0.0, '#df6549');
+  grad.addColorStop(0.42, '#ea7f55');
+  grad.addColorStop(0.72, '#f7b06a');
+  grad.addColorStop(0.89, '#ffe29e');
+  grad.addColorStop(1.0, '#fff7db');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, w, h);
+
+  // Faint warm glowing trim along the outer scarf border (visible in albedo too)
+  traceScarfShape(ctx);
+  ctx.strokeStyle = 'rgba(255, 232, 180, 0.55)';
+  ctx.lineWidth = 10;
+  ctx.stroke();
+
+  // Subtle feather shaft lines near tips
+  ctx.strokeStyle = 'rgba(255, 246, 214, 0.45)';
+  ctx.lineWidth = 3;
+  for (const fx of [w * 0.24, w * 0.5, w * 0.76]) {
+    ctx.beginPath();
+    ctx.moveTo(fx, h * 0.66);
+    ctx.lineTo(fx, h * 0.95);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // Emissive map: soft glowing feathered tip gradient + warm perimeter edge glow + crisp sparkles
+  eCtx.save();
+  traceScarfShape(eCtx);
+  eCtx.clip();
+  const eGrad = eCtx.createLinearGradient(0, 0, 0, h);
+  eGrad.addColorStop(0.0, '#140604');
+  eGrad.addColorStop(0.5, '#3b190b');
+  eGrad.addColorStop(0.8, '#bd7232');
+  eGrad.addColorStop(1.0, '#fff0c2');
+  eCtx.fillStyle = eGrad;
+  eCtx.fillRect(0, 0, w, h);
+
+  // Faint warm glow tracing the entire outer edge of the scarf!
+  traceScarfShape(eCtx);
+  eCtx.strokeStyle = 'rgba(255, 214, 145, 0.85)';
+  eCtx.lineWidth = 14;
+  eCtx.stroke();
+  traceScarfShape(eCtx);
+  eCtx.strokeStyle = 'rgba(255, 242, 200, 0.72)';
+  eCtx.lineWidth = 5;
+  eCtx.stroke();
+  eCtx.restore();
+
+  const drawStar = (target: CanvasRenderingContext2D, cx: number, cy: number, r: number) => {
+    target.save();
+    target.fillStyle = '#fffdf0';
+    target.beginPath();
+    target.moveTo(cx, cy - r);
+    target.quadraticCurveTo(cx, cy, cx + r * 0.62, cy);
+    target.quadraticCurveTo(cx, cy, cx, cy + r);
+    target.quadraticCurveTo(cx, cy, cx - r * 0.62, cy);
+    target.quadraticCurveTo(cx, cy, cx, cy - r);
+    target.closePath();
+    target.fill();
+    target.restore();
+  };
+
+  // Main 4-point star diamonds matching the 3D sheet energy gauge dots
+  const stars: Array<[number, number, number]> = [
+    [w * 0.52, h * 0.18, 13],
+    [w * 0.36, h * 0.34, 17],
+    [w * 0.61, h * 0.48, 21],
+    [w * 0.43, h * 0.62, 23],
+    [w * 0.56, h * 0.75, 18],
+    [w * 0.34, h * 0.71, 11],
+    [w * 0.68, h * 0.31, 10],
+  ];
+  for (const [sx, sy, sr] of stars) {
+    drawStar(ctx, sx, sy, sr);
+    drawStar(eCtx, sx, sy, sr * 1.18);
+  }
+
+  // Tiny crisp sparkle pinpoints scattered near the glowing edge & center
+  const sparkles: Array<[number, number, number]> = [
+    [w * 0.24, h * 0.22, 3.2],
+    [w * 0.74, h * 0.41, 3.4],
+    [w * 0.26, h * 0.54, 3.6],
+    [w * 0.72, h * 0.62, 3.2],
+    [w * 0.48, h * 0.41, 3.0],
+    [w * 0.38, h * 0.81, 3.5],
+    [w * 0.64, h * 0.83, 3.2],
+    [w * 0.21, h * 0.68, 2.8],
+    [w * 0.79, h * 0.53, 2.8],
+  ];
+  for (const [px, py, pr] of sparkles) {
+    ctx.fillStyle = '#fffdf0';
+    ctx.beginPath();
+    ctx.arc(px, py, pr, 0, Math.PI * 2);
+    ctx.fill();
+
+    eCtx.fillStyle = '#ffffff';
+    eCtx.beginPath();
+    eCtx.arc(px, py, pr * 1.35, 0, Math.PI * 2);
+    eCtx.fill();
+  }
+
+  const albedo = new THREE.CanvasTexture(cAlbedo);
+  albedo.colorSpace = THREE.SRGBColorSpace;
+  albedo.anisotropy = 4;
+
+  const emissive = new THREE.CanvasTexture(cEmissive);
+  emissive.colorSpace = THREE.SRGBColorSpace;
+  emissive.anisotropy = 4;
+
+  return { albedo, emissive };
+}
+
+/**
+ * Thickened 3D pillowed Catmull-Rom Spline Verlet Starlight Scarf anchored at the courier's collar.
+ * Uses a closed 4-vertex beveled cloth cross-section (top, bottom, and soft side edges) in 1 draw call
+ * so the scarf reads as substantial plush woven fabric with a warm glowing edge and crisp sparkle points.
  */
 export class ScarfRibbon {
   readonly mesh: THREE.Mesh;
 
   private curr: THREE.Vector3[] = [];
   private prev: THREE.Vector3[] = [];
+  private spline: THREE.CatmullRomCurve3;
   private geometry: THREE.BufferGeometry;
   private material: THREE.MeshStandardMaterial;
+  private textures: { albedo: THREE.CanvasTexture; emissive: THREE.CanvasTexture };
   private positions: Float32Array;
   private windTime = 0;
   private initialized = false;
 
   constructor() {
-    for (let i = 0; i < NODE_COUNT; i++) {
-      this.curr.push(new THREE.Vector3(0, 1.2, -i * SEG_LEN));
-      this.prev.push(new THREE.Vector3(0, 1.2, -i * SEG_LEN));
+    for (let i = 0; i < PHYS_NODES; i++) {
+      this.curr.push(new THREE.Vector3(-i * 0.06, 1.2 - i * 0.04, -i * SEG_LEN));
+      this.prev.push(new THREE.Vector3(-i * 0.06, 1.2 - i * 0.04, -i * SEG_LEN));
     }
+    this.spline = new THREE.CatmullRomCurve3(this.curr, false, 'centripetal', 0.5);
 
+    // 4 vertices per sample cross-section:
+    // 0: top-left, 1: top-right, 2: bottom-left, 3: bottom-right
     this.geometry = new THREE.BufferGeometry();
-    this.positions = new Float32Array(NODE_COUNT * 2 * 3);
-    const uvs = new Float32Array(NODE_COUNT * 2 * 2);
+    this.positions = new Float32Array(RIBBON_SAMPLES * 4 * 3);
+    const uvs = new Float32Array(RIBBON_SAMPLES * 4 * 2);
     const indices: number[] = [];
 
-    for (let i = 0; i < NODE_COUNT; i++) {
-      const v = i / (NODE_COUNT - 1);
-      uvs[i * 4 + 0] = 0;
-      uvs[i * 4 + 1] = v;
-      uvs[i * 4 + 2] = 1;
-      uvs[i * 4 + 3] = v;
+    for (let i = 0; i < RIBBON_SAMPLES; i++) {
+      const v = 1 - i / (RIBBON_SAMPLES - 1);
+      const uvBase = i * 8;
+      // Top face UVs
+      uvs[uvBase + 0] = 0;
+      uvs[uvBase + 1] = v;
+      uvs[uvBase + 2] = 1;
+      uvs[uvBase + 3] = v;
+      // Bottom face UVs
+      uvs[uvBase + 4] = 0;
+      uvs[uvBase + 5] = v;
+      uvs[uvBase + 6] = 1;
+      uvs[uvBase + 7] = v;
 
-      if (i < NODE_COUNT - 1) {
-        const a = i * 2;
-        const b = a + 1;
-        const c = a + 2;
-        const d = a + 3;
-        indices.push(a, c, b, b, c, d);
+      if (i < RIBBON_SAMPLES - 1) {
+        const cur = i * 4;
+        const nxt = (i + 1) * 4;
+        // Top face (cur+0, nxt+0, cur+1, nxt+1)
+        indices.push(cur + 0, nxt + 0, cur + 1, cur + 1, nxt + 0, nxt + 1);
+        // Bottom face (flipped winding)
+        indices.push(cur + 2, cur + 3, nxt + 2, cur + 3, nxt + 3, nxt + 2);
+        // Left bevel thickness wall (only along solid body before feathered tips so alpha cutout stays clean)
+        if (i < RIBBON_SAMPLES - 4) {
+          indices.push(cur + 0, cur + 2, nxt + 0, cur + 2, nxt + 2, nxt + 0);
+          // Right bevel thickness wall
+          indices.push(cur + 1, nxt + 1, cur + 3, cur + 3, nxt + 1, nxt + 3);
+        }
       }
     }
+    // Root cap
+    indices.push(0, 1, 2, 1, 3, 2);
 
     this.geometry.setAttribute('position', new THREE.BufferAttribute(this.positions, 3));
     this.geometry.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
     this.geometry.setIndex(indices);
 
+    this.textures = createScarfTextures();
     this.material = new THREE.MeshStandardMaterial({
-      color: _baseColor,
+      color: '#ffffff',
+      map: this.textures.albedo,
       emissive: _calmEmissive,
-      emissiveIntensity: 0.12,
-      roughness: 0.68,
+      emissiveMap: this.textures.emissive,
+      emissiveIntensity: 1.32,
+      alphaTest: 0.25,
+      roughness: 0.6,
       metalness: 0.02,
       side: THREE.DoubleSide,
     });
@@ -76,11 +267,12 @@ export class ScarfRibbon {
   }
 
   reset(anchorPos: THREE.Vector3, backDir: THREE.Vector3): void {
-    for (let i = 0; i < NODE_COUNT; i++) {
+    for (let i = 0; i < PHYS_NODES; i++) {
+      const frac = i / (PHYS_NODES - 1);
       this.curr[i]
         .copy(anchorPos)
-        .addScaledVector(backDir, i * SEG_LEN * 0.9)
-        .addScaledVector(_up, -i * 0.03);
+        .addScaledVector(backDir, i * SEG_LEN * 0.92)
+        .addScaledVector(_up, -Math.pow(frac, 1.3) * 0.42);
       this.prev[i].copy(this.curr[i]);
     }
     this.initialized = true;
@@ -92,6 +284,9 @@ export class ScarfRibbon {
     backDir: THREE.Vector3,
     floorY: number,
     instabilityFlash: number,
+    isAirborne = false,
+    scarfEnergy = 1.0,
+    airSpeed = 0,
   ): void {
     if (!this.initialized) {
       this.reset(anchorPos, backDir);
@@ -101,18 +296,22 @@ export class ScarfRibbon {
     const dtSq = clampedDt * clampedDt;
     this.windTime += clampedDt;
 
-    // Pin root node to courier collar
+    // Diegetic scarf status: long & luminous at full energy, shorter & dimmer as it drains
+    const energy = Math.max(0, Math.min(1, scarfEnergy));
+    const activeSegLen = SEG_LEN * (0.48 + 0.64 * energy);
+    const speedFactor = Math.min(1.5, airSpeed / 16);
+
     this.curr[0].copy(anchorPos);
     this.prev[0].copy(anchorPos);
 
-    // Late-afternoon breeze + gentle flutter wave
-    const gust = 0.75 + 0.35 * Math.sin(this.windTime * 1.9);
-    const windX = Math.cos(this.windTime * 0.6) * TUNING.scarfWindStrength * gust;
-    const windZ = Math.sin(this.windTime * 0.45) * TUNING.scarfWindStrength * 0.7 * gust;
+    const gust = 0.88 + 0.28 * Math.sin(this.windTime * 1.9);
+    const windX = Math.cos(this.windTime * 0.55) * (TUNING.scarfWindStrength * 0.72) * gust;
+    const windZ = Math.sin(this.windTime * 0.42) * (TUNING.scarfWindStrength * 0.48) * gust;
 
-    const damping = Math.exp(-3.6 * clampedDt);
+    const damping = Math.exp(-(3.8 + speedFactor * 2.2) * clampedDt);
+    const gravScale = isAirborne ? 0.18 : 0.62;
 
-    for (let i = 1; i < NODE_COUNT; i++) {
+    for (let i = 1; i < PHYS_NODES; i++) {
       const c = this.curr[i];
       const p = this.prev[i];
 
@@ -122,50 +321,59 @@ export class ScarfRibbon {
 
       p.copy(c);
 
-      const flutter = Math.sin(this.windTime * 6.5 - i * 0.75) * 0.55;
-      const backPush = i <= 2 ? 2.6 : 0.75;
+      const flutterFreq = 5.6 + speedFactor * 8.5;
+      const flutter = Math.sin(this.windTime * flutterFreq - i * 0.78) * (0.62 + (isAirborne ? 0.65 + speedFactor * 0.8 : 0));
+      const backPush = (i <= 2 ? 6.4 : 4.4) + speedFactor * 14.0;
       const ax = windX + backDir.x * backPush + flutter;
-      const ay = -TUNING.scarfGravity + Math.cos(this.windTime * 5.2 - i * 0.6) * 0.35;
+      const ay =
+        -TUNING.scarfGravity * gravScale +
+        Math.cos(this.windTime * (4.4 + speedFactor * 5.0) - i * 0.62) * 0.48 +
+        (isAirborne ? 2.2 : 0.4);
       const az = windZ + backDir.z * backPush;
 
       c.x += vx + ax * dtSq;
       c.y += vy + ay * dtSq;
       c.z += vz + az * dtSq;
 
-      // Keep scarf above the ground
-      if (c.y < floorY + 0.08) {
-        c.y = floorY + 0.08;
+      if (!isAirborne && c.y < floorY + 0.36) {
+        c.y = floorY + 0.36;
       }
     }
 
-    // Distance constraint iterations (4 passes keep ribbon taut & silky)
-    for (let iter = 0; iter < 4; iter++) {
+    // 5 constraint relaxation passes for smooth inextensible cloth scaled cleanly by scarfEnergy
+    for (let iter = 0; iter < 5; iter++) {
       this.curr[0].copy(anchorPos);
-      for (let i = 1; i < NODE_COUNT; i++) {
+      for (let i = 1; i < PHYS_NODES; i++) {
         const a = this.curr[i - 1];
         const b = this.curr[i];
         _dir.subVectors(b, a);
         const len = _dir.length();
         if (len > 1e-5) {
-          const diff = (len - SEG_LEN) / len;
+          const diff = (len - activeSegLen) / len;
           if (i === 1) {
             b.addScaledVector(_dir, -diff);
           } else {
-            a.addScaledVector(_dir, diff * 0.35);
-            b.addScaledVector(_dir, -diff * 0.65);
+            a.addScaledVector(_dir, diff * 0.32);
+            b.addScaledVector(_dir, -diff * 0.68);
           }
         }
       }
     }
 
-    // Rebuild ribbon strip vertices in-place (zero allocation)
+    // Upsample thickened 3D cloth ribbon along Catmull-Rom spline
+    const widthBoost = (isAirborne ? 1.16 : 1.0) * (0.78 + 0.26 * energy);
     const posArr = this.positions;
-    for (let i = 0; i < NODE_COUNT; i++) {
-      const p = this.curr[i];
-      if (i < NODE_COUNT - 1) {
-        _dir.subVectors(this.curr[i + 1], p);
+
+    for (let i = 0; i < RIBBON_SAMPLES; i++) {
+      const t = i / (RIBBON_SAMPLES - 1);
+      this.spline.getPoint(t, _pSample);
+
+      if (i < RIBBON_SAMPLES - 1) {
+        this.spline.getPoint((i + 1) / (RIBBON_SAMPLES - 1), _pNext);
+        _dir.subVectors(_pNext, _pSample);
       } else {
-        _dir.subVectors(p, this.curr[i - 1]);
+        this.spline.getPoint((i - 1) / (RIBBON_SAMPLES - 1), _pNext);
+        _dir.subVectors(_pSample, _pNext);
       }
 
       if (_dir.lengthSq() < 1e-8) {
@@ -181,36 +389,52 @@ export class ScarfRibbon {
         _side.normalize();
       }
 
-      const t = i / (NODE_COUNT - 1);
-      const halfW = (WIDTH_ROOT + (WIDTH_TIP - WIDTH_ROOT) * t) * 0.5;
+      _norm.crossVectors(_side, _dir);
+      if (_norm.lengthSq() < 1e-6) {
+        _norm.set(0, 1, 0);
+      } else {
+        _norm.normalize();
+      }
 
-      const idx = i * 6;
-      posArr[idx + 0] = p.x - _side.x * halfW;
-      posArr[idx + 1] = p.y - _side.y * halfW;
-      posArr[idx + 2] = p.z - _side.z * halfW;
+      const profile = WIDTH_ROOT + (WIDTH_TIP - WIDTH_ROOT) * t + Math.sin(t * Math.PI) * 0.048;
+      const halfW = profile * widthBoost * 0.5;
+      const halfThick = (THICKNESS_ROOT + (THICKNESS_TIP - THICKNESS_ROOT) * t) * 0.5;
 
-      posArr[idx + 3] = p.x + _side.x * halfW;
-      posArr[idx + 4] = p.y + _side.y * halfW;
-      posArr[idx + 5] = p.z + _side.z * halfW;
+      const idx = i * 12;
+      posArr[idx + 0] = _pSample.x - _side.x * halfW + _norm.x * halfThick;
+      posArr[idx + 1] = _pSample.y - _side.y * halfW + _norm.y * halfThick;
+      posArr[idx + 2] = _pSample.z - _side.z * halfW + _norm.z * halfThick;
+      posArr[idx + 3] = _pSample.x + _side.x * halfW + _norm.x * halfThick;
+      posArr[idx + 4] = _pSample.y + _side.y * halfW + _norm.y * halfThick;
+      posArr[idx + 5] = _pSample.z + _side.z * halfW + _norm.z * halfThick;
+      posArr[idx + 6] = _pSample.x - _side.x * halfW - _norm.x * halfThick;
+      posArr[idx + 7] = _pSample.y - _side.y * halfW - _norm.y * halfThick;
+      posArr[idx + 8] = _pSample.z - _side.z * halfW - _norm.z * halfThick;
+      posArr[idx + 9] = _pSample.x + _side.x * halfW - _norm.x * halfThick;
+      posArr[idx + 10] = _pSample.y + _side.y * halfW - _norm.y * halfThick;
+      posArr[idx + 11] = _pSample.z + _side.z * halfW - _norm.z * halfThick;
     }
 
     const attr = this.geometry.getAttribute('position') as THREE.BufferAttribute;
     attr.needsUpdate = true;
     this.geometry.computeVertexNormals();
 
-    // Diegetic warm flash when cargo gets bumped / unstable
     if (instabilityFlash > 0.01) {
       const pulse = 0.5 + 0.5 * Math.sin(this.windTime * 22);
       this.material.emissive.copy(_alertEmissive);
-      this.material.emissiveIntensity = 0.25 + instabilityFlash * (0.9 + 0.5 * pulse);
+      this.material.emissiveIntensity = 1.25 + instabilityFlash * (1.1 + 0.55 * pulse);
     } else {
+      const shimmer = 0.06 * Math.sin(this.windTime * 2.8);
       this.material.emissive.copy(_calmEmissive);
-      this.material.emissiveIntensity = 0.14;
+      const baseEnergyGlow = 0.34 + 1.06 * energy + (isAirborne ? 0.24 * energy : 0);
+      this.material.emissiveIntensity = baseEnergyGlow + shimmer;
     }
   }
 
   dispose(): void {
     this.geometry.dispose();
     this.material.dispose();
+    this.textures.albedo.dispose();
+    this.textures.emissive.dispose();
   }
 }

@@ -69,8 +69,12 @@ export class FootLocomotion implements LocomotionMode {
     const rightX = cosCam;
     const rightZ = -sinCam;
 
-    let wishX = fwdX * input.moveY + rightX * input.moveX;
-    let wishZ = fwdZ * input.moveY + rightZ * input.moveX;
+    const cargo = ctx.cargoEffect;
+    const inputX = input.moveX + (cargo ? cargo.controlNoiseX : 0);
+    const inputY = input.moveY + (cargo ? cargo.controlNoiseZ : 0);
+
+    let wishX = fwdX * inputY + rightX * inputX;
+    let wishZ = fwdZ * inputY + rightZ * inputX;
     const wishMagSq = wishX * wishX + wishZ * wishZ;
     const hasInput = wishMagSq > 1e-4;
     let wishMag = 0;
@@ -89,8 +93,9 @@ export class FootLocomotion implements LocomotionMode {
     const targetVx = wishX * maxSpeed * wishMag;
     const targetVz = wishZ * maxSpeed * wishMag;
 
-    // 2. Accelerate / decelerate with physical weight
-    const controlMult = s.grounded ? 1 : TUNING.airControl;
+    // 2. Accelerate / decelerate with physical weight & cargo traction multiplier
+    const grip = cargo ? cargo.gripMultiplier : 1;
+    const controlMult = (s.grounded ? 1 : TUNING.airControl) * grip;
     const rate = (hasInput ? TUNING.groundAccel : TUNING.groundDecel) * controlMult;
 
     const prevSpeed = Math.hypot(s.vx, s.vz);
@@ -107,6 +112,20 @@ export class FootLocomotion implements LocomotionMode {
         const scale = maxDelta / dvLen;
         s.vx += dvx * scale;
         s.vz += dvz * scale;
+      }
+    }
+
+    // Apply external forces & sudden shove impulses from carried cargo tags
+    if (cargo) {
+      s.vx += cargo.forceX * dt + cargo.impulseVx;
+      s.vz += cargo.forceZ * dt + cargo.impulseVz;
+      // Cap horizontal speed so cargo pulls feel dramatic without launching through walls
+      const maxCargoSpeed = TUNING.runSpeed * 1.45;
+      const curSpSq = s.vx * s.vx + s.vz * s.vz;
+      if (curSpSq > maxCargoSpeed * maxCargoSpeed) {
+        const invSp = maxCargoSpeed / Math.sqrt(curSpSq);
+        s.vx *= invSp;
+        s.vz *= invSp;
       }
     }
 
@@ -131,7 +150,8 @@ export class FootLocomotion implements LocomotionMode {
     }
 
     if (s.jumpBufferTimer > 0 && s.coyoteTimer > 0) {
-      s.vy = TUNING.jumpVelocity;
+      const floatBoost = cargo && cargo.gravityScale < 1 ? 1 + (1 - cargo.gravityScale) * 0.35 : 1;
+      s.vy = TUNING.jumpVelocity * floatBoost;
       s.grounded = false;
       s.coyoteTimer = 0;
       s.jumpBufferTimer = 0;
@@ -153,10 +173,12 @@ export class FootLocomotion implements LocomotionMode {
       s.wallSlamImpactSpeed = slide.wallImpactSpeed;
     }
 
-    // 5. Vertical physics & smooth curb auto-step
+    // 5. Vertical physics & smooth curb auto-step (buoyancy scales gravity & lifts in air)
     const prevGrounded = s.grounded;
     const preLandVy = s.vy;
-    s.vy -= TUNING.gravity * dt;
+    const gravityScale = cargo ? cargo.gravityScale : 1;
+    const extraLiftY = cargo && !s.grounded ? cargo.forceY : 0;
+    s.vy += (-TUNING.gravity * gravityScale + extraLiftY) * dt;
     s.y += s.vy * dt;
 
     const stepAllow = prevGrounded ? TUNING.curbStepHeight : 0.04;

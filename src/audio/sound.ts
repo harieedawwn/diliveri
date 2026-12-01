@@ -10,12 +10,29 @@ export type SoundEvent =
   | 'pickup'
   | 'deliver'
   | 'ui_tap'
-  | 'bump';
+  | 'bump'
+  | 'cargo_scratch'
+  | 'cargo_pat'
+  | 'cargo_vent'
+  | 'cargo_thud'
+  | 'cargo_foam'
+  | 'cargo_tug'
+  | 'cargo_heat'
+  | 'wing_unfold'
+  | 'wing_flap'
+  | 'wing_fold'
+  | 'ring_chime'
+  | 'thermal_whoosh';
 
 class SoundEngine {
   private ctx: AudioContext | null = null;
   private muted = true;
   private unlocked = false;
+
+  // Continuous speed-reactive wind synth (zero per-frame allocations)
+  private windSource: AudioBufferSourceNode | null = null;
+  private windFilter: BiquadFilterNode | null = null;
+  private windGain: GainNode | null = null;
 
   unlock(): void {
     if (typeof window === 'undefined') return;
@@ -29,10 +46,71 @@ class SoundEngine {
       this.ctx.resume().catch(() => {});
     }
     this.unlocked = true;
+    this.ensureWindNodes();
+  }
+
+  private ensureWindNodes(): void {
+    if (!this.ctx || this.windSource) return;
+    const len = Math.floor(this.ctx.sampleRate * 2.0);
+    const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    // Soft pink-ish filtered noise for smooth rushing air
+    let b0 = 0;
+    let b1 = 0;
+    let b2 = 0;
+    for (let i = 0; i < len; i++) {
+      const white = Math.random() * 2 - 1;
+      b0 = 0.997 * b0 + white * 0.029;
+      b1 = 0.985 * b1 + white * 0.032;
+      b2 = 0.95 * b2 + white * 0.048;
+      data[i] = (b0 + b1 + b2 + white * 0.06) * 0.65;
+    }
+
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+    src.loop = true;
+
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.value = 320;
+    filter.Q.value = 0.9;
+
+    const gain = this.ctx.createGain();
+    gain.gain.value = 0.0001;
+
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.ctx.destination);
+    src.start();
+
+    this.windSource = src;
+    this.windFilter = filter;
+    this.windGain = gain;
+  }
+
+  /**
+   * Smoothly modulates continuous flight wind volume and pitch with airspeed, diving, and thermals.
+   * Safe to call every frame (no allocations).
+   */
+  updateWind(speedNorm: number, inThermal: boolean, isDiving: boolean, active: boolean): void {
+    if (!this.ctx || !this.windGain || !this.windFilter) return;
+    const now = this.ctx.currentTime;
+    if (this.muted || !this.unlocked || this.ctx.state !== 'running' || !active) {
+      this.windGain.gain.setTargetAtTime(0.0001, now, 0.09);
+      return;
+    }
+    const clamped = Math.max(0, Math.min(1, speedNorm));
+    const targetGain = 0.012 + clamped * clamped * 0.13 + (inThermal ? 0.035 : 0) + (isDiving ? 0.045 : 0);
+    const targetFreq = 260 + clamped * 1150 + (isDiving ? 380 : 0) + (inThermal ? 180 : 0);
+    this.windGain.gain.setTargetAtTime(targetGain, now, 0.08);
+    this.windFilter.frequency.setTargetAtTime(targetFreq, now, 0.08);
   }
 
   setMuted(muted: boolean): void {
     this.muted = muted;
+    if (muted && this.ctx && this.windGain) {
+      this.windGain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.04);
+    }
   }
 
   isMuted(): boolean {
@@ -71,6 +149,58 @@ class SoundEngine {
       case 'bump':
         this.playTone(now, 'triangle', 160, 62, 0.18, 0.14);
         this.playFilteredNoise(now, 0.12, 320, 0.11);
+        break;
+      case 'cargo_scratch':
+        this.playFilteredNoise(now, 0.055, 1650 * jitter, 0.08);
+        this.playFilteredNoise(now + 0.08, 0.065, 1920 * jitter, 0.09);
+        this.playTone(now + 0.04, 'triangle', 190 * jitter, 140, 0.07, 0.05);
+        break;
+      case 'cargo_pat':
+        this.playTone(now, 'triangle', 185 * jitter, 115, 0.07, 0.095);
+        this.playTone(now + 0.12, 'triangle', 195 * jitter, 120, 0.075, 0.09);
+        break;
+      case 'cargo_vent':
+        this.playFilteredNoise(now, 0.24, 2400 * jitter, 0.095);
+        this.playTone(now, 'sine', 520, 290, 0.18, 0.045);
+        break;
+      case 'cargo_thud':
+        this.playTone(now, 'triangle', 115 * jitter, 58, 0.13, 0.1);
+        this.playFilteredNoise(now, 0.06, 280, 0.065);
+        break;
+      case 'cargo_foam':
+        this.playTone(now, 'sine', 240, 145, 0.14, 0.09);
+        this.playFilteredNoise(now, 0.09, 680, 0.06);
+        break;
+      case 'cargo_tug':
+        this.playTone(now, 'sine', 280 * jitter, 420 * jitter, 0.16, 0.055);
+        break;
+      case 'cargo_heat':
+        this.playTone(now, 'sine', 310 * jitter, 275 * jitter, 0.12, 0.045);
+        break;
+      case 'wing_unfold':
+        // Soft airy cloth-feather unfurl + warm harmonic lift
+        this.playFilteredNoise(now, 0.26, 980 * jitter, 0.09);
+        this.playTone(now, 'sine', 290 * jitter, 490 * jitter, 0.22, 0.065);
+        break;
+      case 'wing_flap':
+        // Plush deep feather downstroke whoosh
+        this.playFilteredNoise(now, 0.19, 540 * jitter, 0.11);
+        this.playTone(now, 'triangle', 175 * jitter, 118 * jitter, 0.16, 0.07);
+        break;
+      case 'wing_fold':
+        // Gentle scarf settle on touchdown
+        this.playFilteredNoise(now, 0.14, 620 * jitter, 0.06);
+        this.playTone(now, 'sine', 360 * jitter, 220 * jitter, 0.14, 0.045);
+        break;
+      case 'ring_chime':
+        // Calm warm fifth chime when threading a sky ring
+        this.playTone(now, 'sine', 523.25 * jitter, 523.25, 0.18, 0.07);
+        this.playTone(now + 0.07, 'triangle', 783.99 * jitter, 783.99, 0.26, 0.065);
+        break;
+      case 'thermal_whoosh':
+        // Gentle rising warm updraft shimmer
+        this.playFilteredNoise(now, 0.3, 1280 * jitter, 0.065);
+        this.playTone(now, 'sine', 330, 440, 0.24, 0.04);
         break;
     }
   }

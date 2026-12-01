@@ -7,7 +7,7 @@ import {
   sampleGroundHeight,
 } from './collision';
 import type { Box2D } from './neighbourhoodData';
-import { DEPOT_POINT, DESTINATIONS, PLAYER_SPAWN } from './neighbourhoodData';
+import { DEPOT_POINT, DESTINATION_LIST, PLAYER_SPAWN } from './neighbourhoodData';
 
 const wallBox: Box2D[] = [
   { id: 'test_wall', minX: 2, maxX: 6, minZ: -5, maxZ: 5, topY: 6, solid: true },
@@ -53,7 +53,7 @@ test('spawn, depot, and all 6 handcrafted destinations are clear of solid buildi
   const points = [
     { name: 'spawn', x: PLAYER_SPAWN.x, z: PLAYER_SPAWN.z },
     { name: 'depot', x: DEPOT_POINT.x, z: DEPOT_POINT.z },
-    ...Object.values(DESTINATIONS).map((d) => ({ name: d.id, x: d.x, z: d.z })),
+    ...DESTINATION_LIST.map((d) => ({ name: d.id, x: d.x, z: d.z })),
   ];
 
   for (const pt of points) {

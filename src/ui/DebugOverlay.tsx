@@ -1,16 +1,27 @@
 import { useEffect, useState } from 'react';
 import { TUNING, TUNING_SLIDERS, resetTuning, type TuningConfig } from '../config/tuning';
 import { VI } from '../content/vi';
-import { runtimeState } from '../game/store';
+import { runtimeState, useGameStore } from '../game/store';
+import type { QualityTier } from '../game/types';
+
+const TIER_LABEL: Record<QualityTier, string> = {
+  low: VI.hud.qualityLow,
+  medium: VI.hud.qualityMedium,
+  high: VI.hud.qualityHigh,
+};
 
 /**
- * Lazily-loaded ?debug overlay showing FPS, draw calls, triangles,
+ * Lazily-loaded ?debug overlay showing FPS, draw calls, triangles, active quality tier,
  * and live tuning sliders bound directly to src/config/tuning.ts.
  */
 export default function DebugOverlay() {
   const [stats, setStats] = useState(() => ({ ...runtimeState.debugStats }));
   const [open, setOpen] = useState(false);
   const [values, setValues] = useState<TuningConfig>(() => ({ ...TUNING }));
+  const effectiveQuality = useGameStore((s) => s.effectiveQuality);
+  const activeZone = useGameStore((s) => s.activeZone);
+  const enterFlightTestZone = useGameStore((s) => s.enterFlightTestZone);
+  const exitFlightTestZone = useGameStore((s) => s.exitFlightTestZone);
 
   useEffect(() => {
     const id = window.setInterval(() => {
@@ -31,18 +42,18 @@ export default function DebugOverlay() {
 
   return (
     <div
-      className="fixed top-[68px] right-3 z-40 pointer-events-auto text-xs text-[#f6efe4] select-none"
+      className="fixed top-[68px] right-3 z-40 pointer-events-auto text-xs text-[#2c2a2e] select-none"
       data-testid="debug-overlay"
     >
-      <div className="rounded-xl bg-[#241f1d]/90 border border-[#f6efe4]/15 shadow-lg overflow-hidden min-w-[272px]">
-        <div className="flex items-center justify-between px-3 py-2 gap-2 tabular-nums">
+      <div className="rounded-xl bg-[#f7f1e6] border border-[#d6c8b6] shadow-lg overflow-hidden min-w-[276px]">
+        <div className="flex items-center justify-between px-3 py-2 gap-2 tabular-nums bg-[#ece2d2]">
           <div className="flex items-center gap-2.5 font-mono text-[11px] whitespace-nowrap">
             <span>
-              {VI.debug.fps}: <strong className="text-[#ffd29d]">{stats.fps}</strong>
+              {VI.debug.fps}: <strong className="text-[#2c2a2e]">{stats.fps}</strong>
             </span>
             <span>
               {VI.debug.drawCalls}:{' '}
-              <strong className={stats.drawCalls <= 150 ? 'text-[#a5d6a7]' : 'text-[#ff8a65]'}>
+              <strong className={stats.drawCalls <= 150 ? 'text-[#396b45]' : 'text-[#c24b32]'}>
                 {stats.drawCalls}
               </strong>
             </span>
@@ -50,24 +61,68 @@ export default function DebugOverlay() {
           <button
             type="button"
             onClick={() => setOpen((v) => !v)}
-            className="px-2 py-1 rounded bg-[#f6efe4]/12 hover:bg-[#f6efe4]/20 text-[11px] font-medium cursor-pointer whitespace-nowrap shrink-0"
+            className="px-2.5 py-1 rounded-lg bg-[#fdf9f2] hover:bg-[#ffffff] border border-[#d6c8b6] text-[11px] font-semibold cursor-pointer whitespace-nowrap shrink-0"
           >
             {VI.debug.title}
           </button>
         </div>
 
-        <div className="px-3 pb-2 text-[11px] text-[#d3c5b8] font-mono tabular-nums">
-          {VI.debug.triangles}: {stats.triangles.toLocaleString('vi-VN')}
+        <div className="px-3 py-1.5 text-[11px] text-[#5c554f] font-mono tabular-nums flex items-center justify-between">
+          <span>
+            {VI.debug.triangles}: {stats.triangles.toLocaleString('vi-VN')}
+          </span>
+          <span>
+            {VI.hud.qualityLabel}: {TIER_LABEL[effectiveQuality]}
+          </span>
+        </div>
+
+        {/* Flight prototype zone switch (reachable only via ?debug) */}
+        <div className="px-3 pb-2 flex items-center gap-2">
+          {activeZone === 'neighbourhood' ? (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.currentTarget.blur();
+                enterFlightTestZone();
+              }}
+              className="flex-1 py-1.5 px-2.5 rounded-lg bg-[#df6b4e] hover:bg-[#ce5a3e] active:scale-[0.97] text-[#fdf9f2] text-[11px] font-semibold cursor-pointer transition-transform duration-150"
+            >
+              {VI.debug.flightZoneBtn}
+            </button>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.currentTarget.blur();
+                  exitFlightTestZone();
+                }}
+                className="flex-1 py-1.5 px-2.5 rounded-lg bg-[#2c2a2e] hover:bg-[#3f3c42] active:scale-[0.97] text-[#fdf9f2] text-[11px] font-semibold cursor-pointer transition-transform duration-150"
+              >
+                {VI.debug.cityZoneBtn}
+              </button>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.currentTarget.blur();
+                  enterFlightTestZone();
+                }}
+                className="py-1.5 px-2.5 rounded-lg bg-[#fdf9f2] hover:bg-[#ffffff] active:scale-[0.97] border border-[#d6c8b6] text-[#2c2a2e] text-[11px] font-semibold cursor-pointer transition-transform duration-150"
+              >
+                {VI.flightTest.resetRun}
+              </button>
+            </>
+          )}
         </div>
 
         {open && (
-          <div className="border-t border-[#f6efe4]/12 px-3 py-2.5 max-h-[45dvh] overflow-y-auto space-y-2">
+          <div className="border-t border-[#dfd2c0] px-3 py-2.5 max-h-[44dvh] overflow-y-auto space-y-2">
             {TUNING_SLIDERS.map((slider) => (
               <label key={slider.key} className="block">
                 <div className="flex items-center justify-between text-[11px] mb-0.5 tabular-nums">
-                  <span className="text-[#e8dbcd]">{slider.label}</span>
-                  <span className="font-mono text-[#ffd29d]">
-                    {Number(values[slider.key]).toFixed(1)}
+                  <span className="text-[#2c2a2e] font-medium">{slider.label}</span>
+                  <span className="font-mono text-[#635b55]">
+                    {Number(values[slider.key]).toFixed(2)}
                   </span>
                 </div>
                 <input
@@ -85,7 +140,7 @@ export default function DebugOverlay() {
             <button
               type="button"
               onClick={handleReset}
-              className="w-full mt-1 py-1.5 rounded-lg bg-[#df6b4e]/85 hover:bg-[#df6b4e] text-[#fdf9f2] text-[11px] font-semibold cursor-pointer"
+              className="w-full mt-1 py-2 rounded-lg bg-[#df6b4e] hover:bg-[#ce5a3e] text-[#fdf9f2] text-[11px] font-semibold cursor-pointer active:scale-[0.97]"
             >
               {VI.debug.reset}
             </button>
