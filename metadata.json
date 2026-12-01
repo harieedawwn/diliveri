@@ -1,0 +1,6 @@
+{
+  "name": "Diliveri",
+  "description": "Trò chơi giao hàng 3D cách điệu trong một khu phố chiều muộn.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
