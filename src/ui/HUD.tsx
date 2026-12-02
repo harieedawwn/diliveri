@@ -1,22 +1,31 @@
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Maximize2, Minimize2, Pause, RotateCcw, Smartphone } from 'lucide-react';
+import { ArrowUpCircle, Map, Maximize2, Minimize2, Pause, RotateCcw, Smartphone } from 'lucide-react';
 import { VI, formatMoney } from '../content/vi';
+import { hasAnyAffordablePurchase } from '../game/rules';
 import { runtimeState, useGameStore } from '../game/store';
 import type { ActiveParcel } from '../game/types';
+import {
+  DISTRICT_BUILDINGS,
+  DISTRICT_ROAD_RECTS,
+  EAST_CANAL,
+  MARKET_STALLS,
+} from '../world/districtData';
 import {
   FLIGHT_LANDING_PAD,
   FLIGHT_RINGS,
   FLIGHT_THERMALS,
   FLOATING_ISLANDS,
 } from '../world/flightZoneData';
+import { MOUNTAIN_MAP_RECTS } from '../world/mountainZoneData';
 import {
   BUILDINGS,
   DEPOT_POINT,
   DESTINATIONS,
   ROAD_RECTS,
-  WORLD_HALF_SIZE,
 } from '../world/neighbourhoodData';
+import { ELEVATED_MAP_RECTS } from '../world/skateZoneData';
+import { INDUSTRIAL_BUILDINGS, VAN_ZONE_ROAD_RECTS } from '../world/vanZonesData';
 
 function fillRoundedRect(
   ctx: CanvasRenderingContext2D,
@@ -90,12 +99,21 @@ function MinimapCanvas() {
     if (!ctx) return;
 
     const draw = () => {
+      const storeState = useGameStore.getState();
+      if (
+        storeState.phase !== 'playing' ||
+        storeState.orderAppOpen ||
+        storeState.packingOpen ||
+        storeState.upgradeOpen ||
+        storeState.mapOpen
+      ) {
+        return;
+      }
       const w = canvas.width;
       const h = canvas.height;
       const pad = 10;
       const mapW = w - pad * 2;
       const mapH = h - pad * 2;
-      const storeState = useGameStore.getState();
 
       if (storeState.activeZone === 'flight_test') {
         // Sky archipelago map: X in [-78..78], Z in [-150..26]
@@ -193,59 +211,157 @@ function MinimapCanvas() {
         return;
       }
 
-      const half = WORLD_HALF_SIZE - 4;
-      const toX = (wx: number) => pad + ((wx + half) / (half * 2)) * mapW;
-      const toY = (wz: number) => pad + ((wz + half) / (half * 2)) * mapH;
-      const scale = mapW / (half * 2);
+      // Smooth player-centered scrolling view (±62m) spanning Neighbourhood + Quận Ven Sông + Sông Chiều
+      const viewHalf = 62;
+      const cx = runtimeState.playerX;
+      const cz = runtimeState.playerZ;
+      const toX = (wx: number) => pad + ((wx - (cx - viewHalf)) / (viewHalf * 2)) * mapW;
+      const toY = (wz: number) => pad + ((wz - (cz - viewHalf)) / (viewHalf * 2)) * mapH;
+      const scale = mapW / (viewHalf * 2);
 
       // Opaque warm-ivory paper background
       ctx.fillStyle = '#f2e9da';
       ctx.fillRect(0, 0, w, h);
 
-      // Subtle plaza & road base layer
-      for (const r of ROAD_RECTS) {
-        if (r.kind === 'road') {
-          ctx.fillStyle = '#d3c5b3';
-        } else if (r.kind === 'alley' || r.kind === 'plaza') {
-          ctx.fillStyle = '#e4d8c6';
-        } else {
-          continue;
-        }
-        fillRoundedRect(
-          ctx,
-          toX(r.x - r.w * 0.5),
-          toY(r.z - r.d * 0.5),
-          Math.max(4, r.w * scale),
-          Math.max(4, r.d * scale),
-          3,
-        );
+      // Sông Chiều river strip on the east edge (x > 186) & East Canal water strip (x = 48.4..54.6)
+      const riverLeft = toX(186);
+      if (riverLeft < w) {
+        ctx.fillStyle = '#9ec3cc';
+        ctx.fillRect(Math.max(0, riverLeft), 0, w - Math.max(0, riverLeft), h);
+      }
+      const canalLeft = toX(EAST_CANAL.minX);
+      const canalW = (EAST_CANAL.maxX - EAST_CANAL.minX) * scale;
+      if (canalLeft + canalW > 0 && canalLeft < w) {
+        ctx.fillStyle = '#9ec3cc';
+        ctx.fillRect(canalLeft, toY(-12), Math.max(4, canalW), 24 * scale);
       }
 
-      // Softly rounded warm-slate building blocks
-      ctx.fillStyle = '#b9ab9a';
-      for (const b of BUILDINGS) {
-        fillRoundedRect(
-          ctx,
-          toX(b.x - b.w * 0.5),
-          toY(b.z - b.d * 0.5),
-          Math.max(5, b.w * scale),
-          Math.max(5, b.d * scale),
-          3,
-        );
+      // Roads & plazas from both Neighbourhood and Quận Ven Sông
+      const drawRoadList = (list: typeof ROAD_RECTS) => {
+        for (const r of list) {
+          if (r.kind === 'road') {
+            ctx.fillStyle = '#d3c5b3';
+          } else if (r.kind === 'alley' || r.kind === 'plaza') {
+            ctx.fillStyle = '#e4d8c6';
+          } else {
+            continue;
+          }
+          const rx = toX(r.x - r.w * 0.5);
+          const ry = toY(r.z - r.d * 0.5);
+          const rw = Math.max(3, r.w * scale);
+          const rd = Math.max(3, r.d * scale);
+          if (rx + rw < 0 || rx > w || ry + rd < 0 || ry > h) continue;
+          fillRoundedRect(ctx, rx, ry, rw, rd, 3);
+        }
+      };
+      drawRoadList(ROAD_RECTS);
+      drawRoadList(DISTRICT_ROAD_RECTS);
+      drawRoadList(VAN_ZONE_ROAD_RECTS);
+
+      // Elevated rooftop skate decks & overpass (warm sunlit sandstone accent)
+      ctx.fillStyle = '#d9b589';
+      for (const deck of ELEVATED_MAP_RECTS) {
+        const dx0 = toX(deck.x - deck.w * 0.5);
+        const dy0 = toY(deck.z - deck.d * 0.5);
+        const dw = Math.max(4, deck.w * scale);
+        const dd = Math.max(4, deck.d * scale);
+        if (dx0 + dw < 0 || dx0 > w || dy0 + dd < 0 || dy0 > h) continue;
+        fillRoundedRect(ctx, dx0, dy0, dw, dd, 3);
       }
+
+      // Mountain mesas & high Wind Station tower pad
+      for (const m of MOUNTAIN_MAP_RECTS) {
+        ctx.fillStyle = m.kind === 'tower' ? '#df6b4e' : m.kind === 'pad' ? '#a28e7b' : '#b7a693';
+        const mx0 = toX(m.x - m.w * 0.5);
+        const my0 = toY(m.z - m.d * 0.5);
+        const mw = Math.max(5, m.w * scale);
+        const md = Math.max(5, m.d * scale);
+        if (mx0 + mw < 0 || mx0 > w || my0 + md < 0 || my0 > h) continue;
+        fillRoundedRect(ctx, mx0, my0, mw, md, m.kind === 'tower' ? 4 : 5);
+      }
+
+      // Market canopies as warm terracotta/sage dots
+      ctx.fillStyle = '#cf8566';
+      for (const st of MARKET_STALLS) {
+        const sx = toX(st.x - st.w * 0.5);
+        const sy = toY(st.z - st.d * 0.5);
+        const sw = Math.max(3, st.w * scale);
+        const sd = Math.max(3, st.d * scale);
+        if (sx + sw < 0 || sx > w || sy + sd < 0 || sy > h) continue;
+        fillRoundedRect(ctx, sx, sy, sw, sd, 2);
+      }
+
+      // Softly rounded warm-slate building blocks from all city zones
+      ctx.fillStyle = '#b9ab9a';
+      const drawBuildings = (list: typeof BUILDINGS) => {
+        for (const b of list) {
+          const bx = toX(b.x - b.w * 0.5);
+          const by = toY(b.z - b.d * 0.5);
+          const bw = Math.max(4, b.w * scale);
+          const bd = Math.max(4, b.d * scale);
+          if (bx + bw < 0 || bx > w || by + bd < 0 || by > h) continue;
+          fillRoundedRect(ctx, bx, by, bw, bd, 3);
+        }
+      };
+      drawBuildings(BUILDINGS);
+      drawBuildings(DISTRICT_BUILDINGS);
+      drawBuildings(INDUSTRIAL_BUILDINGS);
 
       // Depot rounded marker
       const dx = toX(DEPOT_POINT.x);
       const dy = toY(DEPOT_POINT.z);
-      ctx.fillStyle = '#fdf9f2';
-      fillRoundedRect(ctx, dx - 6, dy - 6, 12, 12, 3);
-      ctx.fillStyle = '#b87a4a';
-      fillRoundedRect(ctx, dx - 4.5, dy - 4.5, 9, 9, 2);
+      if (dx > -10 && dx < w + 10 && dy > -10 && dy < h + 10) {
+        ctx.fillStyle = '#fdf9f2';
+        fillRoundedRect(ctx, dx - 6, dy - 6, 12, 12, 3);
+        ctx.fillStyle = '#b87a4a';
+        fillRoundedRect(ctx, dx - 4.5, dy - 4.5, 9, 9, 2);
+      }
+
+      // Owned parked bicycle, motorbike & van markers (when unlocked & not mounted)
+      if (
+        storeState.unlockedTiers.includes('tier_1_bike') &&
+        storeState.mountedVehicle !== 'bike'
+      ) {
+        const bx = toX(runtimeState.vehicles.bike.x);
+        const by = toY(runtimeState.vehicles.bike.z);
+        if (bx > 4 && bx < w - 4 && by > 4 && by < h - 4) {
+          ctx.fillStyle = '#4a7a85';
+          ctx.beginPath();
+          ctx.arc(bx, by, 4.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      if (
+        storeState.unlockedTiers.includes('tier_2_moto') &&
+        storeState.mountedVehicle !== 'moto'
+      ) {
+        const mx = toX(runtimeState.vehicles.moto.x);
+        const my = toY(runtimeState.vehicles.moto.z);
+        if (mx > 4 && mx < w - 4 && my > 4 && my < h - 4) {
+          ctx.fillStyle = '#df6b4e';
+          ctx.beginPath();
+          ctx.arc(mx, my, 4.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      if (
+        storeState.unlockedTiers.includes('tier_3_van') &&
+        storeState.mountedVehicle !== 'van'
+      ) {
+        const vx = toX(runtimeState.vehicles.van.x);
+        const vy = toY(runtimeState.vehicles.van.z);
+        if (vx > 4 && vx < w - 4 && vy > 4 && vy < h - 4) {
+          ctx.fillStyle = '#2c2a2e';
+          fillRoundedRect(ctx, vx - 6, vy - 4.5, 12, 9, 2.5);
+          ctx.fillStyle = '#df6b4e';
+          fillRoundedRect(ctx, vx - 4, vy - 2.5, 8, 5, 1.5);
+        }
+      }
 
       const px = toX(runtimeState.playerX);
       const py = toY(runtimeState.playerZ);
 
-      // Multi-order route polyline + numbered stop pins
+      // Multi-order route polyline + numbered stop pins (clamped to rim when off-edge)
       const activeRun = useGameStore.getState().activeRun;
       if (activeRun) {
         const orderedStops = orderStopsByNearest(
@@ -270,8 +386,10 @@ function MinimapCanvas() {
 
           orderedStops.forEach((stop, idx) => {
             const dest = DESTINATIONS[stop.order.destinationId];
-            const tx = toX(dest.x);
-            const ty = toY(dest.z);
+            const rawTx = toX(dest.x);
+            const rawTy = toY(dest.z);
+            const tx = Math.max(14, Math.min(w - 14, rawTx));
+            const ty = Math.max(14, Math.min(h - 14, rawTy));
 
             if (idx === 0) {
               ctx.strokeStyle = '#df6b4e';
@@ -326,33 +444,69 @@ function MinimapCanvas() {
   }, []);
 
   return (
-    <div className="rounded-2xl overflow-hidden border-2 border-[#d6c8b6] shadow-sm bg-[#f2e9da] w-[88px] h-[88px] sm:w-[116px] sm:h-[116px] shrink-0">
+    <button
+      type="button"
+      tabIndex={-1}
+      onClick={(e) => {
+        e.currentTarget.blur();
+        useGameStore.getState().openMapModal();
+      }}
+      aria-label={VI.buttons.map}
+      className="pointer-events-auto rounded-2xl overflow-hidden border-2 border-[#d6c8b6] hover:border-[#b9a996] active:scale-[0.98] shadow-sm bg-[#f2e9da] w-[76px] h-[76px] lg:w-[116px] lg:h-[116px] shrink-0 cursor-pointer transition-transform duration-150"
+    >
       <canvas
         ref={canvasRef}
         width={232}
         height={232}
         className="w-full h-full block"
-        aria-label="Bản đồ khu phố"
+        aria-hidden="true"
       />
-    </div>
+    </button>
   );
 }
 
 export function HUD() {
   const money = useGameStore((s) => s.money);
+  const reputation = useGameStore((s) => s.reputation);
+  const unlockedTiers = useGameStore((s) => s.unlockedTiers);
+  const purchasedUpgrades = useGameStore((s) => s.purchasedUpgrades);
   const activeZone = useGameStore((s) => s.activeZone);
+  const locomotionId = useGameStore((s) => s.locomotionId);
+  const mountedVehicle = useGameStore((s) => s.mountedVehicle);
   const activeRun = useGameStore((s) => s.activeRun);
   const warningText = useGameStore((s) => s.warningText);
   const warningId = useGameStore((s) => s.warningId);
   const prompt = useGameStore((s) => s.prompt);
   const orderAppOpen = useGameStore((s) => s.orderAppOpen);
   const packingOpen = useGameStore((s) => s.packingOpen);
+  const upgradeOpen = useGameStore((s) => s.upgradeOpen);
+  const mapOpen = useGameStore((s) => s.mapOpen);
 
   const openOrderApp = useGameStore((s) => s.openOrderApp);
+  const openUpgradeModal = useGameStore((s) => s.openUpgradeModal);
+  const openMapModal = useGameStore((s) => s.openMapModal);
   const enterFlightTestZone = useGameStore((s) => s.enterFlightTestZone);
   const setPaused = useGameStore((s) => s.setPaused);
   const deliverStop = useGameStore((s) => s.deliverStop);
   const triggerCargoHandle = useGameStore((s) => s.triggerCargoHandle);
+  const mountVehicle = useGameStore((s) => s.mountVehicle);
+  const dismountVehicle = useGameStore((s) => s.dismountVehicle);
+  const toggleGravBoots = useGameStore((s) => s.toggleGravBoots);
+  const toggleVanRearDoors = useGameStore((s) => s.toggleVanRearDoors);
+  const handleVanIncidentAction = useGameStore((s) => s.handleVanIncidentAction);
+  const hasGravBoots = unlockedTiers.includes('tier_4_gravboots');
+  const hasMech = unlockedTiers.includes('tier_5_mech');
+  const hasBioWings = unlockedTiers.includes('tier_6_bio');
+  const isWearingGravBoots = locomotionId === 'tier_4_gravboots';
+  const isWearingMech = locomotionId === 'tier_5_mech';
+  const isWearingBioWings = locomotionId === 'tier_6_bio';
+
+  const canAffordUpgrade = hasAnyAffordablePurchase({
+    money,
+    reputation,
+    unlockedTiers,
+    purchasedUpgrades,
+  });
 
   const [nextStopInfo, setNextStopInfo] = useState<{
     itemName: string;
@@ -361,10 +515,11 @@ export function HUD() {
     remainingCount: number;
     totalCount: number;
     minIntegrity: number;
+    timeRemainingSec: number | null;
   } | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
 
-  // Low-frequency nearest-stop & distance readout (5 Hz)
+  // Low-frequency nearest-stop, distance & countdown readout (5 Hz)
   useEffect(() => {
     const updateNext = () => {
       const run = useGameStore.getState().activeRun;
@@ -398,6 +553,12 @@ export function HUD() {
       for (const p of ordered) {
         if (p.integrity < minInt) minInt = p.integrity;
       }
+      const elapsedSec = Math.max(0, (performance.now() - run.startedAt) / 1000);
+      const timeRemainingSec =
+        typeof first.order.timeLimitSec === 'number'
+          ? Math.ceil(first.order.timeLimitSec - elapsedSec)
+          : null;
+
       setNextStopInfo({
         itemName: first.order.itemName,
         destinationName: first.order.destinationName,
@@ -405,6 +566,7 @@ export function HUD() {
         remainingCount: ordered.length,
         totalCount: run.parcels.length,
         minIntegrity: Math.round(minInt),
+        timeRemainingSec,
       });
     };
 
@@ -432,22 +594,46 @@ export function HUD() {
     if (prompt.type === 'orders') openOrderApp();
     else if (prompt.type === 'deliver' && prompt.orderId) deliverStop(prompt.orderId);
     else if (prompt.type === 'handle') triggerCargoHandle();
+    else if (prompt.type === 'mount' && prompt.vehicleKind) mountVehicle(prompt.vehicleKind);
+    else if (prompt.type === 'dismount') dismountVehicle();
+    else if (prompt.type === 'van_doors') toggleVanRearDoors();
+    else if (prompt.type === 'van_incident') handleVanIncidentAction();
   };
 
-  const modalVisible = orderAppOpen || packingOpen;
+  const modalVisible = orderAppOpen || packingOpen || upgradeOpen || mapOpen;
 
   return (
     <div className="fixed inset-0 z-10 pointer-events-none safe-pad flex flex-col justify-between">
-      {/* Top row: Left (minimap + current run & money) | Right (utility buttons) */}
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex items-start gap-2.5 max-w-[66vw] sm:max-w-[440px]">
+      {/* Top row: Left (minimap + current run, money & Uy tín) | Right (utility buttons) */}
+      <div className="flex items-start justify-between gap-2 lg:gap-3">
+        <div className="flex items-start gap-2 lg:gap-2.5 max-w-[54vw] lg:max-w-[440px]">
           <MinimapCanvas />
 
-          <div className="bg-[#f7f1e6] border border-[#d6c8b6] rounded-2xl px-3.5 py-2.5 shadow-sm text-[#2c2a2e] min-w-[176px]">
-            <div className="flex items-center justify-between gap-4 text-xs">
-              <span className="font-bold tracking-tight text-[#2c2a2e]">{VI.brand}</span>
-              <span className="font-semibold text-[#5a514a] tabular-nums" data-testid="hud-money">
-                {formatMoney(money)}
+          <div className="bg-[#f7f1e6] border border-[#d6c8b6] rounded-2xl px-2.5 py-2 lg:px-3.5 lg:py-2.5 shadow-sm text-[#2c2a2e] min-w-[152px] lg:min-w-[186px]">
+            <div className="flex items-center justify-between gap-2 lg:gap-3 text-[11px] lg:text-xs">
+              <span className="font-bold tracking-tight text-[#2c2a2e] truncate">
+                {mountedVehicle === 'van'
+                  ? VI.tiers.tier_3_van.name
+                  : mountedVehicle === 'moto'
+                    ? VI.tiers.tier_2_moto.name
+                    : mountedVehicle === 'bike'
+                      ? VI.tiers.tier_1_bike.name
+                      : isWearingBioWings
+                        ? VI.tiers.tier_6_bio.name
+                        : isWearingMech
+                          ? VI.tiers.tier_5_mech.name
+                          : isWearingGravBoots
+                            ? VI.tiers.tier_4_gravboots.name
+                            : VI.brand}
+              </span>
+              <span className="flex items-center gap-2 font-semibold text-[#5a514a] tabular-nums shrink-0">
+                <span data-testid="hud-money">{formatMoney(money)}</span>
+                <span aria-hidden="true" className="text-[#bfb2a1]">
+                  ·
+                </span>
+                <span data-testid="hud-reputation" className="text-[#635b55]">
+                  {VI.hud.reputationLabel} {reputation}
+                </span>
               </span>
             </div>
 
@@ -471,6 +657,20 @@ export function HUD() {
                   <span className="tabular-nums font-semibold text-[#2c2a2e] shrink-0">
                     {nextStopInfo.distance} {VI.hud.distanceUnit}
                   </span>
+                  {nextStopInfo.timeRemainingSec !== null && (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <span
+                        className={`tabular-nums font-semibold shrink-0 ${
+                          nextStopInfo.timeRemainingSec > 0 ? 'text-[#8d3c26]' : 'text-[#756b63]'
+                        }`}
+                      >
+                        {nextStopInfo.timeRemainingSec > 0
+                          ? `${nextStopInfo.timeRemainingSec}s`
+                          : '0s'}
+                      </span>
+                    </>
+                  )}
                 </div>
               </div>
             ) : (
@@ -482,7 +682,7 @@ export function HUD() {
         </div>
 
         {/* Top-right opaque warm-ivory utility controls (>= 44px touch targets) */}
-        <div className="flex items-center gap-2 pointer-events-auto shrink-0">
+        <div className="flex items-center gap-1.5 lg:gap-2 pointer-events-auto shrink-0">
           {activeZone === 'flight_test' ? (
             <button
               type="button"
@@ -498,19 +698,95 @@ export function HUD() {
               <span>{VI.flightTest.resetRun}</span>
             </button>
           ) : (
-            <button
-              type="button"
-              tabIndex={-1}
-              onClick={(e) => {
-                e.currentTarget.blur();
-                openOrderApp();
-              }}
-              aria-label={VI.buttons.orders}
-              className="min-h-[44px] px-3.5 rounded-xl bg-[#f7f1e6] hover:bg-[#ece2d2] active:scale-[0.97] border border-[#d6c8b6] text-[#2c2a2e] text-xs sm:text-sm font-semibold flex items-center gap-1.5 shadow-sm transition-transform duration-150 ease-out cursor-pointer whitespace-nowrap"
-            >
-              <Smartphone className="w-4 h-4 text-[#5a514a]" aria-hidden="true" />
-              <span>{VI.buttons.orders}</span>
-            </button>
+            <>
+              {(hasGravBoots || hasMech || hasBioWings) && !mountedVehicle && (
+                <button
+                  type="button"
+                  tabIndex={-1}
+                  data-testid="toggle-gravboots"
+                  onClick={(e) => {
+                    e.currentTarget.blur();
+                    toggleGravBoots();
+                  }}
+                  aria-label={
+                    isWearingBioWings
+                      ? VI.tiers.tier_6_bio.name
+                      : isWearingMech
+                        ? VI.buttons.equipMech
+                        : isWearingGravBoots
+                          ? VI.buttons.equipGravboots
+                          : VI.buttons.equipFoot
+                  }
+                  className={`min-h-[44px] px-3 rounded-xl active:scale-[0.97] border text-xs sm:text-sm font-semibold flex items-center gap-1.5 shadow-sm transition-transform duration-150 ease-out cursor-pointer whitespace-nowrap ${
+                    isWearingBioWings
+                      ? 'bg-[#4a7a85] hover:bg-[#3f6973] border-[#375c65] text-[#fdf9f2]'
+                      : isWearingMech
+                        ? 'bg-[#df6b4e] hover:bg-[#ce5a3e] border-[#b74e35] text-[#fdf9f2]'
+                        : isWearingGravBoots
+                          ? 'bg-[#2c2a2e] hover:bg-[#3f3c42] border-[#4e4742] text-[#fdf9f2]'
+                          : 'bg-[#f7f1e6] hover:bg-[#ece2d2] border-[#d6c8b6] text-[#2c2a2e]'
+                  }`}
+                >
+                  <span>
+                    {isWearingBioWings
+                      ? VI.devMode.tierShort.tier_6_bio
+                      : isWearingMech
+                        ? VI.buttons.mechShort
+                        : isWearingGravBoots
+                          ? VI.tiers.tier_4_gravboots.name
+                          : VI.tiers.tier_0_foot.name}
+                  </span>
+                  <span className="text-[11px] opacity-75 hidden lg:inline [@media(pointer:coarse)]:hidden">· Q</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                tabIndex={-1}
+                onClick={(e) => {
+                  e.currentTarget.blur();
+                  openOrderApp();
+                }}
+                aria-label={VI.buttons.orders}
+                className="min-h-[44px] px-2.5 lg:px-3.5 rounded-xl bg-[#f7f1e6] hover:bg-[#ece2d2] active:scale-[0.97] border border-[#d6c8b6] text-[#2c2a2e] text-xs lg:text-sm font-semibold flex items-center gap-1.5 shadow-sm transition-transform duration-150 ease-out cursor-pointer whitespace-nowrap"
+              >
+                <Smartphone className="w-4 h-4 text-[#5a514a]" aria-hidden="true" />
+                <span>{VI.buttons.orders}</span>
+              </button>
+
+              <button
+                type="button"
+                tabIndex={-1}
+                onClick={(e) => {
+                  e.currentTarget.blur();
+                  openUpgradeModal();
+                }}
+                aria-label={VI.buttons.upgrade}
+                className="relative min-h-[44px] px-2.5 lg:px-3.5 rounded-xl bg-[#f7f1e6] hover:bg-[#ece2d2] active:scale-[0.97] border border-[#d6c8b6] text-[#2c2a2e] text-xs lg:text-sm font-semibold flex items-center gap-1.5 shadow-sm transition-transform duration-150 ease-out cursor-pointer whitespace-nowrap"
+              >
+                <ArrowUpCircle className="w-4 h-4 text-[#5a514a]" aria-hidden="true" />
+                <span>{VI.buttons.upgrade}</span>
+                {canAffordUpgrade && (
+                  <span
+                    className="w-2 h-2 rounded-full bg-[#df6b4e] shrink-0"
+                    aria-hidden="true"
+                  />
+                )}
+              </button>
+
+              <button
+                type="button"
+                tabIndex={-1}
+                onClick={(e) => {
+                  e.currentTarget.blur();
+                  openMapModal();
+                }}
+                aria-label={VI.buttons.map}
+                className="w-[44px] h-[44px] rounded-xl bg-[#f7f1e6] hover:bg-[#ece2d2] active:scale-[0.97] border border-[#d6c8b6] text-[#2c2a2e] flex items-center justify-center shadow-sm transition-transform duration-150 ease-out cursor-pointer"
+              >
+                <Map className="w-4 h-4" aria-hidden="true" />
+              </button>
+            </>
           )}
 
           <button
@@ -597,10 +873,22 @@ export function HUD() {
                 e.currentTarget.blur();
                 handleContextualAction();
               }}
-              className="pointer-events-auto min-h-[46px] px-5 py-2.5 rounded-xl bg-[#df6b4e] hover:bg-[#ce5a3e] active:scale-[0.97] text-[#fdf9f2] shadow-md flex items-center gap-2.5 cursor-pointer transition-transform duration-150 ease-out"
+              data-testid={`prompt-${prompt.type}`}
+              className="pointer-events-auto relative overflow-hidden min-h-[46px] px-5 py-2.5 rounded-xl bg-[#df6b4e] hover:bg-[#ce5a3e] active:scale-[0.97] text-[#fdf9f2] shadow-md flex items-center gap-2.5 cursor-pointer transition-transform duration-150 ease-out"
             >
               <span className="font-semibold text-sm">{prompt.label}</span>
-              <span className="text-xs text-[#fde7dc] hidden sm:inline">· E</span>
+              <span className="text-xs text-[#fde7dc] hidden lg:inline [@media(pointer:coarse)]:hidden">· E</span>
+              {typeof prompt.incidentProgress === 'number' && (
+                <span
+                  aria-hidden="true"
+                  className="absolute inset-x-0 bottom-0 h-1 bg-[#2c2a2e]/25"
+                >
+                  <span
+                    className="block h-full bg-[#fdf9f2] transition-[width] duration-150 ease-out"
+                    style={{ width: `${Math.round(prompt.incidentProgress * 100)}%` }}
+                  />
+                </span>
+              )}
             </motion.button>
           )}
         </AnimatePresence>

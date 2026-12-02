@@ -22,6 +22,13 @@ export default function DebugOverlay() {
   const activeZone = useGameStore((s) => s.activeZone);
   const enterFlightTestZone = useGameStore((s) => s.enterFlightTestZone);
   const exitFlightTestZone = useGameStore((s) => s.exitFlightTestZone);
+  const debugGrantProgress = useGameStore((s) => s.debugGrantProgress);
+  const debugUnlockVan = useGameStore((s) => s.debugUnlockVan);
+  const debugTriggerIncident = useGameStore((s) => s.debugTriggerIncident);
+  const debugUnlockGravBoots = useGameStore((s) => s.debugUnlockGravBoots);
+  const debugWarpRooftops = useGameStore((s) => s.debugWarpRooftops);
+  const debugUnlockMech = useGameStore((s) => s.debugUnlockMech);
+  const debugWarpMountains = useGameStore((s) => s.debugWarpMountains);
 
   useEffect(() => {
     const id = window.setInterval(() => {
@@ -76,21 +83,108 @@ export default function DebugOverlay() {
           </span>
         </div>
 
-        {/* Flight prototype zone switch (reachable only via ?debug) */}
-        <div className="px-3 pb-2 flex items-center gap-2">
+        {/* Flight prototype zone switch & van/incident test buttons (reachable only via ?debug) */}
+        <div className="px-3 pb-2 flex flex-col gap-1.5">
           {activeZone === 'neighbourhood' ? (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.currentTarget.blur();
-                enterFlightTestZone();
-              }}
-              className="flex-1 py-1.5 px-2.5 rounded-lg bg-[#df6b4e] hover:bg-[#ce5a3e] active:scale-[0.97] text-[#fdf9f2] text-[11px] font-semibold cursor-pointer transition-transform duration-150"
-            >
-              {VI.debug.flightZoneBtn}
-            </button>
-          ) : (
             <>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.currentTarget.blur();
+                    enterFlightTestZone();
+                  }}
+                  className="flex-1 py-1.5 px-2.5 rounded-lg bg-[#df6b4e] hover:bg-[#ce5a3e] active:scale-[0.97] text-[#fdf9f2] text-[11px] font-semibold cursor-pointer transition-transform duration-150"
+                >
+                  {VI.debug.flightZoneBtn}
+                </button>
+                <button
+                  type="button"
+                  data-testid="debug-grant-progress"
+                  onClick={(e) => {
+                    e.currentTarget.blur();
+                    debugGrantProgress();
+                  }}
+                  className="py-1.5 px-2.5 rounded-lg bg-[#fdf9f2] hover:bg-[#ffffff] active:scale-[0.97] border border-[#d6c8b6] text-[#2c2a2e] text-[11px] font-semibold cursor-pointer transition-transform duration-150 whitespace-nowrap"
+                >
+                  {VI.debug.grantProgressBtn}
+                </button>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  data-testid="debug-unlock-van"
+                  onClick={(e) => {
+                    e.currentTarget.blur();
+                    debugUnlockVan();
+                  }}
+                  className="flex-1 py-1.5 px-2.5 rounded-lg bg-[#2c2a2e] hover:bg-[#3f3c42] active:scale-[0.97] text-[#fdf9f2] text-[11px] font-semibold cursor-pointer transition-transform duration-150 whitespace-nowrap"
+                >
+                  {VI.debug.unlockVanBtn}
+                </button>
+                <button
+                  type="button"
+                  data-testid="debug-trigger-incident"
+                  onClick={(e) => {
+                    e.currentTarget.blur();
+                    debugTriggerIncident();
+                  }}
+                  className="flex-1 py-1.5 px-2.5 rounded-lg bg-[#fdf9f2] hover:bg-[#ffffff] active:scale-[0.97] border border-[#d6c8b6] text-[#2c2a2e] text-[11px] font-semibold cursor-pointer transition-transform duration-150 whitespace-nowrap"
+                >
+                  {VI.debug.triggerIncidentBtn}
+                </button>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  data-testid="debug-unlock-grav"
+                  onClick={(e) => {
+                    e.currentTarget.blur();
+                    debugUnlockGravBoots();
+                  }}
+                  className="flex-1 py-1.5 px-2.5 rounded-lg bg-[#2c2a2e] hover:bg-[#3f3c42] active:scale-[0.97] text-[#fdf9f2] text-[11px] font-semibold cursor-pointer transition-transform duration-150 whitespace-nowrap"
+                >
+                  {VI.debug.unlockGravBtn}
+                </button>
+                <button
+                  type="button"
+                  data-testid="debug-warp-rooftops"
+                  onClick={(e) => {
+                    e.currentTarget.blur();
+                    debugWarpRooftops();
+                  }}
+                  className="flex-1 py-1.5 px-2.5 rounded-lg bg-[#df6b4e] hover:bg-[#ce5a3e] active:scale-[0.97] text-[#fdf9f2] text-[11px] font-semibold cursor-pointer transition-transform duration-150 whitespace-nowrap"
+                >
+                  {VI.debug.warpRooftopsBtn}
+                </button>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  data-testid="debug-unlock-mech"
+                  onClick={(e) => {
+                    e.currentTarget.blur();
+                    debugUnlockMech();
+                  }}
+                  className="flex-1 py-1.5 px-2.5 rounded-lg bg-[#2c2a2e] hover:bg-[#3f3c42] active:scale-[0.97] text-[#fdf9f2] text-[11px] font-semibold cursor-pointer transition-transform duration-150 whitespace-nowrap"
+                >
+                  {VI.debug.unlockMechBtn}
+                </button>
+                <button
+                  type="button"
+                  data-testid="debug-warp-mountains"
+                  onClick={(e) => {
+                    e.currentTarget.blur();
+                    debugWarpMountains();
+                  }}
+                  className="flex-1 py-1.5 px-2.5 rounded-lg bg-[#df6b4e] hover:bg-[#ce5a3e] active:scale-[0.97] text-[#fdf9f2] text-[11px] font-semibold cursor-pointer transition-transform duration-150 whitespace-nowrap"
+                >
+                  {VI.debug.warpMountainsBtn}
+                </button>
+              </div>
+            </>
+          ) : (
+            <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={(e) => {
@@ -111,7 +205,7 @@ export default function DebugOverlay() {
               >
                 {VI.flightTest.resetRun}
               </button>
-            </>
+            </div>
           )}
         </div>
 

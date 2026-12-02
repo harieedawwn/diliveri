@@ -5,6 +5,7 @@ export interface CharacterMotionSnapshot {
   x: number;
   y: number;
   z: number;
+  groundY?: number;
   yaw: number;
   speed: number;
   vy: number;
@@ -28,6 +29,34 @@ export interface CharacterMotionSnapshot {
   flightPitch: number; // rad body pitch in flight
   flightRoll: number; // rad banking roll in flight
   scarfEnergy: number; // 0..1 wing/scarf glow energy
+  // Vehicle riding pose (tier_1_bike & tier_2_moto)
+  vehicleMode: 'none' | 'bike' | 'moto';
+  mountBlend: number; // 0 (standing/walking) .. 1 (seated on vehicle)
+  pedalPhase: number; // rad: bicycle crank phase for pedalling legs
+  steerAngle: number; // rad: handlebar steering push/pull
+  vehicleLean: number; // rad: banking lean with bike/moto
+  vehiclePitch: number; // rad: slope/bump pitch with bike/moto
+  // Gravboots skating pose (tier_4_gravboots)
+  gravActive?: boolean;
+  gravHoverY?: number; // meters soft air-cushion hover height
+  gravMomentum?: number; // 0..1 skating speed build
+  gravCarveAngle?: number; // rad banking lean in turns / wall-rides
+  gravSlopePitch?: number; // rad terrain ramp alignment pitch
+  gravStridePhase?: number; // rad alternating ice-skater stride phase
+  gravStrideSide?: -1 | 1; // which leg pushed last
+  gravKickPulse?: number; // 0..1 sharp stride kick burst
+  gravBraking?: boolean; // holding Shift hockey-stop brake
+  gravOnRail?: boolean; // grinding along a sky rail
+  gravWallRideSide?: -1 | 0 | 1; // wall-riding left/right curved wall
+  // Heavy mech exo-frame & heat-jet wings (tier_5_mech)
+  mechActive?: boolean;
+  mechHeat?: number; // 0..1 thruster core heat
+  mechOverheated?: boolean;
+  mechBurstActive?: boolean;
+  mechBurstPulse?: number;
+  mechThrustLevel?: number;
+  mechWingSpread?: number;
+  mechTurnLag?: number;
 }
 
 /**
@@ -41,5 +70,10 @@ export interface CharacterRig {
   setParcelCount(count: number): void;
   setGender(gender: CourierGender): void;
   getScarfAnchor(outPos: THREE.Vector3, outBackDir: THREE.Vector3): void;
+  getMechNozzles?(
+    outLeft: THREE.Vector3,
+    outRight: THREE.Vector3,
+    outBackDir: THREE.Vector3,
+  ): void;
   dispose(): void;
 }

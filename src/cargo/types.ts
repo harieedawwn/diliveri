@@ -80,10 +80,10 @@ export interface CargoParcelRuntime {
  * Precomputed grid adjacency & gear summary updated only when slots change or a parcel is delivered.
  */
 export interface GridAnalysis {
-  /** For each slot 0..3: whether it receives unshielded heat from an adjacent temp_spike. */
-  heatedSlots: [boolean, boolean, boolean, boolean];
-  /** For each slot 0..3: whether an adjacent heat_sink is shielding it. */
-  shieldedSlots: [boolean, boolean, boolean, boolean];
+  /** For each slot 0..MAX_CARRY_SLOTS-1: whether it receives unshielded heat from an adjacent temp_spike. */
+  heatedSlots: boolean[];
+  /** For each slot 0..MAX_CARRY_SLOTS-1: whether an adjacent heat_sink is shielding it. */
+  shieldedSlots: boolean[];
   /** Net lateral float bias (-1 = left heavy float, 0 = balanced/anchored, +1 = right heavy float). */
   floatTiltSide: number;
   hasAnchorStrap: boolean;

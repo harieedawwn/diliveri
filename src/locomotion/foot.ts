@@ -93,26 +93,28 @@ export class FootLocomotion implements LocomotionMode {
     const targetVx = wishX * maxSpeed * wishMag;
     const targetVz = wishZ * maxSpeed * wishMag;
 
-    // 2. Accelerate / decelerate with physical weight & cargo traction multiplier
-    const grip = cargo ? cargo.gripMultiplier : 1;
+    // 2. Weighted exponential acceleration, turnaround pivot & deceleration (never linear/binary!)
+    const grip = (cargo ? cargo.gripMultiplier : 1) * (ctx.gripBonus ?? 1);
     const controlMult = (s.grounded ? 1 : TUNING.airControl) * grip;
-    const rate = (hasInput ? TUNING.groundAccel : TUNING.groundDecel) * controlMult;
-
     const prevSpeed = Math.hypot(s.vx, s.vz);
-    const dvx = targetVx - s.vx;
-    const dvz = targetVz - s.vz;
-    const dvLen = Math.hypot(dvx, dvz);
 
-    if (dvLen > 1e-5) {
-      const maxDelta = rate * dt;
-      if (dvLen <= maxDelta) {
-        s.vx = targetVx;
-        s.vz = targetVz;
-      } else {
-        const scale = maxDelta / dvLen;
-        s.vx += dvx * scale;
-        s.vz += dvz * scale;
-      }
+    let turningAround = false;
+    if (hasInput && prevSpeed > 1.6) {
+      const dot = (s.vx * wishX + s.vz * wishZ) / prevSpeed;
+      turningAround = dot < -0.25;
+    }
+
+    const baseLambda = hasInput
+      ? turningAround
+        ? TUNING.groundAccel / 2.25
+        : TUNING.groundAccel / 2.95
+      : TUNING.groundDecel / 2.1;
+    const blend = 1 - Math.exp(-Math.max(0.5, baseLambda * controlMult) * dt);
+    s.vx += (targetVx - s.vx) * blend;
+    s.vz += (targetVz - s.vz) * blend;
+    if (!hasInput && s.vx * s.vx + s.vz * s.vz < 0.0036) {
+      s.vx = 0;
+      s.vz = 0;
     }
 
     // Apply external forces & sudden shove impulses from carried cargo tags
@@ -129,12 +131,12 @@ export class FootLocomotion implements LocomotionMode {
       }
     }
 
-    // Small settle impulse when coming to a stop from a brisk walk/run
+    // Small settle lean when stopping from a brisk walk/run or planting feet on a 180° turnaround
     const currSpeed = Math.hypot(s.vx, s.vz);
-    if (!hasInput && prevSpeed > 2.2 && currSpeed < 1.2 && s.grounded) {
-      s.stopSettle = Math.min(1, s.stopSettle + 0.65);
+    if ((!hasInput && prevSpeed > 2.2 && currSpeed < 1.8 && s.grounded) || (turningAround && s.grounded)) {
+      s.stopSettle = Math.min(1, s.stopSettle + (turningAround ? 0.35 : 0.65) * Math.min(1, dt * 16));
     }
-    s.stopSettle = dampScalar(s.stopSettle, 0, 9.0, dt);
+    s.stopSettle = dampScalar(s.stopSettle, 0, 8.5, dt);
 
     // 3. Coyote time & jump buffering
     if (s.grounded) {

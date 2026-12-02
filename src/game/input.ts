@@ -109,6 +109,18 @@ class InputManager {
     this.interactQueued = true;
   }
 
+  isInteractHeld(): boolean {
+    return this.keys.has('KeyE');
+  }
+
+  isDescendHeld(): boolean {
+    return (
+      this.keys.has('KeyC') ||
+      this.keys.has('ControlLeft') ||
+      this.keys.has('ControlRight')
+    );
+  }
+
   addOrbitDelta(dx: number, dy: number): void {
     this.orbitDeltaX += dx;
     this.orbitDeltaY += dy;

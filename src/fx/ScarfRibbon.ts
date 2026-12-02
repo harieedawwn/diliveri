@@ -15,8 +15,10 @@ const _norm = new THREE.Vector3();
 const _up = new THREE.Vector3(0, 1, 0);
 const _pSample = new THREE.Vector3();
 const _pNext = new THREE.Vector3();
+const _packCenter = new THREE.Vector3();
 const _calmEmissive = new THREE.Color('#ffb566');
 const _alertEmissive = new THREE.Color('#ff6426');
+const _heatEmissive = new THREE.Color('#ff4a1a');
 
 /**
  * Generates high-craft Starlight Wing-Scarf textures matching both Diliveri 3D model sheets:
@@ -194,8 +196,10 @@ export class ScarfRibbon {
   private material: THREE.MeshStandardMaterial;
   private textures: { albedo: THREE.CanvasTexture; emissive: THREE.CanvasTexture };
   private positions: Float32Array;
+  private colors: Float32Array;
   private windTime = 0;
   private initialized = false;
+  private heatBufferDirty = false;
 
   constructor() {
     for (let i = 0; i < PHYS_NODES; i++) {
@@ -208,6 +212,8 @@ export class ScarfRibbon {
     // 0: top-left, 1: top-right, 2: bottom-left, 3: bottom-right
     this.geometry = new THREE.BufferGeometry();
     this.positions = new Float32Array(RIBBON_SAMPLES * 4 * 3);
+    this.colors = new Float32Array(RIBBON_SAMPLES * 4 * 3);
+    this.colors.fill(1);
     const uvs = new Float32Array(RIBBON_SAMPLES * 4 * 2);
     const indices: number[] = [];
 
@@ -244,12 +250,14 @@ export class ScarfRibbon {
     indices.push(0, 1, 2, 1, 3, 2);
 
     this.geometry.setAttribute('position', new THREE.BufferAttribute(this.positions, 3));
+    this.geometry.setAttribute('color', new THREE.BufferAttribute(this.colors, 3));
     this.geometry.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
     this.geometry.setIndex(indices);
 
     this.textures = createScarfTextures();
     this.material = new THREE.MeshStandardMaterial({
       color: '#ffffff',
+      vertexColors: true,
       map: this.textures.albedo,
       emissive: _calmEmissive,
       emissiveMap: this.textures.emissive,
@@ -287,6 +295,10 @@ export class ScarfRibbon {
     isAirborne = false,
     scarfEnergy = 1.0,
     airSpeed = 0,
+    mechHeat = 0,
+    mechOverheated = false,
+    extWindX = 0,
+    extWindZ = 0,
   ): void {
     if (!this.initialized) {
       this.reset(anchorPos, backDir);
@@ -296,20 +308,31 @@ export class ScarfRibbon {
     const dtSq = clampedDt * clampedDt;
     this.windTime += clampedDt;
 
-    // Diegetic scarf status: long & luminous at full energy, shorter & dimmer as it drains
-    const energy = Math.max(0, Math.min(1, scarfEnergy));
+    // Diegetic scarf status: long & luminous at full energy; when mechHeat rises, keep scarf visible & taut so heat creep reads clearly!
+    const energy = mechHeat > 0.01 ? 0.72 + 0.28 * Math.max(0, 1 - mechHeat * 0.45) : Math.max(0, Math.min(1, scarfEnergy));
     const activeSegLen = SEG_LEN * (0.48 + 0.64 * energy);
-    const speedFactor = Math.min(1.5, airSpeed / 16);
+    const speedFactor = Math.min(1.6, airSpeed / 16);
 
     this.curr[0].copy(anchorPos);
     this.prev[0].copy(anchorPos);
 
-    const gust = 0.88 + 0.28 * Math.sin(this.windTime * 1.9);
-    const windX = Math.cos(this.windTime * 0.55) * (TUNING.scarfWindStrength * 0.72) * gust;
-    const windZ = Math.sin(this.windTime * 0.42) * (TUNING.scarfWindStrength * 0.48) * gust;
+    const idleMotionScale = Math.min(1, airSpeed / 4.2);
+    const gust = 0.88 + 0.28 * Math.sin(this.windTime * 1.85);
+    const ambientScale = (0.28 + 0.72 * idleMotionScale) * gust;
+    const windX = Math.cos(this.windTime * 0.55) * (TUNING.scarfWindStrength * 0.58) * ambientScale + extWindX * 1.15;
+    const windZ = Math.sin(this.windTime * 0.42) * (TUNING.scarfWindStrength * 0.42) * ambientScale + extWindZ * 1.15;
+    const extWindMag = Math.hypot(extWindX, extWindZ);
 
-    const damping = Math.exp(-(3.8 + speedFactor * 2.2) * clampedDt);
-    const gravScale = isAirborne ? 0.18 : 0.62;
+    const damping = Math.exp(-(4.1 + speedFactor * 2.1) * clampedDt);
+    const gravScale = isAirborne ? 0.18 : 0.88 - Math.min(0.46, speedFactor * 0.42);
+
+    // Analytical clearance sphere representing the courier's torso & backpack so the scarf never clips through
+    _packCenter
+      .copy(anchorPos)
+      .addScaledVector(backDir, -0.15)
+      .addScaledVector(_up, -0.24);
+    const packClearRadius = 0.265;
+    const packClearRadSq = packClearRadius * packClearRadius;
 
     for (let i = 1; i < PHYS_NODES; i++) {
       const c = this.curr[i];
@@ -321,26 +344,28 @@ export class ScarfRibbon {
 
       p.copy(c);
 
-      const flutterFreq = 5.6 + speedFactor * 8.5;
-      const flutter = Math.sin(this.windTime * flutterFreq - i * 0.78) * (0.62 + (isAirborne ? 0.65 + speedFactor * 0.8 : 0));
-      const backPush = (i <= 2 ? 6.4 : 4.4) + speedFactor * 14.0;
+      const flutterFreq = 4.8 + speedFactor * 8.5 + extWindMag * 0.65;
+      const flutterAmp =
+        0.24 + idleMotionScale * 0.45 + (isAirborne ? 0.6 + speedFactor * 0.78 : 0) + extWindMag * 0.16;
+      const flutter = Math.sin(this.windTime * flutterFreq - i * 0.78) * flutterAmp;
+      const backPush = (i <= 2 ? 3.8 : 1.95) + idleMotionScale * 2.4 + speedFactor * 14.2;
       const ax = windX + backDir.x * backPush + flutter;
       const ay =
         -TUNING.scarfGravity * gravScale +
-        Math.cos(this.windTime * (4.4 + speedFactor * 5.0) - i * 0.62) * 0.48 +
-        (isAirborne ? 2.2 : 0.4);
+        Math.cos(this.windTime * (4.1 + speedFactor * 5.0) - i * 0.62) * (0.28 + idleMotionScale * 0.26) +
+        (isAirborne ? 2.1 : 0.22);
       const az = windZ + backDir.z * backPush;
 
       c.x += vx + ax * dtSq;
       c.y += vy + ay * dtSq;
       c.z += vz + az * dtSq;
 
-      if (!isAirborne && c.y < floorY + 0.36) {
-        c.y = floorY + 0.36;
+      if (!isAirborne && c.y < floorY + 0.32) {
+        c.y = floorY + 0.32;
       }
     }
 
-    // 5 constraint relaxation passes for smooth inextensible cloth scaled cleanly by scarfEnergy
+    // 5 constraint relaxation passes + backpack/shoulder push-out for clean inextensible drape
     for (let iter = 0; iter < 5; iter++) {
       this.curr[0].copy(anchorPos);
       for (let i = 1; i < PHYS_NODES; i++) {
@@ -355,6 +380,15 @@ export class ScarfRibbon {
           } else {
             a.addScaledVector(_dir, diff * 0.32);
             b.addScaledVector(_dir, -diff * 0.68);
+          }
+        }
+        // Keep upper scarf segments outside the courier's torso/backpack silhouette
+        if (i <= 5) {
+          _dir.subVectors(b, _packCenter);
+          const dSq = _dir.lengthSq();
+          if (dSq < packClearRadSq && dSq > 1e-6) {
+            const d = Math.sqrt(dSq);
+            b.addScaledVector(_dir, (packClearRadius - d) / d);
           }
         }
       }
@@ -419,10 +453,49 @@ export class ScarfRibbon {
     attr.needsUpdate = true;
     this.geometry.computeVertexNormals();
 
-    if (instabilityFlash > 0.01) {
+    // Progressive warm heat creep along the scarf (skip GPU color upload when cool for mobile perf!)
+    const heatClamped = Math.max(0, Math.min(1, mechHeat));
+    const overheatPulse = mechOverheated ? 0.5 + 0.5 * Math.sin(this.windTime * 16) : 0;
+    const heatActive = heatClamped > 0.008 || mechOverheated;
+    if (heatActive || this.heatBufferDirty) {
+      const colArr = this.colors;
+      if (heatActive) {
+        for (let i = 0; i < RIBBON_SAMPLES; i++) {
+          const t = i / (RIBBON_SAMPLES - 1);
+          const creep =
+            heatClamped > 0.01
+              ? Math.max(0, Math.min(1, (heatClamped * 1.15 - t) / 0.22))
+              : 0;
+          const hotFactor = mechOverheated ? Math.max(creep, 0.78 + 0.22 * overheatPulse) : creep;
+          const r = 1.0 + hotFactor * 0.48;
+          const g = 1.0 - hotFactor * 0.46;
+          const b = 1.0 - hotFactor * 0.76;
+          const base = i * 12;
+          for (let v = 0; v < 4; v++) {
+            colArr[base + v * 3 + 0] = r;
+            colArr[base + v * 3 + 1] = g;
+            colArr[base + v * 3 + 2] = b;
+          }
+        }
+        this.heatBufferDirty = true;
+      } else {
+        colArr.fill(1);
+        this.heatBufferDirty = false;
+      }
+      const colorAttr = this.geometry.getAttribute('color') as THREE.BufferAttribute;
+      colorAttr.needsUpdate = true;
+    }
+
+    if (mechOverheated) {
+      this.material.emissive.copy(_heatEmissive);
+      this.material.emissiveIntensity = 1.85 + overheatPulse * 1.15;
+    } else if (instabilityFlash > 0.01) {
       const pulse = 0.5 + 0.5 * Math.sin(this.windTime * 22);
       this.material.emissive.copy(_alertEmissive);
       this.material.emissiveIntensity = 1.25 + instabilityFlash * (1.1 + 0.55 * pulse);
+    } else if (heatClamped > 0.04) {
+      this.material.emissive.copy(_calmEmissive).lerp(_heatEmissive, heatClamped);
+      this.material.emissiveIntensity = 1.05 + heatClamped * 1.45;
     } else {
       const shimmer = 0.06 * Math.sin(this.windTime * 2.8);
       this.material.emissive.copy(_calmEmissive);

@@ -3,13 +3,12 @@ import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { runtimeState, useGameStore } from '../game/store';
+import { useGameStore } from '../game/store';
 import { applyVerticalGradient, createSoftRadialTexture } from './geometryHelpers';
 import { createWorldMaterials } from './materials';
 import {
   BUILDINGS,
   DEPOT_POINT,
-  DESTINATIONS,
   LANDMARK_TOWER,
   PERIMETER_WALLS,
   POWER_POLES,
@@ -127,14 +126,8 @@ export function Neighbourhood() {
   const poleRef = useRef<THREE.InstancedMesh>(null);
   const poleCrossbarRef = useRef<THREE.InstancedMesh>(null);
 
-  // Floating golden dust motes & active target beacon
+  // Floating golden dust motes
   const dustPointsRef = useRef<THREE.Points>(null);
-  const beaconGroupRef = useRef<THREE.Group>(null);
-  const beaconRingRef = useRef<THREE.Mesh>(null);
-  const beaconBeamRef = useRef<THREE.Mesh>(null);
-  const beaconMatRef = useRef<THREE.MeshBasicMaterial>(null);
-
-  const activeRun = useGameStore((s) => s.activeRun);
 
   const pitchedBuildings = useMemo(() => BUILDINGS.filter((b) => b.roofType === 'pitched'), []);
   const awningBuildings = useMemo(() => BUILDINGS.filter((b) => b.hasAwning), []);
@@ -420,6 +413,60 @@ export function Neighbourhood() {
     return merged;
   }, []);
 
+  // Merge all ROAD_RECTS by surface material (cuts ~26 draw calls down to 4!)
+  const mergedRoadGeos = useMemo(() => {
+    const buckets: Record<'road' | 'alley' | 'plaza' | 'sidewalk', THREE.BufferGeometry[]> = {
+      road: [],
+      alley: [],
+      plaza: [],
+      sidewalk: [],
+    };
+    for (const r of ROAD_RECTS) {
+      const thickness = r.kind === 'road' ? 0.05 : r.y;
+      // Offset East-West strips by 4mm above North-South strips so crossroads never Z-fight on 16-bit mobile depth buffers
+      const overlapLift = (r.kind === 'road' || r.kind === 'alley') && r.w > r.d ? 0.004 : 0;
+      const g = new THREE.BoxGeometry(r.w, thickness, r.d);
+      g.translate(r.x, r.y + overlapLift - thickness * 0.5, r.z);
+      buckets[r.kind].push(g);
+    }
+    const build = (list: THREE.BufferGeometry[]) => {
+      if (list.length === 0) return null;
+      const m = mergeGeometries(list, false);
+      for (const p of list) p.dispose();
+      return m;
+    };
+    return {
+      road: build(buckets.road),
+      alley: build(buckets.alley),
+      plaza: build(buckets.plaza),
+      sidewalk: build(buckets.sidewalk),
+    };
+  }, []);
+
+  // Merge PERIMETER_WALLS by material (cuts ~16 draw calls down to 2!)
+  const mergedPerimeterGeos = useMemo(() => {
+    const wallParts: THREE.BufferGeometry[] = [];
+    const gateParts: THREE.BufferGeometry[] = [];
+    for (const w of PERIMETER_WALLS) {
+      const src = w.kind === 'gate' ? sharedGeos.roundedClean : sharedGeos.roundedWall;
+      const g = src.clone();
+      g.scale(w.w, w.h, w.d);
+      g.translate(w.x, w.h * 0.5, w.z);
+      if (w.kind === 'gate') gateParts.push(g);
+      else wallParts.push(g);
+    }
+    const build = (list: THREE.BufferGeometry[]) => {
+      if (list.length === 0) return null;
+      const m = mergeGeometries(list, false);
+      for (const p of list) p.dispose();
+      return m;
+    };
+    return {
+      wall: build(wallParts),
+      gate: build(gateParts),
+    };
+  }, [sharedGeos]);
+
   // Sculpted ceramic vase geometry for Tiệm gốm góc ngã tư vignette
   const ceramicVaseGeo = useMemo(() => {
     const pts = [
@@ -434,15 +481,13 @@ export function Neighbourhood() {
     return new THREE.LatheGeometry(pts, 14);
   }, []);
 
-  // Soft distant silhouette hills framing the golden-hour horizon
+  // Soft distant silhouette hills framing the golden-hour horizon (kept clear of East Riverside District!)
   const distantHillsGeo = useMemo(() => {
     const parts: THREE.BufferGeometry[] = [];
     const hills: Array<[number, number, number, number]> = [
       [-92, -92, 46, 20],
       [-22, -104, 54, 24],
       [52, -96, 48, 18],
-      [98, -32, 46, 21],
-      [98, 44, 52, 19],
       [26, 102, 56, 22],
       [-48, 98, 48, 18],
       [-100, 16, 46, 20],
@@ -458,7 +503,7 @@ export function Neighbourhood() {
     return merged;
   }, []);
 
-  // Distant neighbourhood skyline silhouettes beyond the perimeter walls (1 draw call!)
+  // Distant neighbourhood skyline silhouettes beyond West/North/South perimeter walls (East opens to Quận Ven Sông!)
   const distantTownGeo = useMemo(() => {
     const parts: THREE.BufferGeometry[] = [];
     let seed = 7171;
@@ -472,6 +517,8 @@ export function Neighbourhood() {
       const dist = 64 + rnd() * 24;
       const bx = Math.cos(angle) * dist;
       const bz = Math.sin(angle) * dist;
+      // Leave the East corridor & Riverside District clear
+      if (bx > 48 && Math.abs(bz) < 52) continue;
       const w = 6 + rnd() * 7;
       const d = 5 + rnd() * 6;
       const h = 7 + rnd() * 14;
@@ -481,7 +528,6 @@ export function Neighbourhood() {
       block.translate(bx, h * 0.5 - 0.5, bz);
       parts.push(applyVerticalGradient(block, '#a99180', '#e8d7c5', 0.85));
 
-      // Occasional distant pitched roof or rooftop tower silhouette
       if (i % 3 === 0) {
         const rawCap = new THREE.ConeGeometry(Math.max(w, d) * 0.62, 3.2, 4);
         const cap = rawCap.toNonIndexed();
@@ -901,6 +947,12 @@ export function Neighbourhood() {
       materials.dispose();
       mergedWiresGeo?.dispose();
       mergedRoadDashesGeo?.dispose();
+      mergedRoadGeos.road?.dispose();
+      mergedRoadGeos.alley?.dispose();
+      mergedRoadGeos.plaza?.dispose();
+      mergedRoadGeos.sidewalk?.dispose();
+      mergedPerimeterGeos.wall?.dispose();
+      mergedPerimeterGeos.gate?.dispose();
       distantHillsGeo?.dispose();
       distantTownGeo?.dispose();
       ceramicVaseGeo.dispose();
@@ -927,6 +979,8 @@ export function Neighbourhood() {
     materials,
     mergedWiresGeo,
     mergedRoadDashesGeo,
+    mergedRoadGeos,
+    mergedPerimeterGeos,
     distantHillsGeo,
     distantTownGeo,
     ceramicVaseGeo,
@@ -934,7 +988,7 @@ export function Neighbourhood() {
     sharedGeos,
   ]);
 
-  // Gentle animation for floating golden motes and active pickup/destination beacon
+  // Gentle animation for floating golden motes
   useFrame((state, rawDt) => {
     const dt = Math.min(rawDt, 0.05);
 
@@ -942,87 +996,27 @@ export function Neighbourhood() {
       dustPointsRef.current.rotation.y += dt * 0.012;
       dustPointsRef.current.position.y = Math.sin(state.clock.elapsedTime * 0.55) * 0.25;
     }
-
-    const group = beaconGroupRef.current;
-    if (!group) return;
-
-    if (!activeRun) {
-      group.visible = false;
-      return;
-    }
-
-    let nearestDest: (typeof DESTINATIONS)[keyof typeof DESTINATIONS] | null = null;
-    let bestDistSq = Infinity;
-    for (let i = 0; i < activeRun.parcels.length; i++) {
-      const p = activeRun.parcels[i];
-      if (p.delivered) continue;
-      const d = DESTINATIONS[p.order.destinationId];
-      const dx = d.x - runtimeState.playerX;
-      const dz = d.z - runtimeState.playerZ;
-      const dSq = dx * dx + dz * dz;
-      if (dSq < bestDistSq) {
-        bestDistSq = dSq;
-        nearestDest = d;
-      }
-    }
-
-    if (!nearestDest) {
-      group.visible = false;
-      return;
-    }
-
-    group.visible = true;
-    const t = state.clock.elapsedTime;
-    group.position.set(nearestDest.x, 0.2, nearestDest.z);
-
-    if (beaconRingRef.current) {
-      const pulse = 1 + 0.08 * Math.sin(t * 2.8);
-      beaconRingRef.current.scale.set(pulse, pulse, 1);
-    }
-    if (beaconBeamRef.current) {
-      beaconBeamRef.current.position.y = 3.2 + Math.sin(t * 2.0) * 0.2;
-    }
-    if (beaconMatRef.current) {
-      beaconMatRef.current.color.set(nearestDest.markerColor);
-    }
   });
 
   return (
     <group name="Neighbourhood">
-      {/* Extended warm earth apron, distant town silhouettes & horizon hills */}
+      {/* Extended warm earth apron (ends cleanly at x = 48.4 at the West bank of the East Canal!) */}
       <mesh
         rotation={[-Math.PI / 2, 0, 0]}
-        position={[0, 0, 0]}
+        position={[-28, 0, 0]}
         material={materials.groundApron}
         receiveShadow
       >
-        <planeGeometry args={[320, 320]} />
+        <planeGeometry args={[152.8, 260]} />
       </mesh>
       {distantHillsGeo && <mesh geometry={distantHillsGeo} material={materials.distantHill} />}
       {distantTownGeo && <mesh geometry={distantTownGeo} material={materials.distantTown} />}
 
-      {/* Roads, narrow alleys, sidewalks, and plazas at disjoint Y heights (zero Z-fighting) */}
-      {ROAD_RECTS.map((r, i) => {
-        const mat =
-          r.kind === 'road'
-            ? materials.road
-            : r.kind === 'alley'
-              ? materials.alley
-              : r.kind === 'plaza'
-                ? materials.plaza
-                : materials.sidewalk;
-        const thickness = r.kind === 'road' ? 0.05 : r.y;
-        return (
-          <mesh
-            key={`road_${i}`}
-            position={[r.x, r.y - thickness * 0.5, r.z]}
-            material={mat}
-            receiveShadow
-          >
-            <boxGeometry args={[r.w, thickness, r.d]} />
-          </mesh>
-        );
-      })}
+      {/* Merged roads, narrow alleys, sidewalks, and plazas at disjoint Y heights (4 draw calls) */}
+      {mergedRoadGeos.road && <mesh geometry={mergedRoadGeos.road} material={materials.road} receiveShadow />}
+      {mergedRoadGeos.alley && <mesh geometry={mergedRoadGeos.alley} material={materials.alley} receiveShadow />}
+      {mergedRoadGeos.plaza && <mesh geometry={mergedRoadGeos.plaza} material={materials.plaza} receiveShadow />}
+      {mergedRoadGeos.sidewalk && <mesh geometry={mergedRoadGeos.sidewalk} material={materials.sidewalk} receiveShadow />}
 
       {/* Merged road dashes & crosswalk markings (1 draw call) */}
       {mergedRoadDashesGeo && (
@@ -1124,18 +1118,13 @@ export function Neighbourhood() {
         args={[sharedGeos.roundedClean, materials.shutterWood, windowPlacements.length * 2]}
       />
 
-      {/* Rounded perimeter garden walls & dead-end iron gates */}
-      {PERIMETER_WALLS.map((w) => (
-        <mesh
-          key={w.id}
-          position={[w.x, w.h * 0.5, w.z]}
-          scale={[w.w, w.h, w.d]}
-          geometry={w.kind === 'gate' ? sharedGeos.roundedClean : sharedGeos.roundedWall}
-          material={w.kind === 'gate' ? materials.metalDark : materials.gardenWall}
-          castShadow
-          receiveShadow
-        />
-      ))}
+      {/* Merged rounded perimeter garden walls & dead-end iron gates (2 draw calls) */}
+      {mergedPerimeterGeos.wall && (
+        <mesh geometry={mergedPerimeterGeos.wall} material={materials.gardenWall} castShadow receiveShadow />
+      )}
+      {mergedPerimeterGeos.gate && (
+        <mesh geometry={mergedPerimeterGeos.gate} material={materials.metalDark} castShadow receiveShadow />
+      )}
 
       {/* Handcrafted Vignette 1: Diliveri Depot Courtyard Parcel Rack */}
       <group position={[DEPOT_POINT.x - 1.1, 0.16, DEPOT_POINT.z - 0.4]}>
@@ -1297,30 +1286,6 @@ export function Neighbourhood() {
         </points>
       )}
 
-      {/* Subtle Diegetic In-World Pickup / Delivery Beacon */}
-      <group ref={beaconGroupRef} visible={false}>
-        <mesh ref={beaconRingRef} rotation={[-Math.PI / 2, 0, 0]}>
-          <ringGeometry args={[1.05, 1.38, 28]} />
-          <meshBasicMaterial
-            ref={beaconMatRef}
-            color="#e68c52"
-            transparent
-            opacity={0.75}
-            depthWrite={false}
-            side={THREE.DoubleSide}
-          />
-        </mesh>
-        <mesh ref={beaconBeamRef} position={[0, 3.2, 0]}>
-          <cylinderGeometry args={[0.16, 0.42, 6.2, 12, 1, true]} />
-          <meshBasicMaterial
-            color="#ffe5b8"
-            transparent
-            opacity={0.18}
-            depthWrite={false}
-            side={THREE.DoubleSide}
-          />
-        </mesh>
-      </group>
     </group>
   );
 }

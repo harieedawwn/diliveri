@@ -131,9 +131,9 @@ export function StartScreen() {
         </div>
       </motion.div>
 
-      {/* Bottom quiet single-line control hint */}
+      {/* Bottom quiet single-line control hint (desktop fine-pointer screens only) */}
       <div className="pl-2 sm:pl-8 pb-1">
-        <p className="text-xs text-[#fdf9f2] font-normal hidden sm:block drop-shadow-sm">
+        <p className="text-xs text-[#fdf9f2] font-normal hidden lg:block [@media(pointer:coarse)]:hidden drop-shadow-sm">
           {VI.hud.controlHint}
         </p>
       </div>

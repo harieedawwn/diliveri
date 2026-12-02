@@ -1,14 +1,24 @@
 import { motion } from 'motion/react';
 import { VI, formatMoney } from '../content/vi';
+import { hasAnyAffordablePurchase } from '../game/rules';
 import { useGameStore } from '../game/store';
 
 export function ResultModal() {
   const result = useGameStore((s) => s.lastResult);
+  const activeZone = useGameStore((s) => s.activeZone);
+  const money = useGameStore((s) => s.money);
+  const reputation = useGameStore((s) => s.reputation);
+  const unlockedTiers = useGameStore((s) => s.unlockedTiers);
+  const purchasedUpgrades = useGameStore((s) => s.purchasedUpgrades);
   const nextTrip = useGameStore((s) => s.nextTrip);
+  const openUpgradeModal = useGameStore((s) => s.openUpgradeModal);
 
   if (!result) return null;
 
   const isMulti = result.items.length > 1;
+  const canUpgradeNow =
+    activeZone !== 'flight_test' &&
+    hasAnyAffordablePurchase({ money, reputation, unlockedTiers, purchasedUpgrades });
 
   return (
     <motion.div
@@ -71,7 +81,7 @@ export function ResultModal() {
           </div>
         )}
 
-        {/* Exact bible breakdown: Độ nguyên vẹn, Tiền công, Thưởng giữ nguyên, Thưởng ghép đơn */}
+        {/* Exact bible breakdown: Độ nguyên vẹn, Tiền công, Thưởng giữ nguyên, Thưởng ghép đơn, Uy tín */}
         <div className="mt-4 space-y-2.5 text-sm border-y border-[#dfd2c0] py-3.5 tabular-nums">
           <div className="flex items-center justify-between">
             <span className="text-[#635b55]">{VI.result.integrity}</span>
@@ -87,11 +97,23 @@ export function ResultModal() {
               {result.intactBonus > 0 ? `+${formatMoney(result.intactBonus)}` : formatMoney(0)}
             </span>
           </div>
+          {(result.timeBonus > 0 || result.items.some((i) => typeof i.order.timeLimitSec === 'number')) && (
+            <div className="flex items-center justify-between">
+              <span className="text-[#635b55]">{VI.result.timeBonus}</span>
+              <span className="font-semibold text-[#2c2a2e]">
+                {result.timeBonus > 0 ? `+${formatMoney(result.timeBonus)}` : formatMoney(0)}
+              </span>
+            </div>
+          )}
           <div className="flex items-center justify-between">
             <span className="text-[#635b55]">{VI.result.comboBonus}</span>
             <span className="font-semibold text-[#2c2a2e]">
               {result.comboBonus > 0 ? `+${formatMoney(result.comboBonus)}` : formatMoney(0)}
             </span>
+          </div>
+          <div className="flex items-center justify-between">
+            <span className="text-[#635b55]">{VI.result.reputationGain}</span>
+            <span className="font-semibold text-[#3f6f4c]">+{result.reputationGain}</span>
           </div>
         </div>
 
@@ -102,13 +124,26 @@ export function ResultModal() {
           </span>
         </div>
 
-        <button
-          type="button"
-          onClick={nextTrip}
-          className="w-full min-h-[46px] px-4 py-2.5 rounded-xl bg-[#df6b4e] hover:bg-[#ce5a3e] active:scale-[0.97] text-[#fdf9f2] font-semibold text-sm transition-transform duration-150 cursor-pointer"
-        >
-          {VI.buttons.nextTrip}
-        </button>
+        <div className={`flex items-center gap-2 ${canUpgradeNow ? 'flex-row' : 'flex-col'}`}>
+          {canUpgradeNow && (
+            <button
+              type="button"
+              onClick={openUpgradeModal}
+              className="flex-1 min-h-[46px] px-4 py-2.5 rounded-xl bg-[#ece2d2] hover:bg-[#e3d6c2] active:scale-[0.97] border border-[#d6c8b6] text-[#2c2a2e] font-semibold text-sm transition-transform duration-150 cursor-pointer"
+            >
+              {VI.buttons.upgrade}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={nextTrip}
+            className={`${
+              canUpgradeNow ? 'flex-1' : 'w-full'
+            } min-h-[46px] px-4 py-2.5 rounded-xl bg-[#df6b4e] hover:bg-[#ce5a3e] active:scale-[0.97] text-[#fdf9f2] font-semibold text-sm transition-transform duration-150 cursor-pointer`}
+          >
+            {VI.buttons.nextTrip}
+          </button>
+        </div>
       </motion.div>
     </motion.div>
   );

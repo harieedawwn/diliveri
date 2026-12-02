@@ -1,14 +1,15 @@
 import { useMemo, useRef, useState } from 'react';
 import { motion } from 'motion/react';
-import { ArrowLeft, Flame, Shield, Trash2, Wind, X } from 'lucide-react';
+import { ArrowLeft, Flame, Lock, Shield, Trash2, Unlock, Wind, X } from 'lucide-react';
 import { sound } from '../audio/sound';
 import {
-  BACKPACK_SLOTS,
   GEAR_LIST,
   evaluateGridInteractions,
   getGearDef,
+  getGridColumns,
 } from '../cargo/gear';
 import { VI } from '../content/vi';
+import { getUpgradeBonuses } from '../game/rules';
 import { useGameStore } from '../game/store';
 import type { GearId, OrderOffer, PackingSlotItem } from '../game/types';
 
@@ -28,27 +29,48 @@ interface ActiveDrag {
   hoverSlot: number | null;
 }
 
-const SLOT_LABELS = [
-  `${VI.packing.slotLeft} 1`,
-  `${VI.packing.slotRight} 1`,
-  `${VI.packing.slotLeft} 2`,
-  `${VI.packing.slotRight} 2`,
-];
+function getSlotLabel(index: number, cols: number): string {
+  const row = Math.floor(index / cols) + 1;
+  const col = index % cols;
+  if (cols === 4) {
+    return `${row}.${col + 1}`;
+  }
+  if (cols === 2) {
+    return `${col === 0 ? VI.packing.slotLeft : VI.packing.slotRight} ${row}`;
+  }
+  const colLabel =
+    col === 0 ? VI.packing.slotLeft : col === 1 ? VI.packing.slotMid : VI.packing.slotRight;
+  return `${colLabel} ${row}`;
+}
 
 /**
- * "Xếp lên khoang" packing screen (4 carrying slots on foot, 2x2 grid).
+ * "Xếp lên khoang" packing screen (4-6 slots on foot/bike/moto, 8-slot 4x2 van cargo bay with latch).
  * Supports smooth pointer drag-and-drop (mouse AND touch) AND instant tap-to-place/swap,
- * engineered so all 4 slots, 4 gear items, live adjacency status, and "Xuất phát" fit
+ * engineered so all slots, 4 gear items, live adjacency status, and "Xuất phát" fit
  * simultaneously with zero scrolling at 800x360 landscape phone viewports.
  */
 export function PackingModal() {
   const offeredOrders = useGameStore((s) => s.offeredOrders);
   const selectedOrderIds = useGameStore((s) => s.selectedOrderIds);
   const packingSlots = useGameStore((s) => s.packingSlots);
+  const purchasedUpgrades = useGameStore((s) => s.purchasedUpgrades);
+  const unlockedTiers = useGameStore((s) => s.unlockedTiers);
+  const vanLatchLocked = useGameStore((s) => s.vanLatchLocked);
+  const toggleVanLatch = useGameStore((s) => s.toggleVanLatch);
   const setPackingSlots = useGameStore((s) => s.setPackingSlots);
   const closePackingToOrders = useGameStore((s) => s.closePackingToOrders);
   const closePacking = useGameStore((s) => s.closePacking);
   const departWithRun = useGameStore((s) => s.departWithRun);
+
+  const hasVan = unlockedTiers.includes('tier_3_van');
+  const slotCount = getUpgradeBonuses(purchasedUpgrades, unlockedTiers).totalSlots;
+  const gridCols = getGridColumns(slotCount);
+
+  const normalizedSlots = useMemo(() => {
+    const out = packingSlots.slice(0, slotCount);
+    while (out.length < slotCount) out.push(null);
+    return out;
+  }, [packingSlots, slotCount]);
 
   const [drag, setDrag] = useState<ActiveDrag | null>(null);
   const [selectedSource, setSelectedSource] = useState<DragSource | null>(null);
@@ -62,11 +84,11 @@ export function PackingModal() {
 
   const placedOrderIds = useMemo(() => {
     const set = new Set<string>();
-    for (const s of packingSlots) {
+    for (const s of normalizedSlots) {
       if (s?.kind === 'order') set.add(s.orderId);
     }
     return set;
-  }, [packingSlots]);
+  }, [normalizedSlots]);
 
   const unpackedOrders = useMemo(
     () =>
@@ -78,21 +100,21 @@ export function PackingModal() {
   );
 
   const gridAnalysis = useMemo(
-    () => evaluateGridInteractions(packingSlots, ordersById),
-    [packingSlots, ordersById],
+    () => evaluateGridInteractions(normalizedSlots, ordersById),
+    [normalizedSlots, ordersById],
   );
 
   const allOrdersPacked = unpackedOrders.length === 0 && selectedOrderIds.length > 0;
 
   const commitPlace = (source: DragSource, targetSlotIndex: number) => {
-    const next = [...packingSlots];
+    const next = [...normalizedSlots];
     if (source.from === 'slot') {
       if (source.index === targetSlotIndex) return;
       const existingTarget = next[targetSlotIndex];
       next[targetSlotIndex] = next[source.index];
       next[source.index] = existingTarget;
     } else if (source.from === 'tray-order') {
-      for (let i = 0; i < BACKPACK_SLOTS; i++) {
+      for (let i = 0; i < slotCount; i++) {
         const cur = next[i];
         if (cur && cur.kind === 'order' && cur.orderId === source.orderId) {
           next[i] = null;
@@ -108,8 +130,8 @@ export function PackingModal() {
   };
 
   const removeFromSlot = (index: number) => {
-    if (!packingSlots[index]) return;
-    const next = [...packingSlots];
+    if (!normalizedSlots[index]) return;
+    const next = [...normalizedSlots];
     next[index] = null;
     sound.play('ui_tap');
     setPackingSlots(next);
@@ -117,7 +139,7 @@ export function PackingModal() {
   };
 
   const quickPlaceIntoFirstEmpty = (source: DragSource) => {
-    const emptyIdx = packingSlots.findIndex((s) => s === null);
+    const emptyIdx = normalizedSlots.findIndex((s) => s === null);
     if (emptyIdx !== -1) {
       commitPlace(source, emptyIdx);
       return;
@@ -132,7 +154,7 @@ export function PackingModal() {
       const attr = el.getAttribute?.('data-slot-index');
       if (attr !== null && attr !== undefined) {
         const parsed = Number(attr);
-        if (!Number.isNaN(parsed) && parsed >= 0 && parsed < BACKPACK_SLOTS) {
+        if (!Number.isNaN(parsed) && parsed >= 0 && parsed < slotCount) {
           return parsed;
         }
       }
@@ -287,22 +309,56 @@ export function PackingModal() {
 
         {/* Main 2-column Packing Body — zero vertical clipping at 800x360 */}
         <div className="px-2.5 py-2 sm:p-3 overflow-y-auto grid grid-cols-12 gap-2.5 items-start">
-          {/* Left: 2x2 Carrying Grid (6 cols) */}
-          <div className="col-span-6 flex flex-col gap-1.5">
-            <div className="flex items-center justify-between text-[11px] font-semibold text-[#635b55]">
-              <span>{VI.packing.gridTitle}</span>
-              <span className="tabular-nums">
-                {packingSlots.filter(Boolean).length}/{BACKPACK_SLOTS}
+          {/* Left: Dynamic 4-8 Slot Carrying Grid (wider for 4x2 van cargo bay) */}
+          <div className={`${gridCols === 4 ? 'col-span-7' : 'col-span-6'} flex flex-col gap-1.5`}>
+            <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-[#635b55]">
+              <span className="truncate">
+                {hasVan ? VI.packing.vanBayTitle : VI.packing.gridTitlePrefix} ({slotCount} ô)
               </span>
+              <div className="flex items-center gap-2 shrink-0">
+                {hasVan && (
+                  <button
+                    type="button"
+                    data-testid="van-latch-toggle"
+                    onClick={toggleVanLatch}
+                    title={VI.packing.latchHint}
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[10px] font-semibold cursor-pointer active:scale-[0.97] transition-colors ${
+                      vanLatchLocked
+                        ? 'bg-[#e7f0e6] border-[#adc4ae] text-[#2e5238]'
+                        : 'bg-[#faece4] border-[#dfb5a0] text-[#8d3c26]'
+                    }`}
+                  >
+                    {vanLatchLocked ? (
+                      <Lock className="w-3 h-3" aria-hidden="true" />
+                    ) : (
+                      <Unlock className="w-3 h-3" aria-hidden="true" />
+                    )}
+                    <span>{vanLatchLocked ? VI.packing.latchLocked : VI.packing.latchOpen}</span>
+                  </button>
+                )}
+                <span className="tabular-nums">
+                  {normalizedSlots.filter(Boolean).length}/{slotCount}
+                </span>
+              </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-1.5 sm:gap-2" data-testid="packing-grid">
-              {packingSlots.map((slot, index) => {
+            <div
+              className={`grid ${
+                gridCols === 4
+                  ? 'grid-cols-4'
+                  : gridCols === 3
+                    ? 'grid-cols-3'
+                    : 'grid-cols-2'
+              } gap-1.5`}
+              data-testid="packing-grid"
+            >
+              {normalizedSlots.map((slot, index) => {
                 const isHovered = drag?.moved && drag.hoverSlot === index;
                 const isSelectedSlot =
                   selectedSource?.from === 'slot' && selectedSource.index === index;
                 const isHeated = gridAnalysis.heatedSlots[index];
                 const isShielded = gridAnalysis.shieldedSlots[index];
+                const slotLabel = getSlotLabel(index, gridCols);
 
                 const order = slot?.kind === 'order' ? ordersById[slot.orderId] : null;
                 const gear = slot?.kind === 'gear' ? getGearDef(slot.gearId) : null;
@@ -326,7 +382,9 @@ export function PackingModal() {
                       data-slot-index={index}
                       data-testid={`pack-slot-${index}`}
                       onClick={() => handleEmptySlotTap(index)}
-                      className={`h-[78px] md:h-[96px] rounded-xl border-2 border-dashed p-1.5 flex flex-col items-center justify-center text-center transition-colors cursor-pointer ${
+                      className={`${
+                        gridCols === 4 ? 'h-[72px] md:h-[88px]' : 'h-[78px] md:h-[96px]'
+                      } rounded-xl border-2 border-dashed p-1.5 flex flex-col items-center justify-center text-center transition-colors cursor-pointer ${
                         isHovered
                           ? 'border-[#df6b4e] bg-[#f9ebe3]'
                           : selectedSource
@@ -335,9 +393,9 @@ export function PackingModal() {
                       }`}
                     >
                       <span className="text-[10px] font-semibold text-[#756b63]">
-                        {SLOT_LABELS[index]}
+                        {slotLabel}
                       </span>
-                      <span className="text-[11px] text-[#8a7f74] mt-0.5">
+                      <span className="text-[10px] sm:text-[11px] text-[#8a7f74] mt-0.5">
                         {selectedSource ? VI.packing.tapToPlace : VI.packing.emptySlot}
                       </span>
                     </button>
@@ -359,11 +417,13 @@ export function PackingModal() {
                     onPointerMove={movePointerDrag}
                     onPointerUp={endPointerDrag}
                     onPointerCancel={endPointerDrag}
-                    className={`relative h-[78px] md:h-[96px] rounded-xl border-2 px-2 py-1.5 flex flex-col justify-between select-none cursor-grab active:cursor-grabbing ${borderClass}`}
+                    className={`relative ${
+                      gridCols === 4 ? 'h-[72px] md:h-[88px]' : 'h-[78px] md:h-[96px]'
+                    } rounded-xl border-2 px-1.5 sm:px-2 py-1.5 flex flex-col justify-between select-none cursor-grab active:cursor-grabbing ${borderClass}`}
                   >
                     <div className="flex items-center justify-between gap-1">
                       <span className="text-[10px] font-semibold text-[#756b63] leading-none">
-                        {SLOT_LABELS[index]}
+                        {slotLabel}
                       </span>
                       <div className="flex items-center gap-1">
                         {isHeated && order && (
@@ -431,8 +491,8 @@ export function PackingModal() {
             </div>
           </div>
 
-          {/* Right: Unpacked Parcels + Gear Bench (6 cols) */}
-          <div className="col-span-6 flex flex-col gap-1.5">
+          {/* Right: Unpacked Parcels + Gear Bench */}
+          <div className={`${gridCols === 4 ? 'col-span-5' : 'col-span-6'} flex flex-col gap-1.5`}>
             {unpackedOrders.length > 0 && (
               <div>
                 <div className="text-[11px] font-semibold text-[#8d3c26] mb-1">

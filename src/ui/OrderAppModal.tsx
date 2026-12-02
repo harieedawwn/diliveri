@@ -1,8 +1,8 @@
 import { motion } from 'motion/react';
 import { Check, X } from 'lucide-react';
-import { BACKPACK_SLOTS } from '../cargo/gear';
 import { TUNING } from '../config/tuning';
 import { VI, formatMoney } from '../content/vi';
+import { getUpgradeBonuses } from '../game/rules';
 import { useGameStore } from '../game/store';
 import type { CargoTagId } from '../game/types';
 
@@ -30,11 +30,14 @@ function tagToneClass(tag: CargoTagId): string {
 export function OrderAppModal() {
   const offeredOrders = useGameStore((s) => s.offeredOrders);
   const selectedOrderIds = useGameStore((s) => s.selectedOrderIds);
+  const purchasedUpgrades = useGameStore((s) => s.purchasedUpgrades);
+  const unlockedTiers = useGameStore((s) => s.unlockedTiers);
   const activeRun = useGameStore((s) => s.activeRun);
   const toggleSelectOrder = useGameStore((s) => s.toggleSelectOrder);
   const openPacking = useGameStore((s) => s.openPacking);
   const closeOrderApp = useGameStore((s) => s.closeOrderApp);
 
+  const maxSlots = getUpgradeBonuses(purchasedUpgrades, unlockedTiers).totalSlots;
   const selectedCount = selectedOrderIds.length;
   const comboPreview =
     selectedCount >= 2 ? (selectedCount - 1) * TUNING.comboBonusPerExtraOrder : 0;
@@ -91,7 +94,7 @@ export function OrderAppModal() {
         <div className="p-2.5 sm:p-3.5 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           {offeredOrders.map((order) => {
             const selected = selectedOrderIds.includes(order.id);
-            const atCap = !selected && selectedCount >= BACKPACK_SLOTS;
+            const atCap = !selected && selectedCount >= maxSlots;
             const disabled = Boolean(activeRun) || atCap;
 
             return (
@@ -101,13 +104,26 @@ export function OrderAppModal() {
                 aria-pressed={selected}
                 disabled={disabled}
                 onClick={() => toggleSelectOrder(order.id)}
+                data-special={order.isSpecial ? '1' : undefined}
                 className={`text-left flex flex-col justify-between rounded-xl p-3 border-2 transition-transform duration-150 active:scale-[0.98] cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${
                   selected
                     ? 'bg-[#fdf9f2] border-[#2c2a2e] shadow-sm'
-                    : 'bg-[#fdf9f2] border-[#dfd2c0] hover:border-[#b9a996]'
+                    : order.isSpecial
+                      ? 'bg-[#fcf4ea] border-[#d98a64] hover:border-[#c96f4a]'
+                      : 'bg-[#fdf9f2] border-[#dfd2c0] hover:border-[#b9a996]'
                 }`}
               >
                 <div>
+                  {(order.isSpecial || order.mechOnly) && (
+                    <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-wide mb-0.5">
+                      {order.isSpecial && (
+                        <span className="text-[#9a462b]">{VI.hud.specialBadge}</span>
+                      )}
+                      {order.mechOnly && (
+                        <span className="text-[#4c5b63]">{VI.hud.mechOnlyBadge}</span>
+                      )}
+                    </div>
+                  )}
                   <div className="flex items-start justify-between gap-2">
                     <h3 className="text-sm font-bold text-[#2c2a2e] leading-snug">
                       {order.itemName}
@@ -152,13 +168,20 @@ export function OrderAppModal() {
                   </p>
                 </div>
 
-                <div className="mt-2.5 pt-2 border-t border-[#e7dccb] flex items-baseline justify-between text-xs tabular-nums">
+                <div className="mt-2.5 pt-2 border-t border-[#e7dccb] flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 text-xs tabular-nums">
                   <span className="font-bold text-[#2c2a2e] text-sm">
                     {formatMoney(order.basePay)}
                   </span>
-                  <span className="text-[11px] font-medium text-[#635b55]">
-                    {VI.result.intactBonus}: +{formatMoney(order.intactBonus)}
-                  </span>
+                  <div className="flex flex-wrap items-center gap-x-2 text-[11px] font-medium text-[#635b55]">
+                    {typeof order.timeLimitSec === 'number' && typeof order.timeBonus === 'number' && (
+                      <span className="text-[#8d3c26] font-semibold">
+                        {order.timeLimitSec}s · +{formatMoney(order.timeBonus)}
+                      </span>
+                    )}
+                    <span>
+                      {VI.result.intactBonus}: +{formatMoney(order.intactBonus)}
+                    </span>
+                  </div>
                 </div>
               </button>
             );
@@ -169,14 +192,16 @@ export function OrderAppModal() {
         <div className="px-4 py-2.5 bg-[#ece2d2] border-t border-[#d6c8b6] flex items-center justify-between gap-3 shrink-0">
           <div className="text-xs text-[#2c2a2e] flex flex-wrap items-center gap-x-3 gap-y-0.5 tabular-nums">
             <span className="font-semibold">
-              {VI.hud.selectedCount}: {selectedCount}/{BACKPACK_SLOTS}
+              {VI.hud.selectedCount}: {selectedCount}/{maxSlots}
             </span>
             {comboPreview > 0 ? (
               <span className="font-semibold text-[#8d3c26]">
                 {VI.result.comboBonus}: +{formatMoney(comboPreview)}
               </span>
             ) : (
-              <span className="text-[#635b55]">{VI.hud.maxSlotsNote}</span>
+              <span className="text-[#635b55]">
+                {VI.hud.maxSlotsPrefix} {maxSlots} {VI.hud.maxSlotsSuffix}
+              </span>
             )}
           </div>
 

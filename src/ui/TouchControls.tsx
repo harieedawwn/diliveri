@@ -13,11 +13,11 @@ const STICK_RADIUS = 44;
  */
 export function TouchControls() {
   const [visible, setVisible] = useState(false);
-  const [knob, setKnob] = useState({ x: 0, y: 0, active: false });
   const [sprinting, setSprinting] = useState(false);
   const [jumping, setJumping] = useState(false);
 
   const stickRef = useRef<HTMLDivElement>(null);
+  const knobRef = useRef<HTMLDivElement>(null);
   const pointerIdRef = useRef<number | null>(null);
   const originRef = useRef({ x: 0, y: 0 });
 
@@ -26,7 +26,17 @@ export function TouchControls() {
   const openOrderApp = useGameStore((s) => s.openOrderApp);
   const deliverStop = useGameStore((s) => s.deliverStop);
   const triggerCargoHandle = useGameStore((s) => s.triggerCargoHandle);
+  const mountVehicle = useGameStore((s) => s.mountVehicle);
+  const dismountVehicle = useGameStore((s) => s.dismountVehicle);
+  const toggleVanRearDoors = useGameStore((s) => s.toggleVanRearDoors);
+  const handleVanIncidentAction = useGameStore((s) => s.handleVanIncidentAction);
   const isBioFlight = locomotionId === 'tier_6_bio';
+  const isMechFlight = locomotionId === 'tier_5_mech';
+  const isVehicle =
+    locomotionId === 'tier_1_bike' ||
+    locomotionId === 'tier_2_moto' ||
+    locomotionId === 'tier_3_van' ||
+    locomotionId === 'tier_4_gravboots';
 
   useEffect(() => {
     const check = () => {
@@ -52,13 +62,19 @@ export function TouchControls() {
     const nx = dist > 0.001 ? (dx / dist) * clamped : 0;
     const ny = dist > 0.001 ? (dy / dist) * clamped : 0;
 
-    setKnob({ x: nx, y: ny, active: true });
+    if (knobRef.current) {
+      knobRef.current.style.transition = 'none';
+      knobRef.current.style.transform = `translate3d(${nx}px, ${ny}px, 0) scale(0.96)`;
+    }
     inputManager.setTouchMove(nx / STICK_RADIUS, -ny / STICK_RADIUS);
   };
 
   const resetStick = () => {
     pointerIdRef.current = null;
-    setKnob({ x: 0, y: 0, active: false });
+    if (knobRef.current) {
+      knobRef.current.style.transition = 'transform 140ms cubic-bezier(0.23, 1, 0.32, 1)';
+      knobRef.current.style.transform = 'translate3d(0px, 0px, 0) scale(1)';
+    }
     inputManager.setTouchMove(0, 0);
   };
 
@@ -67,6 +83,10 @@ export function TouchControls() {
       if (prompt.type === 'orders') openOrderApp();
       else if (prompt.type === 'deliver' && prompt.orderId) deliverStop(prompt.orderId);
       else if (prompt.type === 'handle') triggerCargoHandle();
+      else if (prompt.type === 'mount' && prompt.vehicleKind) mountVehicle(prompt.vehicleKind);
+      else if (prompt.type === 'dismount') dismountVehicle();
+      else if (prompt.type === 'van_doors') toggleVanRearDoors();
+      else if (prompt.type === 'van_incident') handleVanIncidentAction();
     } else {
       inputManager.triggerInteract();
     }
@@ -110,10 +130,9 @@ export function TouchControls() {
         className="pointer-events-auto relative w-[112px] h-[112px] rounded-full bg-[#2c2a2e]/26 border-2 border-[#f7f1e6] flex items-center justify-center"
       >
         <div
-          style={{
-            transform: `translate3d(${knob.x}px, ${knob.y}px, 0) scale(${knob.active ? 0.96 : 1})`,
-          }}
-          className="w-[46px] h-[46px] rounded-full bg-[#f7f1e6] border border-[#d6c8b6] shadow-md transition-transform duration-75"
+          ref={knobRef}
+          style={{ transform: 'translate3d(0px, 0px, 0) scale(1)' }}
+          className="w-[46px] h-[46px] rounded-full bg-[#f7f1e6] border border-[#d6c8b6] shadow-md will-change-transform"
         />
       </div>
 
@@ -143,7 +162,13 @@ export function TouchControls() {
               : 'bg-[#f7f1e6] text-[#2c2a2e] border-[#d6c8b6]'
           }`}
         >
-          {isBioFlight ? VI.buttons.dive : VI.buttons.run}
+          {isBioFlight
+            ? VI.buttons.dive
+            : isMechFlight
+              ? VI.buttons.thrustBurst
+              : isVehicle
+                ? VI.buttons.brake
+                : VI.buttons.run}
         </button>
 
         <button

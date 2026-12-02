@@ -35,18 +35,18 @@ test('generateOrderOffers stages normal orders early and introduces strange tags
     'early shift should offer everyday Stage 0 orders',
   );
 
-  const stage1 = generateOrderOffers(2, stage0[0].templateId);
+  const stage1 = generateOrderOffers(45, stage0[0].templateId);
   assert.equal(stage1.length, 4);
   assert.ok(stage1.every((o) => o.templateId !== stage0[0].templateId));
   assert.ok(
     stage1.some((o) => o.minStage >= 1),
-    'stage 1 should introduce strange cargo orders',
+    'stage 1 (Uy tín >= 45) should introduce strange cargo orders',
   );
 
-  const stage2 = generateOrderOffers(5);
+  const stage2 = generateOrderOffers(150);
   assert.ok(
     stage2.some((o) => o.minStage === 2),
-    'stage 2 should surface surreal-calm orders',
+    'stage 2 (Uy tín >= 150) should surface surreal-calm orders',
   );
 });
 
@@ -57,33 +57,54 @@ test('computeImpactDamage ignores light bumps and scales hard impacts', () => {
   assert.ok(computeImpactDamage('wall', 7.2) >= 6);
 });
 
-test('calculateDeliveryResult awards intact bonus only above integrity threshold', () => {
+test('calculateDeliveryResult awards intact bonus only above integrity threshold and computes Uy tín', () => {
   const offer = generateOrderOffers(0)[0];
   const intact = calculateDeliveryResult(offer, 95);
   assert.equal(intact.wasIntact, true);
   assert.equal(intact.intactBonus, offer.intactBonus);
   assert.equal(intact.totalPay, intact.basePay + offer.intactBonus);
+  assert.ok(intact.reputationGain >= 14, `expected clean+intact Uy tín >= 14, got ${intact.reputationGain}`);
 
-  const damaged = calculateDeliveryResult(offer, 72);
+  const damaged = calculateDeliveryResult(offer, 52);
   assert.equal(damaged.wasIntact, false);
   assert.equal(damaged.intactBonus, 0);
   assert.equal(damaged.totalPay, damaged.basePay);
+  assert.ok(
+    damaged.reputationGain < intact.reputationGain,
+    'damaged delivery should award strictly less Uy tín than intact delivery',
+  );
 });
 
-test('calculateRunResult computes Tiền công, Thưởng giữ nguyên, Thưởng ghép đơn, and average Độ nguyên vẹn for multi-order runs', () => {
-  const offers = generateOrderOffers(2);
+test('calculateRunResult computes Tiền công, Thưởng giữ nguyên, Thưởng đúng giờ, Thưởng ghép đơn, Uy tín, and average Độ nguyên vẹn', () => {
+  const offers = generateOrderOffers({
+    reputation: 45,
+    completedOrders: 3,
+    unlockedTiers: ['tier_0_foot', 'tier_1_bike'],
+    completedSpecialOrders: ['special_crate_04'],
+  });
+  const timedOffer = offers.find((o) => typeof o.timeLimitSec === 'number');
+  assert.ok(timedOffer, 'expected at least one timed Quận Ven Sông order in offers');
+
+  const otherOffers = offers.filter((o) => o.id !== timedOffer.id);
   const runResult = calculateRunResult([
-    { order: offers[0], deliveredIntegrity: 100 },
-    { order: offers[1], deliveredIntegrity: 80 },
-    { order: offers[2], deliveredIntegrity: 96 },
+    { order: timedOffer, deliveredIntegrity: 100, deliveredElapsedSec: timedOffer.timeLimitSec! - 10 },
+    { order: otherOffers[0], deliveredIntegrity: 80, deliveredElapsedSec: 999 },
+    { order: otherOffers[1], deliveredIntegrity: 96, deliveredElapsedSec: 999 },
   ]);
 
   assert.equal(runResult.items.length, 3);
   assert.equal(runResult.comboBonus, 24000); // 2 extra orders * 12,000đ
+  assert.equal(runResult.timeBonus, timedOffer.timeBonus);
+  assert.equal(runResult.items[0].wasOnTime, true);
   assert.equal(runResult.integrity, Math.round((100 + 80 + 96) / 3));
-  assert.equal(runResult.intactBonus, offers[0].intactBonus + offers[2].intactBonus);
   assert.equal(
     runResult.totalPay,
-    runResult.basePay + runResult.intactBonus + runResult.comboBonus,
+    runResult.basePay + runResult.intactBonus + runResult.timeBonus + runResult.comboBonus,
   );
+  assert.ok(runResult.reputationGain >= 40, `expected combo + on-time Uy tín >= 40, got ${runResult.reputationGain}`);
+
+  // Late delivery of timed order receives 0 timeBonus
+  const late = calculateDeliveryResult(timedOffer, 100, 90, timedOffer.timeLimitSec! + 15);
+  assert.equal(late.timeBonus, 0);
+  assert.equal(late.items[0].wasOnTime, false);
 });

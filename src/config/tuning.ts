@@ -4,18 +4,18 @@
  */
 
 export const VISUAL_PALETTE = {
-  // Bầu trời & sương mù chiều muộn (late afternoon)
-  skyZenith: '#7baed1',
-  skyMid: '#e6d0ba',
-  horizonFog: '#ebd1b4',
-  sunDisc: '#fff7e6',
-  sunHalo: '#ffd094',
+  // Bầu trời & sương mù chiều muộn (late afternoon: pale sky blue -> sunset gold)
+  skyZenith: '#6aa4d4',
+  skyMid: '#d9d3cb',
+  horizonFog: '#edd3b4',
+  sunDisc: '#fff8ea',
+  sunHalo: '#ffca82',
 
-  // Nguồn sáng chính
-  sunColor: '#ffd199',
-  hemiSkyColor: '#a6cce8',
-  hemiGroundColor: '#b98c6e',
-  rimColor: '#ffe8c8',
+  // Nguồn sáng chính (warm low sun + cool pale-sky shadow fill)
+  sunColor: '#ffc884',
+  hemiSkyColor: '#8ebee8',
+  hemiGroundColor: '#ad8064',
+  rimColor: '#ffe7c4',
 
   // Đám mây & đường chân trời xa
   cloudTop: '#fffaf0',
@@ -88,6 +88,115 @@ export interface TuningConfig {
   floatLeakTiltForce: number; // Lực kéo lệch ngang khi xếp hàng nổi lệch một bên (m/s²)
   tempSpikeDamagePerSec: number; // Sát thương nhiệt nhẹ lên hàng xếp sát không cách nhiệt
   comboBonusPerExtraOrder: number; // Thưởng ghép đơn cho mỗi đơn ghép thêm (đ)
+
+  // Xe đạp khung thép (tier_1_bike)
+  bikeMaxSpeed: number; // Tốc độ đạp tối đa đường bằng (m/s)
+  bikeDownhillMaxSpeed: number; // Tốc độ thả trôi tối đa khi đổ dốc (m/s)
+  bikeAccel: number; // Gia tốc đạp tiến (m/s²)
+  bikeBrakeDecel: number; // Lực phanh khi giữ Shift/Phanh (m/s²)
+  bikeCoastDrag: number; // Lực cản lăn nhẹ khi thả trôi (m/s²)
+  bikeSteerLow: number; // Tốc độ bẻ lái ở tốc độ thấp - lách hẻm gọn (rad/s)
+  bikeSteerHigh: number; // Tốc độ bẻ lái ở tốc độ cao - ổn định (rad/s)
+  bikeLeanMax: number; // Góc nghiêng thân xe tối đa khi vào cua (rad)
+  bikeUphillDrag: number; // Độ nặng khi đạp lên dốc (m/s² theo độ dốc)
+  bikeDownhillBoost: number; // Lực trôi thoáng khi đổ dốc (m/s² theo độ dốc)
+  bikeBumpHopScale: number; // Độ nảy nhỏ qua gờ giảm tốc
+  bikeCrashRebound: number; // Tỉ lệ bật lùi nhẹ khi đâm tường
+  bikeWeightShiftMult: number; // Hệ số ảnh hưởng hàng lệch tâm trên xe đạp
+  bikeCameraDistance: number; // Khoảng cách camera xe đạp (m)
+  bikeCameraHeight: number; // Độ cao điểm nhìn camera xe đạp (m)
+  bikeCameraLookAhead: number; // Khoảng nhìn trước theo tốc độ xe đạp (m)
+  bikeCameraFovBoost: number; // Mở rộng FOV khi đổ dốc/chạy nhanh (độ)
+
+  // Xe máy giao hàng (tier_2_moto)
+  motoMaxSpeed: number; // Tốc độ tối đa xe máy (m/s)
+  motoDownhillMaxSpeed: number; // Tốc độ tối đa khi đổ dốc xe máy (m/s)
+  motoAccel: number; // Gia tốc kéo ga bốc nhanh (m/s²)
+  motoBrakeDecel: number; // Lực phanh xe máy (m/s²)
+  motoCoastDrag: number; // Lực cản động cơ khi nhả ga (m/s²)
+  motoSteerLow: number; // Tốc độ bẻ lái tốc độ thấp (rad/s)
+  motoSteerHigh: number; // Tốc độ bẻ lái tốc độ cao (rad/s)
+  motoLeanMax: number; // Góc nghiêng khi ôm cua (rad)
+  motoUphillDrag: number; // Suy giảm nhẹ khi leo dốc (máy khỏe hơn xe đạp nhiều)
+  motoDownhillBoost: number; // Gia tốc đổ dốc (m/s² theo độ dốc)
+  motoBumpHopScale: number; // Độ nảy nhẹ qua gờ giảm tốc ở tốc độ cao
+  motoCrashRebound: number; // Tỉ lệ bật lùi khi đâm tường
+  motoWeightShiftMult: number; // Hệ số văng thùng mạnh khi cua gắt trên xe máy
+  motoCameraDistance: number; // Khoảng cách camera xe máy (m)
+  motoCameraHeight: number; // Độ cao điểm nhìn camera xe máy (m)
+  motoCameraLookAhead: number; // Khoảng nhìn trước khi chạy xe máy (m)
+  motoCameraFovBoost: number; // Mở rộng FOV khi kéo ga cao (độ)
+
+  // Xe tải thùng kín (tier_3_van)
+  vanMaxSpeed: number; // Tốc độ tối đa đường bằng/cao tốc (m/s)
+  vanReverseSpeed: number; // Tốc độ lùi xe tải (m/s)
+  vanAccel: number; // Gia tốc đầm nặng của xe tải (m/s²)
+  vanBrakeDecel: number; // Lực phanh tải nặng (m/s²)
+  vanCoastDrag: number; // Lực cản lăn và hãm động cơ khi nhả ga (m/s²)
+  vanSteerLow: number; // Tốc độ đánh lái ở tốc độ thấp — nặng tay hơn xe máy (rad/s)
+  vanSteerHigh: number; // Tốc độ đánh lái tốc độ cao — ổn định trên cao tốc (rad/s)
+  vanSteerInertia: number; // Độ mượt vô-lăng (1/s)
+  vanBodyRollMax: number; // Góc nghiêng thùng xe tối đa khi ôm cua (rad)
+  vanSuspStiffness: number; // Độ cứng nhíp/giảm xóc 4 bánh
+  vanSuspDamping: number; // Độ giảm chấn giảm xóc 4 bánh
+  vanUphillDrag: number; // Sức ì nhẹ khi leo đèo dốc (máy tải khỏe nên leo đèo tốt)
+  vanDownhillBoost: number; // Gia tốc trôi nặng khi đổ đèo
+  vanCrashRebound: number; // Tỉ lệ bật lại nhẹ khi chạm tường
+  vanAutoRightSec: number; // Thời gian tự lật thẳng xe nếu bị lật úp (s)
+  vanCameraDistance: number; // Khoảng cách camera xe tải — xa hơn xe máy (m)
+  vanCameraHeight: number; // Độ cao điểm nhìn camera xe tải — cao hơn xe máy (m)
+  vanCameraLookAhead: number; // Khoảng nhìn trước theo tốc độ xe tải (m)
+  vanCameraFovBoost: number; // Mở rộng FOV khi chạy nhanh trên cao tốc (độ)
+
+  // Giày trọng lực (tier_4_gravboots)
+  gravHoverHeight: number; // Độ cao lơ lửng sát mặt đường (m)
+  gravBaseSpeed: number; // Tốc độ lướt cơ bản khi mới đẩy chân (m/s)
+  gravTopSpeed: number; // Tốc độ tối đa khi giữ thẳng tuyến đường dài (m/s)
+  gravLineBuildAccel: number; // Gia tốc tích đà dần khi giữ tuyến mượt (m/s²)
+  gravTurnBleed: number; // Tỉ lệ mất đà nhẹ khi cua gắt (1/rad)
+  gravCoastDrag: number; // Lực cản lướt rất nhỏ khi thả trôi (m/s²)
+  gravBrakeDecel: number; // Lực phanh gắt khi giữ nút phanh/đà (m/s²)
+  gravTurnRateLow: number; // Tốc độ rẽ khi lướt chậm (rad/s)
+  gravTurnRateHigh: number; // Tốc độ rẽ khi lướt nhanh — mượt, rộng vòng cua (rad/s)
+  gravKickBoost: number; // Lực đẩy nhỏ mỗi nhịp đạp trượt băng (m/s)
+  gravKickCooldown: number; // Khoảng nghỉ tối thiểu giữa hai nhịp đạp (s)
+  gravJumpVelocity: number; // Lực bật nhảy khi đang mang giày trọng lực (m/s)
+  gravRampLiftScale: number; // Tỉ lệ chuyển vận tốc lên dốc thành lực bật nhảy cao
+  gravSlopeLandBoost: number; // Tỉ lệ đổi vận tốc rơi thành đà tiến khi tiếp đất thuận dốc
+  gravRailSpeedMin: number; // Tốc độ tối thiểu khi trượt trên thanh ray (m/s)
+  gravRailAccel: number; // Gia tốc nhẹ khi giữ thăng bằng trên ray (m/s²)
+  gravWallRideMinSpeed: number; // Tốc độ tối thiểu để bám tường cong (m/s)
+  gravCameraDistance: number; // Khoảng cách camera khi lướt giày trọng lực (m)
+  gravCameraHeight: number; // Độ cao điểm nhìn camera khi lướt (m)
+  gravCameraLookAhead: number; // Khoảng nhìn trước theo vận tốc lướt (m)
+  gravCameraFovBoost: number; // Mở rộng FOV theo đà lướt (độ)
+
+  // Khung cơ khí và cánh phản lực (tier_5_mech)
+  mechWalkSpeed: number; // Tốc độ bước nặng mặt đất của khung cơ khí (m/s)
+  mechStepStride: number; // Quãng đường giữa hai bước giậm kim loại (m)
+  mechJumpVelocity: number; // Lực bật khởi động cất cánh từ mặt đất (m/s)
+  mechBurstAccel: number; // Gia tốc bốc thẳng rất gắt mỗi cú bật đẩy nhiệt (m/s²)
+  mechBurstLift: number; // Lực đẩy nâng lên khi bật đẩy nhiệt (m/s²)
+  mechBurstImpulse: number; // Cú hích tức thời khi nhấn bật đẩy (m/s)
+  mechMaxSpeed: number; // Tốc độ bay thẳng tối đa khi bốc đẩy (m/s)
+  mechGlideSink: number; // Tốc độ hạ độ cao khi thả trôi trên không (m/s)
+  mechOverheatGlideSink: number; // Tốc độ chìm nặng khi quá nhiệt buộc phải lượn nguội (m/s)
+  mechAirDrag: number; // Lực cản khí động khi không bật đẩy (1/s)
+  mechYawLagRate: number; // Tốc độ xoay thân có độ trễ rõ khi đổi hướng (rad/s)
+  mechVelTurnRate: number; // Tốc độ kéo hướng vận tốc theo mũi — quán tính lớn (1/s)
+  mechBankMax: number; // Góc nghiêng cánh cơ khí tối đa khi đổi hướng (rad)
+  mechHeatPerBurst: number; // Lượng nhiệt tăng thêm cho mỗi cú bật đẩy (0..1)
+  mechHeatPerThrustSec: number; // Tốc độ nóng máy mỗi giây khi giữ đẩy liên tục (1/s)
+  mechCoolRateGlide: number; // Tốc độ nguội máy khi đang lượn thả trôi (1/s)
+  mechCoolRateGround: number; // Tốc độ nguội máy nhanh hơn khi đứng trên mặt đất (1/s)
+  mechOverheatRecover: number; // Ngưỡng nhiệt phải hạ xuống mới cho bật đẩy lại (0..1)
+  mechCargoForceScale: number; // Hệ số suy giảm lực hàng nặng/lệch tâm — khung nặng ít bị ảnh hưởng
+  mechWindResist: number; // Tỉ lệ gió ngang tác động lên khung cơ khí (rất thấp so với đi bộ)
+  mechBurstWindResist: number; // Tỉ lệ gió ngang khi đang bật đẩy xuyên gió
+  mechCameraDistance: number; // Khoảng cách camera khung cơ khí (m)
+  mechCameraHeight: number; // Độ cao điểm nhìn camera khung cơ khí (m)
+  mechCameraLookAhead: number; // Khoảng nhìn trước theo vận tốc đẩy (m)
+  mechCameraFovBoost: number; // Mở rộng FOV khi bốc tốc đẩy phản lực (độ)
 
   // Chuyến bay sinh học (tier_6_bio) & Bãi thử bay
   flightWingUnfoldTime: number; // Thời gian mở/khép cánh từ khăn choàng (s)
@@ -188,6 +297,110 @@ export const DEFAULT_TUNING: TuningConfig = {
   tempSpikeDamagePerSec: 1.8,
   comboBonusPerExtraOrder: 12000,
 
+  bikeMaxSpeed: 12.2,
+  bikeDownhillMaxSpeed: 18.6,
+  bikeAccel: 7.2,
+  bikeBrakeDecel: 16.5,
+  bikeCoastDrag: 2.1,
+  bikeSteerLow: 3.15,
+  bikeSteerHigh: 1.55,
+  bikeLeanMax: 0.42,
+  bikeUphillDrag: 34.0,
+  bikeDownhillBoost: 36.0,
+  bikeBumpHopScale: 0.36,
+  bikeCrashRebound: 0.34,
+  bikeWeightShiftMult: 1.1,
+  bikeCameraDistance: 6.7,
+  bikeCameraHeight: 1.38,
+  bikeCameraLookAhead: 2.25,
+  bikeCameraFovBoost: 11.5,
+
+  motoMaxSpeed: 20.5,
+  motoDownhillMaxSpeed: 24.5,
+  motoAccel: 17.5,
+  motoBrakeDecel: 22.0,
+  motoCoastDrag: 4.2,
+  motoSteerLow: 2.55,
+  motoSteerHigh: 1.12,
+  motoLeanMax: 0.52,
+  motoUphillDrag: 9.5,
+  motoDownhillBoost: 18.0,
+  motoBumpHopScale: 0.32,
+  motoCrashRebound: 0.38,
+  motoWeightShiftMult: 1.95,
+  motoCameraDistance: 7.4,
+  motoCameraHeight: 1.32,
+  motoCameraLookAhead: 3.1,
+  motoCameraFovBoost: 15.5,
+
+  vanMaxSpeed: 19.2,
+  vanReverseSpeed: 6.2,
+  vanAccel: 9.8,
+  vanBrakeDecel: 17.2,
+  vanCoastDrag: 3.1,
+  vanSteerLow: 1.58,
+  vanSteerHigh: 0.72,
+  vanSteerInertia: 5.4,
+  vanBodyRollMax: 0.19,
+  vanSuspStiffness: 42,
+  vanSuspDamping: 8.6,
+  vanUphillDrag: 4.8,
+  vanDownhillBoost: 14.5,
+  vanCrashRebound: 0.24,
+  vanAutoRightSec: 3.0,
+  vanCameraDistance: 9.4,
+  vanCameraHeight: 2.35,
+  vanCameraLookAhead: 3.6,
+  vanCameraFovBoost: 12.5,
+
+  gravHoverHeight: 0.14,
+  gravBaseSpeed: 10.8,
+  gravTopSpeed: 23.5,
+  gravLineBuildAccel: 3.6,
+  gravTurnBleed: 1.85,
+  gravCoastDrag: 1.05,
+  gravBrakeDecel: 14.2,
+  gravTurnRateLow: 3.6,
+  gravTurnRateHigh: 1.48,
+  gravKickBoost: 2.35,
+  gravKickCooldown: 0.44,
+  gravJumpVelocity: 8.6,
+  gravRampLiftScale: 0.78,
+  gravSlopeLandBoost: 0.38,
+  gravRailSpeedMin: 11.5,
+  gravRailAccel: 2.8,
+  gravWallRideMinSpeed: 7.2,
+  gravCameraDistance: 6.4,
+  gravCameraHeight: 1.42,
+  gravCameraLookAhead: 2.75,
+  gravCameraFovBoost: 15.0,
+
+  mechWalkSpeed: 5.4,
+  mechStepStride: 2.05,
+  mechJumpVelocity: 7.4,
+  mechBurstAccel: 28.5,
+  mechBurstLift: 17.8,
+  mechBurstImpulse: 4.8,
+  mechMaxSpeed: 29.0,
+  mechGlideSink: 3.1,
+  mechOverheatGlideSink: 4.6,
+  mechAirDrag: 0.42,
+  mechYawLagRate: 1.55,
+  mechVelTurnRate: 1.25,
+  mechBankMax: 0.46,
+  mechHeatPerBurst: 0.16,
+  mechHeatPerThrustSec: 0.25,
+  mechCoolRateGlide: 0.16,
+  mechCoolRateGround: 0.34,
+  mechOverheatRecover: 0.34,
+  mechCargoForceScale: 0.18,
+  mechWindResist: 0.26,
+  mechBurstWindResist: 0.11,
+  mechCameraDistance: 8.2,
+  mechCameraHeight: 2.05,
+  mechCameraLookAhead: 3.4,
+  mechCameraFovBoost: 18.5,
+
   flightWingUnfoldTime: 0.4,
   flightWingSpringStiffness: 165,
   flightWingSpringDamping: 15.5,
@@ -216,17 +429,17 @@ export const DEFAULT_TUNING: TuningConfig = {
   flightMaxFovBoost: 18.0,
 
   sunAzimuth: -0.74,
-  sunElevation: 0.5,
-  sunIntensity: 2.32,
-  hemiIntensity: 0.96,
-  rimIntensity: 0.5,
-  envIntensity: 0.42,
-  fogNear: 38,
-  fogFar: 132,
-  toneMappingExposure: 1.06,
+  sunElevation: 0.44,
+  sunIntensity: 2.65,
+  hemiIntensity: 0.78,
+  rimIntensity: 0.56,
+  envIntensity: 0.34,
+  fogNear: 46,
+  fogFar: 152,
+  toneMappingExposure: 1.04,
   shadowHalfExtent: 24,
-  shadowBias: -0.0004,
-  shadowNormalBias: 0.028,
+  shadowBias: -0.00035,
+  shadowNormalBias: 0.026,
 
   bloomStrength: 0.26,
   bloomRadius: 0.35,
@@ -247,6 +460,23 @@ export interface TuningSliderDef {
 export const TUNING_SLIDERS: TuningSliderDef[] = [
   { key: 'walkSpeed', label: 'Tốc độ đi bộ', min: 2, max: 8, step: 0.1 },
   { key: 'runSpeed', label: 'Tốc độ chạy', min: 4, max: 12, step: 0.1 },
+  { key: 'bikeMaxSpeed', label: 'Xe đạp: tốc độ đạp', min: 7, max: 18, step: 0.5 },
+  { key: 'bikeDownhillBoost', label: 'Xe đạp: lực đổ dốc', min: 15, max: 60, step: 1 },
+  { key: 'motoMaxSpeed', label: 'Xe máy: tốc độ tối đa', min: 14, max: 28, step: 0.5 },
+  { key: 'motoAccel', label: 'Xe máy: độ bốc ga', min: 8, max: 28, step: 0.5 },
+  { key: 'motoWeightShiftMult', label: 'Xe máy: độ văng thùng', min: 1, max: 3, step: 0.1 },
+  { key: 'vanMaxSpeed', label: 'Xe tải: tốc độ tối đa', min: 12, max: 26, step: 0.5 },
+  { key: 'vanAccel', label: 'Xe tải: độ đầm tăng tốc', min: 5, max: 16, step: 0.4 },
+  { key: 'vanBodyRollMax', label: 'Xe tải: độ nghiêng cua', min: 0.06, max: 0.34, step: 0.01 },
+  { key: 'vanSuspStiffness', label: 'Xe tải: độ cứng nhíp', min: 20, max: 70, step: 2 },
+  { key: 'gravTopSpeed', label: 'Giày: tốc độ giữ đà', min: 15, max: 32, step: 0.5 },
+  { key: 'gravLineBuildAccel', label: 'Giày: độ tích đà', min: 1.5, max: 8, step: 0.2 },
+  { key: 'gravBrakeDecel', label: 'Giày: lực phanh trượt', min: 6, max: 24, step: 0.5 },
+  { key: 'gravKickBoost', label: 'Giày: lực nhịp đẩy', min: 1, max: 5, step: 0.15 },
+  { key: 'mechBurstAccel', label: 'Khung CK: lực đẩy thẳng', min: 16, max: 44, step: 1 },
+  { key: 'mechYawLagRate', label: 'Khung CK: độ trễ rẽ', min: 0.8, max: 3.2, step: 0.05 },
+  { key: 'mechHeatPerBurst', label: 'Khung CK: nhiệt mỗi cú đẩy', min: 0.08, max: 0.32, step: 0.01 },
+  { key: 'mechCoolRateGlide', label: 'Khung CK: tốc độ nguội', min: 0.08, max: 0.35, step: 0.01 },
   { key: 'groundAccel', label: 'Gia tốc mặt đất', min: 8, max: 45, step: 1 },
   { key: 'groundDecel', label: 'Độ hãm dừng', min: 8, max: 45, step: 1 },
   { key: 'jumpVelocity', label: 'Lực bật nhảy', min: 4, max: 10, step: 0.1 },
@@ -254,10 +484,6 @@ export const TUNING_SLIDERS: TuningSliderDef[] = [
   { key: 'flightMaxDiveSpeed', label: 'Tốc độ bổ nhào', min: 18, max: 45, step: 1 },
   { key: 'flightGlideSink', label: 'Độ rơi khi lượn', min: 0.5, max: 3.5, step: 0.05 },
   { key: 'flightThermalLift', label: 'Lực nâng cột khí ấm', min: 4, max: 14, step: 0.2 },
-  { key: 'flightTurnRate', label: 'Độ nhạy rẽ trên không', min: 1.0, max: 3.6, step: 0.05 },
-  { key: 'flightPullOutConversion', label: 'Đổi đà bổ nhào', min: 0.5, max: 0.98, step: 0.02 },
-  { key: 'flightFlapImpulseY', label: 'Lực đập cánh', min: 3, max: 9, step: 0.2 },
-  { key: 'flightSkimBoost', label: 'Đà bay sát địa hình', min: 0, max: 12, step: 0.4 },
   { key: 'cameraDistance', label: 'Khoảng cách camera', min: 3.5, max: 9.5, step: 0.1 },
   { key: 'scarfWindStrength', label: 'Gió thổi khăn', min: 0, max: 8, step: 0.2 },
   { key: 'sunElevation', label: 'Độ cao nắng chiều', min: 0.22, max: 1.0, step: 0.02 },

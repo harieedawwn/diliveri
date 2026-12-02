@@ -10,6 +10,9 @@ import { applyVerticalGradient } from './geometryHelpers';
 export const HORIZON_COLOR = VISUAL_PALETTE.horizonFog;
 
 const _sunDir = new THREE.Vector3();
+const _sunRight = new THREE.Vector3();
+const _sunUp = new THREE.Vector3();
+const _worldUp = new THREE.Vector3(0, 1, 0);
 const _rimDir = new THREE.Vector3();
 const _cloudDummy = new THREE.Object3D();
 
@@ -41,15 +44,15 @@ void main() {
   vec3 dir = normalize(vWorldDir);
   float h = clamp(dir.y, 0.0, 1.0);
 
-  // Smooth late-afternoon gradient matching horizon fog seamlessly at h = 0
-  vec3 col = mix(uHorizonColor, uMidColor, smoothstep(0.0, 0.22, h));
-  col = mix(col, uTopColor, smoothstep(0.16, 0.78, h));
+  // Smooth late-afternoon gradient: warm golden horizon blending cleanly into luminous pale sky blue
+  vec3 col = mix(uHorizonColor, uMidColor, smoothstep(0.0, 0.16, h));
+  col = mix(col, uTopColor, smoothstep(0.09, 0.56, h));
 
   // Warm sunset atmospheric scatter concentrated near the sun azimuth
   vec3 sunDir = normalize(uSunDir);
   float sunAmt = max(dot(dir, sunDir), 0.0);
-  float wideGlow = pow(sunAmt, 4.0) * (1.0 - smoothstep(0.0, 0.65, h)) * 0.18;
-  float halo = pow(sunAmt, 16.0) * 0.28;
+  float wideGlow = pow(sunAmt, 4.0) * (1.0 - smoothstep(0.0, 0.6, h)) * 0.22;
+  float halo = pow(sunAmt, 16.0) * 0.30;
   float disc = smoothstep(0.9962, 0.9988, sunAmt);
 
   col += uSunColor * (wideGlow + halo);
@@ -269,9 +272,26 @@ export function SkyAndLights({ isSoftwareGl }: SkyAndLightsProps) {
       sun.intensity = TUNING.sunIntensity * (isFlight ? 1.12 : 1.0);
       const halfExt = isFlight ? TUNING.shadowHalfExtent * 1.45 : TUNING.shadowHalfExtent;
       const texelSize = (halfExt * 2) / shadowMapSize;
-      const snappedX = Math.round(runtimeState.playerX / texelSize) * texelSize;
-      const snappedY = isFlight ? Math.round(runtimeState.playerY / texelSize) * texelSize : 0;
-      const snappedZ = Math.round(runtimeState.playerZ / texelSize) * texelSize;
+
+      // Light-space texel snapping: project player onto sun's orthonormal right/up basis so shadows NEVER crawl diagonally
+      _sunRight.crossVectors(_worldUp, _sunDir);
+      if (_sunRight.lengthSq() < 1e-6) {
+        _sunRight.set(1, 0, 0);
+      } else {
+        _sunRight.normalize();
+      }
+      _sunUp.crossVectors(_sunDir, _sunRight).normalize();
+
+      const px = runtimeState.playerX;
+      const py = isFlight ? runtimeState.playerY : 0;
+      const pz = runtimeState.playerZ;
+      const projR = Math.round((px * _sunRight.x + py * _sunRight.y + pz * _sunRight.z) / texelSize) * texelSize;
+      const projU = Math.round((px * _sunUp.x + py * _sunUp.y + pz * _sunUp.z) / texelSize) * texelSize;
+      const projD = px * _sunDir.x + py * _sunDir.y + pz * _sunDir.z;
+
+      const snappedX = _sunRight.x * projR + _sunUp.x * projU + _sunDir.x * projD;
+      const snappedY = _sunRight.y * projR + _sunUp.y * projU + _sunDir.y * projD;
+      const snappedZ = _sunRight.z * projR + _sunUp.z * projU + _sunDir.z * projD;
 
       sunTarget.position.set(snappedX, snappedY, snappedZ);
       sunTarget.updateMatrixWorld();

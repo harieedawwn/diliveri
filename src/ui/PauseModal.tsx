@@ -1,5 +1,6 @@
+import { useState } from 'react';
 import { motion } from 'motion/react';
-import { Volume2, VolumeX } from 'lucide-react';
+import { RotateCcw, Volume2, VolumeX, Wrench } from 'lucide-react';
 import { VI } from '../content/vi';
 import { useGameStore } from '../game/store';
 import type { QualitySetting, QualityTier } from '../game/types';
@@ -18,13 +19,17 @@ const TIER_LABEL: Record<QualityTier, string> = {
 };
 
 export function PauseModal() {
+  const [confirmReset, setConfirmReset] = useState(false);
   const muted = useGameStore((s) => s.muted);
   const qualitySetting = useGameStore((s) => s.qualitySetting);
   const effectiveQuality = useGameStore((s) => s.effectiveQuality);
+  const devMode = useGameStore((s) => s.devMode);
   const setPaused = useGameStore((s) => s.setPaused);
   const toggleMute = useGameStore((s) => s.toggleMute);
   const setQualitySetting = useGameStore((s) => s.setQualitySetting);
+  const toggleDevMode = useGameStore((s) => s.toggleDevMode);
   const endShift = useGameStore((s) => s.endShift);
+  const resetProgress = useGameStore((s) => s.resetProgress);
 
   return (
     <motion.div
@@ -109,6 +114,33 @@ export function PauseModal() {
             <span>{muted ? VI.buttons.soundOff : VI.buttons.soundOn}</span>
           </button>
 
+          {/* Dev Mode (Sandbox / Unlock All) toggle */}
+          <button
+            type="button"
+            data-testid="toggle-dev-mode"
+            onClick={() => {
+              const turningOn = !devMode;
+              toggleDevMode();
+              if (turningOn) setPaused(false);
+            }}
+            className={`w-full min-h-[46px] px-4 py-2.5 rounded-xl active:scale-[0.97] font-semibold text-sm flex items-center justify-between gap-2 transition-transform duration-150 cursor-pointer ${
+              devMode
+                ? 'bg-[#2c2a2e] hover:bg-[#3d3a40] text-[#fdf9f2]'
+                : 'bg-[#fdf9f2] hover:bg-[#ece2d2] border border-[#d6c8b6] text-[#2c2a2e]'
+            }`}
+          >
+            <span className="flex items-center gap-2">
+              <Wrench
+                className={`w-4 h-4 ${devMode ? 'text-[#f09b7f]' : 'text-[#635b55]'}`}
+                aria-hidden="true"
+              />
+              <span>{devMode ? VI.devMode.toggleOn : VI.devMode.toggleOff}</span>
+            </span>
+            <span className={`text-[11px] font-medium ${devMode ? 'text-[#c8beb5]' : 'text-[#7b7168]'}`}>
+              F9
+            </span>
+          </button>
+
           <button
             type="button"
             onClick={endShift}
@@ -116,6 +148,46 @@ export function PauseModal() {
           >
             {VI.buttons.endShift}
           </button>
+
+          {/* Inline 2-step Save Reset (no window.confirm) */}
+          {!confirmReset ? (
+            <button
+              type="button"
+              onClick={() => setConfirmReset(true)}
+              data-testid="reset-save-btn"
+              className="w-full min-h-[44px] px-3 py-2 rounded-xl text-[#8d3c26] hover:bg-[#f5e4dc] active:scale-[0.97] font-medium text-xs flex items-center justify-center gap-1.5 transition-transform duration-150 cursor-pointer"
+            >
+              <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>{VI.buttons.resetSave}</span>
+            </button>
+          ) : (
+            <div
+              data-testid="reset-confirm-box"
+              className="rounded-xl bg-[#faece4] border border-[#dfb5a0] p-3 space-y-2.5"
+            >
+              <p className="text-xs text-[#6f2e1d] leading-snug">{VI.hud.resetConfirmText}</p>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setConfirmReset(false)}
+                  className="min-h-[44px] px-3 py-2 rounded-lg bg-[#fdf9f2] hover:bg-[#ffffff] active:scale-[0.97] border border-[#d6c8b6] text-[#2c2a2e] text-xs font-semibold cursor-pointer"
+                >
+                  {VI.buttons.cancel}
+                </button>
+                <button
+                  type="button"
+                  data-testid="confirm-reset-btn"
+                  onClick={() => {
+                    setConfirmReset(false);
+                    resetProgress();
+                  }}
+                  className="min-h-[44px] px-3 py-2 rounded-lg bg-[#a8442a] hover:bg-[#8f3821] active:scale-[0.97] text-[#fdf9f2] text-xs font-semibold cursor-pointer"
+                >
+                  {VI.buttons.confirmReset}
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       </motion.div>
     </motion.div>

@@ -28,6 +28,7 @@ import {
   createSleeveTextures,
   type TextureBundle,
 } from './textures';
+import { MechExoFrame } from './MechExoFrame';
 import type { CharacterMotionSnapshot, CharacterRig } from './types';
 
 // Reusable scratch objects (zero allocation inside update)
@@ -109,6 +110,7 @@ export class CourierRig implements CharacterRig {
   private glideWingMat!: THREE.MeshStandardMaterial;
   private scarfAnchorNode = new THREE.Object3D();
   private contactShadow: THREE.Mesh;
+  private mechExo!: MechExoFrame;
 
   private femaleVisuals!: GenderVisuals;
   private maleVisuals!: GenderVisuals;
@@ -121,6 +123,13 @@ export class CourierRig implements CharacterRig {
   // Smooth procedural animation state
   private gaitPhase = 0;
   private idleTime = 0;
+  private leftBootGlow = new THREE.Group();
+  private rightBootGlow = new THREE.Group();
+  private bootGlowMat!: THREE.MeshStandardMaterial;
+  private bootHaloMat!: THREE.MeshBasicMaterial;
+  private gravBlend = 0;
+  private gravBrakeBlend = 0;
+  private gravRailBlend = 0;
   private moveBlend = 0;
   private runBlend = 0;
   private airBlend = 0;
@@ -128,6 +137,7 @@ export class CourierRig implements CharacterRig {
   private wingLagPitch = 0;
   private wingLagRoll = 0;
   private squashY = 1;
+  private squashVel = 0;
   private leanRoll = 0;
   private leanPitch = 0;
   private headLookYaw = 0;
@@ -439,16 +449,50 @@ export class CourierRig implements CharacterRig {
     const bootParts = buildSculptedBootParts();
     this.trackGeo(bootParts.upper);
     this.trackGeo(bootParts.sole);
-    const attachBoot = (anklePivot: THREE.Group) => {
+
+    // Warm sunset-gold soft glow rings + air-cushion halo under each boot sole (tier_4_gravboots)
+    this.bootGlowMat = this.trackMat(
+      new THREE.MeshStandardMaterial({
+        color: '#ffd070',
+        emissive: '#ff962e',
+        emissiveIntensity: 1.85,
+        roughness: 0.3,
+        metalness: 0.05,
+        transparent: true,
+        opacity: 0.96,
+      }),
+    );
+    this.bootHaloMat = this.trackMat(
+      new THREE.MeshBasicMaterial({
+        color: '#ffb44a',
+        transparent: true,
+        opacity: 0.42,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      }),
+    );
+    const glowRingGeo = this.trackGeo(new THREE.TorusGeometry(0.135, 0.02, 10, 22));
+    glowRingGeo.rotateX(Math.PI / 2);
+    const glowHaloGeo = this.trackGeo(new THREE.CircleGeometry(0.155, 18));
+    glowHaloGeo.rotateX(-Math.PI / 2);
+
+    const attachBoot = (anklePivot: THREE.Group, glowGroup: THREE.Group) => {
       const bootGroup = new THREE.Group();
       bootGroup.add(
         this.makeMesh(bootParts.upper, matBootUpper),
         this.makeMesh(bootParts.sole, matBootSole),
       );
+      const ringMesh = new THREE.Mesh(glowRingGeo, this.bootGlowMat);
+      ringMesh.position.set(0, -0.132, 0.032);
+      const haloMesh = new THREE.Mesh(glowHaloGeo, this.bootHaloMat);
+      haloMesh.position.set(0, -0.138, 0.032);
+      glowGroup.add(ringMesh, haloMesh);
+      glowGroup.visible = false;
+      bootGroup.add(glowGroup);
       anklePivot.add(bootGroup);
     };
-    attachBoot(this.leftAnklePivot);
-    attachBoot(this.rightAnklePivot);
+    attachBoot(this.leftAnklePivot, this.leftBootGlow);
+    attachBoot(this.rightAnklePivot, this.rightBootGlow);
 
     // =========================================================================
     // SHARED ORGANIC PLEATED CORAL SCARF COWL + GLOWING STARS + GLIDE WINGS
@@ -476,8 +520,8 @@ export class CourierRig implements CharacterRig {
     this.bakeStaticGroup(cowlStarGroup);
     this.chestPivot.add(cowlStarGroup);
 
-    // Scarf ribbon anchor offset slightly further back (-0.195) than wings (-0.135) to prevent z-fighting
-    this.scarfAnchorNode.position.set(-0.145, 0.405, -0.195);
+    // Scarf ribbon anchor behind right collar edge, clear of backpack shell & wings
+    this.scarfAnchorNode.position.set(-0.125, 0.405, -0.215);
     this.chestPivot.add(this.scarfAnchorNode);
 
     // Unfolding Starlight Glide Wings emerging smoothly from shoulder cowl (z = -0.135)
@@ -679,6 +723,21 @@ export class CourierRig implements CharacterRig {
       rightLeg: mRightLeg,
       extras: [],
     };
+
+    this.mechExo = new MechExoFrame({
+      chestPivot: this.chestPivot,
+      pelvisPivot: this.pelvisPivot,
+      leftShoulderBone: this.leftShoulderBone,
+      leftElbowBone: this.leftElbowBone,
+      rightShoulderBone: this.rightShoulderBone,
+      rightElbowBone: this.rightElbowBone,
+      leftHipBone: this.leftHipBone,
+      leftKneeBone: this.leftKneeBone,
+      leftAnklePivot: this.leftAnklePivot,
+      rightHipBone: this.rightHipBone,
+      rightKneeBone: this.rightKneeBone,
+      rightAnklePivot: this.rightAnklePivot,
+    });
 
     this.applyGenderVisibility();
   }
@@ -1007,8 +1066,16 @@ export class CourierRig implements CharacterRig {
     this.scarfAnchorNode.getWorldPosition(_worldPos);
     outPos.copy(_worldPos);
     this.chestPivot.getWorldQuaternion(_worldQuat);
-    // Slight diagonal drape toward courier's right-back shoulder matching both Front & Back Views!
-    outBackDir.set(-0.48, -0.1, -0.87).applyQuaternion(_worldQuat).normalize();
+    // Natural rear-right shoulder drape clear of the white parcel pack
+    outBackDir.set(-0.28, -0.16, -0.946).applyQuaternion(_worldQuat).normalize();
+  }
+
+  getMechNozzles(
+    outLeft: THREE.Vector3,
+    outRight: THREE.Vector3,
+    outBackDir: THREE.Vector3,
+  ): void {
+    this.mechExo.getNozzleWorldPositions(outLeft, outRight, outBackDir);
   }
 
   update(dt: number, motion: CharacterMotionSnapshot): void {
@@ -1033,66 +1100,194 @@ export class CourierRig implements CharacterRig {
     this.runBlend = dampScalar(this.runBlend, motion.running ? runNorm : 0, 10, dt);
     this.airBlend = dampScalar(this.airBlend, motion.grounded ? 0 : 1, 13, dt);
     this.flightBlend = dampScalar(this.flightBlend, motion.isFlying ? 1 : 0, 10, dt);
+    this.gravBlend = dampScalar(this.gravBlend, motion.gravActive ? 1 : 0, 10.5, dt);
+    this.gravBrakeBlend = dampScalar(
+      this.gravBrakeBlend,
+      motion.gravActive && motion.gravBraking ? 1 : 0,
+      12,
+      dt,
+    );
+    this.gravRailBlend = dampScalar(
+      this.gravRailBlend,
+      motion.gravActive && motion.gravOnRail ? 1 : 0,
+      14,
+      dt,
+    );
 
-    // Jump stretch / landing squash
+    const gravMom = motion.gravMomentum ?? 0;
+    const gravKick = motion.gravKickPulse ?? 0;
+    const gravCarve = motion.gravCarveAngle ?? 0;
+    const gravSlope = motion.gravSlopePitch ?? 0;
+    const gravPhase = motion.gravStridePhase ?? 0;
+    const gravSide = motion.gravStrideSide ?? 1;
+    const gravWall = motion.gravWallRideSide ?? 0;
+    const gBlend = this.gravBlend * (1 - Math.max(0, Math.min(1, motion.mountBlend))) * (1 - this.flightBlend);
+
+    // 2nd-order damped spring jump stretch & landing squash + smooth hover air-cushion lift
     if (motion.justJumped) {
-      this.squashY = 1.14;
+      this.squashY = 1.13;
+      this.squashVel = 0.85;
     } else if (motion.justLanded) {
-      const impact = Math.min(1, motion.landImpactSpeed / 9);
+      const impact = Math.min(1, motion.landImpactSpeed / 8.5);
       this.squashY = 1 - 0.16 * impact;
+      this.squashVel = -1.65 * impact;
     }
-    this.squashY = dampScalar(this.squashY, 1, 13, dt);
+    const sqAcc = (1 - this.squashY) * 185 - this.squashVel * 17.5;
+    this.squashVel += sqAcc * dt;
+    this.squashY = THREE.MathUtils.clamp(this.squashY + this.squashVel * dt, 0.78, 1.22);
     const invXZ = 1 / Math.sqrt(Math.max(0.7, this.squashY));
     this.bodyRoot.scale.set(invXZ, this.squashY, invXZ);
+    this.bodyRoot.position.y = (motion.gravHoverY ?? 0) * gBlend;
 
-    // Full-body flight pitch (forward streamline in glide, steep nose-down in dive, upright flare on landing)
-    // and banking roll following flight velocity!
+    // Boot glow rings under both soles (soft golden rings pulse with momentum, kicks & rail grind)
+    const showBootGlow = this.gravBlend > 0.025 && motion.mountBlend < 0.4;
+    this.leftBootGlow.visible = showBootGlow;
+    this.rightBootGlow.visible = showBootGlow;
+    if (showBootGlow) {
+      const ringPulse = 0.92 + gravMom * 0.24 + gravKick * 0.22 + Math.sin(this.idleTime * 9.5) * 0.04;
+      const ringScale = this.gravBlend * ringPulse;
+      this.leftBootGlow.scale.set(ringScale, ringScale, ringScale);
+      this.rightBootGlow.scale.set(ringScale, ringScale, ringScale);
+      this.bootGlowMat.emissiveIntensity =
+        1.1 + gravMom * 1.15 + gravKick * 0.85 + this.gravBrakeBlend * 0.7 + this.gravRailBlend * 0.9;
+      this.bootHaloMat.opacity =
+        (0.22 + gravMom * 0.26 + gravKick * 0.16 + this.gravRailBlend * 0.2) * this.gravBlend;
+    }
+
+    // Full-body flight pitch, two-wheeler banking lean, OR gravboots skater carving & slope pitch
+    const rideBlend = Math.max(0, Math.min(1, motion.mountBlend));
+    const isMoto = motion.vehicleMode === 'moto';
     const glideBodyPitch =
       (0.58 + motion.diveBlend * 0.62 - motion.flareBlend * 0.42 - motion.flightPitch * 0.48) *
       this.flightBlend;
     const glideBodyRoll = motion.flightRoll * this.flightBlend;
-    this.bodyRoot.rotation.x = dampScalar(this.bodyRoot.rotation.x, glideBodyPitch, 10, dt);
-    this.bodyRoot.rotation.z = dampScalar(this.bodyRoot.rotation.z, glideBodyRoll, 11, dt);
+    const rideBodyPitch = -motion.vehiclePitch * rideBlend;
+    const rideBodyRoll = motion.vehicleLean * rideBlend;
+    const gravBodyPitch = THREE.MathUtils.clamp(-gravSlope * 0.75, -0.34, 0.34) * gBlend;
+    const gravBodyRoll =
+      THREE.MathUtils.clamp(gravCarve + gravWall * 0.42, -0.68, 0.68) * gBlend;
+    this.bodyRoot.rotation.x = dampScalar(
+      this.bodyRoot.rotation.x,
+      glideBodyPitch * (1 - rideBlend) + rideBodyPitch + gravBodyPitch,
+      12,
+      dt,
+    );
+    this.bodyRoot.rotation.z = dampScalar(
+      this.bodyRoot.rotation.z,
+      glideBodyRoll * (1 - rideBlend) + rideBodyRoll + gravBodyRoll,
+      12,
+      dt,
+    );
 
-    // Distance-locked gait cycle (zero foot sliding!)
-    if (motion.grounded && motion.speed > 0.15) {
+    // Distance-locked gait cycle (zero foot sliding) with smooth idle-stance settle on stop
+    if (motion.grounded && motion.speed > 0.15 && rideBlend < 0.5 && gBlend < 0.65) {
       const strideFreq = 2.6 + this.runBlend * 0.8;
       this.gaitPhase += motion.speed * strideFreq * dt;
+    } else if (motion.grounded && rideBlend < 0.5 && gBlend < 0.65) {
+      const nearestRest = Math.round(this.gaitPhase / Math.PI) * Math.PI;
+      this.gaitPhase = dampScalar(this.gaitPhase, nearestRest, 8.5, dt);
     }
 
     const s = Math.sin(this.gaitPhase);
     const c = Math.cos(this.gaitPhase);
     const breath = Math.sin(this.idleTime * 2.1);
     const idleShift = Math.sin(this.idleTime * 1.05);
+    const gSin = Math.sin(gravPhase);
+    const gCos = Math.cos(gravPhase);
+    const gravGlideFactor = Math.min(1, gravMom * 1.45);
 
-    // --- Pelvis vertical bounce, lateral weight shift & hip counter-rotation ---
+    // --- Pelvis vertical bounce, lateral weight shift, skater low crouch & saddle seating ---
     const strideBounce =
       (Math.abs(c) - 0.5) * (0.052 + this.runBlend * 0.044) * this.moveBlend * (1 - this.airBlend);
     const idleBob = breath * 0.008 * (1 - this.moveBlend);
     const flightFloat = Math.sin(this.idleTime * 2.8) * 0.024 * this.flightBlend;
-    this.pelvisPivot.position.y = 0.755 + strideBounce + idleBob + flightFloat;
-    this.pelvisPivot.position.x =
-      (s * 0.016 * this.moveBlend + idleShift * 0.007 * (1 - this.moveBlend)) * (1 - this.flightBlend);
-    this.pelvisPivot.rotation.y =
-      -s * (0.11 + this.runBlend * 0.08) * this.moveBlend * (1 - this.flightBlend);
-    this.pelvisPivot.rotation.z =
-      (-s * 0.04 * this.moveBlend + idleShift * 0.014 * (1 - this.moveBlend)) * (1 - this.flightBlend);
+    const footPelvisY = 0.755 + strideBounce + idleBob + flightFloat;
+    const gravCrouchDrop =
+      0.065 + gravMom * 0.068 + this.gravBrakeBlend * 0.055 + gravKick * 0.028 - this.gravRailBlend * 0.02;
+    const gravPelvisY = 0.755 - gravCrouchDrop + Math.abs(gSin) * 0.018 * gravGlideFactor;
+    const groundedPelvisY = footPelvisY * (1 - gBlend) + gravPelvisY * gBlend;
+    const mountHopArc = Math.sin(rideBlend * Math.PI) * 0.24;
+    const ridePelvisY = (isMoto ? 0.87 : 0.96) + mountHopArc;
+    const ridePelvisZ = isMoto ? -0.10 : -0.22;
 
-    // --- Seamless SkinnedMesh Legs: Gait -> Airborne Tuck -> Streamlined Flight / Flare Brace ---
+    this.pelvisPivot.position.y = groundedPelvisY * (1 - rideBlend) + ridePelvisY * rideBlend;
+    this.pelvisPivot.position.z = ridePelvisZ * rideBlend - 0.03 * gBlend;
+    this.pelvisPivot.position.x =
+      ((s * 0.016 * this.moveBlend + idleShift * 0.007 * (1 - this.moveBlend)) * (1 - gBlend) +
+        gSin * 0.042 * gravGlideFactor * gBlend) *
+      (1 - this.flightBlend) *
+      (1 - rideBlend);
+    const gravPelvisYaw =
+      (-gSin * 0.16 * gravGlideFactor +
+        this.gravBrakeBlend * 0.58 * gravSide +
+        this.gravRailBlend * 0.34) *
+      gBlend;
+    this.pelvisPivot.rotation.y =
+      -s * (0.11 + this.runBlend * 0.08) * this.moveBlend * (1 - this.flightBlend) * (1 - rideBlend) * (1 - gBlend) +
+      gravPelvisYaw;
+    this.pelvisPivot.rotation.z =
+      (-s * 0.04 * this.moveBlend + idleShift * 0.014 * (1 - this.moveBlend)) *
+        (1 - this.flightBlend) *
+        (1 - rideBlend) *
+        (1 - gBlend) +
+      (-gSin * 0.07 * gravGlideFactor) * gBlend;
+
+    // --- Seamless SkinnedMesh Legs: Gait / Flight / Gravboots Skater Stride / Bike / Moto ---
     const hipAmp = (0.46 + this.runBlend * 0.42) * this.moveBlend;
     const idleLeftHipX = -0.05 * (1 - this.moveBlend);
     const idleRightHipX = 0.06 * (1 - this.moveBlend);
     const gLeftHipX = s * hipAmp + idleLeftHipX;
     const gRightHipX = -s * hipAmp + idleRightHipX;
 
-    // Flight legs streamline gracefully behind in glide/dive, dropping forward during landing flare
     const flyLeftHipX = 0.16 + motion.diveBlend * 0.12 - motion.flareBlend * 0.55;
     const flyRightHipX = 0.34 + motion.diveBlend * 0.08 - motion.flareBlend * 0.42;
     const airLeftHipX = -0.62 * (1 - this.flightBlend) + flyLeftHipX * this.flightBlend;
     const airRightHipX = 0.24 * (1 - this.flightBlend) + flyRightHipX * this.flightBlend;
 
-    this.leftHipBone.rotation.x = gLeftHipX * (1 - this.airBlend) + airLeftHipX * this.airBlend;
-    this.rightHipBone.rotation.x = gRightHipX * (1 - this.airBlend) + airRightHipX * this.airBlend;
+    // Ice-skater crouch: alternating sweeping push-off stride, hockey-stop side edge, or rail inline stance
+    const pushLeft = Math.max(0, gSin) * (0.55 * gravGlideFactor + gravKick * 0.45);
+    const pushRight = Math.max(0, -gSin) * (0.55 * gravGlideFactor + gravKick * 0.45);
+    const skateBaseHip = -0.34 - gravMom * 0.14 - this.gravBrakeBlend * 0.22;
+    const skateLeftHipX =
+      (skateBaseHip + pushLeft * 0.72 - pushRight * 0.12) * (1 - this.gravRailBlend) +
+      -0.46 * this.gravRailBlend;
+    const skateRightHipX =
+      (skateBaseHip + pushRight * 0.72 - pushLeft * 0.12) * (1 - this.gravRailBlend) +
+      -0.22 * this.gravRailBlend;
+    const skateLeftHipZ =
+      (-0.14 - pushLeft * 0.32 - this.gravBrakeBlend * 0.12) * (1 - this.gravRailBlend) -
+      0.08 * this.gravRailBlend;
+    const skateRightHipZ =
+      (0.14 + pushRight * 0.32 + this.gravBrakeBlend * 0.12) * (1 - this.gravRailBlend) +
+      0.08 * this.gravRailBlend;
+
+    const footLeftHipX = gLeftHipX * (1 - this.airBlend) + airLeftHipX * this.airBlend;
+    const footRightHipX = gRightHipX * (1 - this.airBlend) + airRightHipX * this.airBlend;
+    const baseLeftHipX = footLeftHipX * (1 - gBlend) + skateLeftHipX * gBlend;
+    const baseRightHipX = footRightHipX * (1 - gBlend) + skateRightHipX * gBlend;
+
+    // Bicycle crank pedalling vs Motorbike seated footpegs
+    const pSinL = Math.sin(motion.pedalPhase);
+    const pCosL = Math.cos(motion.pedalPhase);
+    const pSinR = -pSinL;
+    const pCosR = -pCosL;
+    const bikeLeftHipX = -0.58 - pCosL * 0.34;
+    const bikeRightHipX = -0.58 - pCosR * 0.34;
+    const bikeLeftKneeX = 0.86 + Math.max(-0.2, pCosL) * 0.52 + pSinL * 0.16;
+    const bikeRightKneeX = 0.86 + Math.max(-0.2, pCosR) * 0.52 + pSinR * 0.16;
+
+    const rideLeftHipX = isMoto ? -0.78 : bikeLeftHipX;
+    const rideRightHipX = isMoto ? -0.78 : bikeRightHipX;
+    const rideLeftKneeX = isMoto ? 1.16 : bikeLeftKneeX;
+    const rideRightKneeX = isMoto ? 1.16 : bikeRightKneeX;
+    const rideHipSpread = isMoto ? 0.20 : 0.12;
+
+    this.leftHipBone.rotation.x = baseLeftHipX * (1 - rideBlend) + rideLeftHipX * rideBlend;
+    this.rightHipBone.rotation.x = baseRightHipX * (1 - rideBlend) + rideRightHipX * rideBlend;
+    this.leftHipBone.rotation.z =
+      skateLeftHipZ * gBlend * (1 - rideBlend) - rideHipSpread * rideBlend;
+    this.rightHipBone.rotation.z =
+      skateRightHipZ * gBlend * (1 - rideBlend) + rideHipSpread * rideBlend;
 
     const gLeftKneeX =
       Math.max(0, -Math.cos(this.gaitPhase + 0.35)) * (0.68 + this.runBlend * 0.5) * this.moveBlend +
@@ -1106,83 +1301,160 @@ export class CourierRig implements CharacterRig {
     const airLeftKnee = 0.98 * (1 - this.flightBlend) + flyLeftKnee * this.flightBlend;
     const airRightKnee = 0.42 * (1 - this.flightBlend) + flyRightKnee * this.flightBlend;
 
-    this.leftKneeBone.rotation.x = gLeftKneeX * (1 - this.airBlend) + airLeftKnee * this.airBlend;
-    this.rightKneeBone.rotation.x = gRightKneeX * (1 - this.airBlend) + airRightKnee * this.airBlend;
+    const skateKneeBase = 0.58 + gravMom * 0.22 + this.gravBrakeBlend * 0.34;
+    const skateLeftKneeX =
+      Math.max(0.16, skateKneeBase - pushLeft * 0.42) * (1 - this.gravRailBlend) +
+      0.66 * this.gravRailBlend;
+    const skateRightKneeX =
+      Math.max(0.16, skateKneeBase - pushRight * 0.42) * (1 - this.gravRailBlend) +
+      0.46 * this.gravRailBlend;
+
+    const footLeftKneeX = gLeftKneeX * (1 - this.airBlend) + airLeftKnee * this.airBlend;
+    const footRightKneeX = gRightKneeX * (1 - this.airBlend) + airRightKnee * this.airBlend;
+    const baseLeftKneeX = footLeftKneeX * (1 - gBlend) + skateLeftKneeX * gBlend;
+    const baseRightKneeX = footRightKneeX * (1 - gBlend) + skateRightKneeX * gBlend;
+    this.leftKneeBone.rotation.x = baseLeftKneeX * (1 - rideBlend) + rideLeftKneeX * rideBlend;
+    this.rightKneeBone.rotation.x = baseRightKneeX * (1 - rideBlend) + rideRightKneeX * rideBlend;
 
     const gLeftAnkle = Math.sin(this.gaitPhase - 0.6) * 0.22 * this.moveBlend;
     const gRightAnkle = -Math.sin(this.gaitPhase - 0.6) * 0.22 * this.moveBlend;
     const airAnkle = 0.44 + this.flightBlend * 0.16;
-    this.leftAnklePivot.rotation.x = gLeftAnkle * (1 - this.airBlend) + airAnkle * this.airBlend;
-    this.rightAnklePivot.rotation.x = gRightAnkle * (1 - this.airBlend) + airAnkle * this.airBlend;
+    const footLeftAnkle = gLeftAnkle * (1 - this.airBlend) + airAnkle * this.airBlend;
+    const footRightAnkle = gRightAnkle * (1 - this.airBlend) + airAnkle * this.airBlend;
+    const skateAnkle = -0.18 - gravMom * 0.08;
+    const baseLeftAnkle = footLeftAnkle * (1 - gBlend) + skateAnkle * gBlend;
+    const baseRightAnkle = footRightAnkle * (1 - gBlend) + skateAnkle * gBlend;
+    this.leftAnklePivot.rotation.x = baseLeftAnkle * (1 - rideBlend) - 0.22 * rideBlend;
+    this.rightAnklePivot.rotation.x = baseRightAnkle * (1 - rideBlend) - 0.22 * rideBlend;
 
-    // --- Upper Chest: Counter-twist, Forward Lean, Banking into Turns & Cargo Tilt ---
+    // --- Upper Chest: Counter-twist, Low Skater Tuck, Forward Lean, Banking & Cargo Tilt ---
     const targetRoll =
       THREE.MathUtils.clamp(
         -motion.turningRate * TUNING.leanFactor * this.moveBlend - motion.cargoTiltBias * 0.14,
         -0.3,
         0.3,
       ) *
-      (1 - this.flightBlend);
-    const targetPitch =
+        (1 - this.flightBlend) *
+        (1 - rideBlend) *
+        (1 - gBlend) +
+      THREE.MathUtils.clamp(gravCarve * 0.45 - gSin * 0.08 * gravGlideFactor, -0.34, 0.34) * gBlend +
+      motion.vehicleLean * 0.22 * rideBlend;
+    const footTargetPitch =
       ((0.065 + this.runBlend * 0.15) * this.moveBlend + motion.stopSettle * 0.11 + this.airBlend * 0.22) *
       (1 - this.flightBlend);
+    const skateTargetPitch =
+      0.24 + gravMom * 0.24 - this.gravBrakeBlend * 0.28 + gravKick * 0.08;
+    const rideTargetPitch = (isMoto ? 0.20 : 0.34) + Math.min(0.12, motion.speed * 0.006);
+    const nonRidePitch = footTargetPitch * (1 - gBlend) + skateTargetPitch * gBlend;
+    const targetPitch = nonRidePitch * (1 - rideBlend) + rideTargetPitch * rideBlend;
+
     this.leanRoll = dampScalar(this.leanRoll, targetRoll, 10, dt);
     this.leanPitch = dampScalar(this.leanPitch, targetPitch, 10, dt);
 
     this.chestPivot.rotation.z = this.leanRoll;
-    this.chestPivot.rotation.x = this.leanPitch + breath * 0.016 * (1 - this.moveBlend);
+    this.chestPivot.rotation.x = this.leanPitch + breath * 0.016 * (1 - this.moveBlend) * (1 - rideBlend);
     this.chestPivot.rotation.y =
-      s * (0.15 + this.runBlend * 0.1) * this.moveBlend * (1 - this.flightBlend);
+      s * (0.15 + this.runBlend * 0.1) * this.moveBlend * (1 - this.flightBlend) * (1 - rideBlend) * (1 - gBlend) +
+      (gSin * 0.22 * gravGlideFactor - this.gravBrakeBlend * 0.42 * gravSide - this.gravRailBlend * 0.24) * gBlend +
+      motion.steerAngle * 0.18 * rideBlend;
 
-    // --- Seamless SkinnedMesh Arms: Relaxed A-Pose -> Glide Spread -> Sleek Dive Tuck ---
+    // --- Seamless SkinnedMesh Arms: Walk/Flight / Skater Balancing / Handlebars ---
     const armAmp = (0.44 + this.runBlend * 0.46) * this.moveBlend;
     const gLeftShX = -s * armAmp;
     const gRightShX = s * armAmp;
     const flyArmX = 0.35 + motion.diveBlend * 0.55 - motion.flareBlend * 0.4;
     const flyArmZ = 0.92 * (1 - motion.diveBlend * 0.72);
 
-    this.leftShoulderBone.rotation.x =
-      gLeftShX * (1 - this.airBlend) + (0.2 * (1 - this.flightBlend) + flyArmX * this.flightBlend) * this.airBlend;
-    this.rightShoulderBone.rotation.x =
-      gRightShX * (1 - this.airBlend) + (0.2 * (1 - this.flightBlend) + flyArmX * this.flightBlend) * this.airBlend;
+    const footLeftShX =
+      gLeftShX * (1 - this.airBlend) +
+      (0.2 * (1 - this.flightBlend) + flyArmX * this.flightBlend) * this.airBlend;
+    const footRightShX =
+      gRightShX * (1 - this.airBlend) +
+      (0.2 * (1 - this.flightBlend) + flyArmX * this.flightBlend) * this.airBlend;
+
+    // Skater arms: low trailing sweep at speed, counter-swinging on stride kicks, wide balance on rails & braking
+    const skateLeftShX =
+      (0.28 + gravMom * 0.28 - gSin * 0.45 * gravGlideFactor) * (1 - this.gravBrakeBlend) -
+      0.32 * this.gravBrakeBlend;
+    const skateRightShX =
+      (0.28 + gravMom * 0.28 + gSin * 0.45 * gravGlideFactor) * (1 - this.gravBrakeBlend) -
+      0.32 * this.gravBrakeBlend;
+    const skateArmAbduct =
+      0.46 + gravMom * 0.24 + this.gravBrakeBlend * 0.48 + this.gravRailBlend * 0.62 + Math.abs(gCos) * 0.1 * gravGlideFactor;
+
+    const baseLeftShX = footLeftShX * (1 - gBlend) + skateLeftShX * gBlend;
+    const baseRightShX = footRightShX * (1 - gBlend) + skateRightShX * gBlend;
+
+    // Push/pull slightly with steerAngle so hands visibly track the turning handlebars
+    const barShX = isMoto ? -1.04 : -1.16;
+    const rideLeftShX = barShX + motion.steerAngle * 0.26;
+    const rideRightShX = barShX - motion.steerAngle * 0.26;
+
+    this.leftShoulderBone.rotation.x = baseLeftShX * (1 - rideBlend) + rideLeftShX * rideBlend;
+    this.rightShoulderBone.rotation.x = baseRightShX * (1 - rideBlend) + rideRightShX * rideBlend;
 
     const airArmAbduct = 0.88 * (1 - this.flightBlend) + flyArmZ * this.flightBlend;
-    this.leftShoulderBone.rotation.z =
+    const footLeftShZ =
       (-0.26 - breath * 0.022 * (1 - this.moveBlend)) * (1 - this.airBlend) - airArmAbduct * this.airBlend;
-    this.rightShoulderBone.rotation.z =
+    const footRightShZ =
       (0.26 + breath * 0.022 * (1 - this.moveBlend)) * (1 - this.airBlend) + airArmAbduct * this.airBlend;
+    const baseLeftShZ = footLeftShZ * (1 - gBlend) - skateArmAbduct * gBlend;
+    const baseRightShZ = footRightShZ * (1 - gBlend) + skateArmAbduct * gBlend;
+    const rideArmSpread = isMoto ? 0.28 : 0.22;
+    this.leftShoulderBone.rotation.z = baseLeftShZ * (1 - rideBlend) - rideArmSpread * rideBlend;
+    this.rightShoulderBone.rotation.z = baseRightShZ * (1 - rideBlend) + rideArmSpread * rideBlend;
 
     const gLeftElbowX =
       -(0.2 + 0.32 * this.moveBlend + 0.44 * this.runBlend + Math.max(0, s) * 0.26 * this.moveBlend);
     const gRightElbowX =
       -(0.2 + 0.32 * this.moveBlend + 0.44 * this.runBlend + Math.max(0, -s) * 0.26 * this.moveBlend);
-    this.leftElbowBone.rotation.x = gLeftElbowX * (1 - this.airBlend) - 0.14 * this.airBlend;
-    this.rightElbowBone.rotation.x = gRightElbowX * (1 - this.airBlend) - 0.14 * this.airBlend;
+    const footLeftElbow = gLeftElbowX * (1 - this.airBlend) - 0.14 * this.airBlend;
+    const footRightElbow = gRightElbowX * (1 - this.airBlend) - 0.14 * this.airBlend;
+    const skateElbow = -0.34 - gravMom * 0.16 + this.gravRailBlend * 0.18;
+    const baseLeftElbow = footLeftElbow * (1 - gBlend) + skateElbow * gBlend;
+    const baseRightElbow = footRightElbow * (1 - gBlend) + skateElbow * gBlend;
+    const rideElbow = isMoto ? -0.34 : -0.26;
+    this.leftElbowBone.rotation.x = baseLeftElbow * (1 - rideBlend) + rideElbow * rideBlend;
+    this.rightElbowBone.rotation.x = baseRightElbow * (1 - rideBlend) + rideElbow * rideBlend;
 
-    // --- Head: Looks ahead along flight path even when body pitches into glide/dive! ---
-    const idleGlance = Math.sin(this.idleTime * 0.65) * 0.09 * (1 - this.moveBlend) * (1 - this.flightBlend);
+    // --- Head: Looks ahead along road, skate line, or flight path! ---
+    const idleGlance =
+      Math.sin(this.idleTime * 0.65) * 0.09 * (1 - this.moveBlend) * (1 - this.flightBlend) * (1 - rideBlend) * (1 - gBlend);
     const targetHeadYaw =
-      THREE.MathUtils.clamp(motion.turningRate * 0.14, -0.34, 0.34) + idleGlance;
+      THREE.MathUtils.clamp(motion.turningRate * 0.16 + motion.steerAngle * 0.25 * rideBlend, -0.38, 0.38) +
+      idleGlance;
     this.headLookYaw = dampScalar(this.headLookYaw, targetHeadYaw, 8.5, dt);
     this.headPivot.rotation.y = this.headLookYaw;
-    // Counter-pitch head upward in flight so glowing eyes look forward into the horizon!
     const flightHeadLift = -glideBodyPitch * 0.72;
     this.headPivot.rotation.x =
-      (-this.leanPitch * 0.52 + breath * 0.016) * (1 - this.flightBlend) + flightHeadLift;
+      (-this.leanPitch * 0.65 + breath * 0.016) * (1 - this.flightBlend) + flightHeadLift;
     this.headPivot.rotation.z =
-      Math.sin(this.idleTime * 0.55) * 0.03 * (1 - this.moveBlend) * (1 - this.flightBlend);
+      Math.sin(this.idleTime * 0.55) * 0.03 * (1 - this.moveBlend) * (1 - this.flightBlend) * (1 - rideBlend) * (1 - gBlend);
 
-    // --- Smooth Interruptible Scarf-to-Wings Transformation (zero popping, zero z-fighting!) ---
-    // In tier_6_bio, spring-driven wingDeploy (0 -> 1.12 -> 1.0) controls full feathered wings;
-    // in tier_0_foot, subtle jump flutter remains gently visible via small airBlend fallback.
-    const effectiveWingDeploy =
-      motion.wingDeploy > 0.001
+    // --- Jointed Mech Exo-Frame & Mechanical Heat-Jet Wings (tier_5_mech) ---
+    const mechEquipped = Boolean(motion.mechActive) && rideBlend < 0.4;
+    this.mechExo.update(
+      dt,
+      mechEquipped,
+      motion.mechWingSpread ?? (motion.grounded ? 0.14 : 1.0),
+      motion.mechThrustLevel ?? 0,
+      motion.mechHeat ?? 0,
+      Boolean(motion.mechOverheated),
+      motion.mechTurnLag ?? 0,
+      motion.mechBurstPulse ?? 0,
+    );
+
+    // --- Smooth Interruptible Scarf-to-Wings Transformation (only for tier_6_bio flight!) ---
+    // Never sprout wings during ordinary foot/bike/gravboots jumps; bio-wings belong to the final tier.
+    const effectiveWingDeploy = mechEquipped
+      ? 0
+      : motion.wingDeploy > 0.001
         ? motion.wingDeploy
         : motion.isFlying
           ? 1.0
-          : this.airBlend * 0.42;
+          : 0;
 
-    const showWings = effectiveWingDeploy > 0.015;
+    const showWings = !mechEquipped && effectiveWingDeploy > 0.015;
     this.leftWingPivot.visible = showWings;
     this.rightWingPivot.visible = showWings;
 
@@ -1273,16 +1545,22 @@ export class CourierRig implements CharacterRig {
       }
     }
 
-    // Contact shadow grounds the courier on islands/streets and fades smoothly when soaring high
-    this.contactShadow.visible = motion.grounded || !motion.isFlying;
+    // Grounded contact shadow always hugs the surface beneath the courier and fades smoothly with height
+    const groundY = motion.groundY ?? motion.y;
+    const heightAbove = Math.max(0, motion.y - groundY);
+    const hideShadow = heightAbove > 6.5 || (motion.isFlying && heightAbove > 4.5);
+    this.contactShadow.visible = !hideShadow;
     if (this.contactShadow.visible) {
-      const shadowScale = motion.grounded ? 1.0 : 0.62;
+      const heightT = Math.min(1, heightAbove / 4.2);
+      const shadowScale = 1.0 - heightT * 0.44;
+      this.contactShadow.position.y = groundY - motion.y + 0.018;
       this.contactShadow.scale.set(shadowScale, 1, shadowScale);
-      (this.contactShadow.material as THREE.MeshBasicMaterial).opacity = 0.82 * shadowScale;
+      (this.contactShadow.material as THREE.MeshBasicMaterial).opacity = 0.8 * (1 - heightT * 0.68);
     }
   }
 
   dispose(): void {
+    this.mechExo.dispose();
     for (const g of this.geometries) g.dispose();
     for (const m of this.materials) m.dispose();
     for (const t of this.textures) t.dispose();

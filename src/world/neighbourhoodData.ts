@@ -121,6 +121,126 @@ export const DESTINATIONS: Record<DestinationId, DestinationSpec> = {
     z: -28.5,
     markerColor: '#5c8c89',
   },
+  riverside_market: {
+    id: 'riverside_market',
+    name: VI.destinations.riverside_market.name,
+    address: VI.destinations.riverside_market.address,
+    x: 114.0,
+    z: -13.5,
+    markerColor: '#d96b4e',
+  },
+  market_bakery: {
+    id: 'market_bakery',
+    name: VI.destinations.market_bakery.name,
+    address: VI.destinations.market_bakery.address,
+    x: 114.0,
+    z: -36.5,
+    markerColor: '#dfa154',
+  },
+  river_pier: {
+    id: 'river_pier',
+    name: VI.destinations.river_pier.name,
+    address: VI.destinations.river_pier.address,
+    x: 180.5,
+    z: -26.0,
+    markerColor: '#4d94a8',
+  },
+  ice_factory: {
+    id: 'ice_factory',
+    name: VI.destinations.ice_factory.name,
+    address: VI.destinations.ice_factory.address,
+    x: 174.0,
+    z: 28.0,
+    markerColor: '#5c8c89',
+  },
+  pass_foot: {
+    id: 'pass_foot',
+    name: VI.destinations.pass_foot.name,
+    address: VI.destinations.pass_foot.address,
+    x: 175.5,
+    z: 36.5,
+    markerColor: '#c95c3c',
+  },
+  pass_overlook: {
+    id: 'pass_overlook',
+    name: VI.destinations.pass_overlook.name,
+    address: VI.destinations.pass_overlook.address,
+    x: 174.5,
+    z: 126.5,
+    markerColor: '#df6b4e',
+  },
+  unmarked_warehouse: {
+    id: 'unmarked_warehouse',
+    name: VI.destinations.unmarked_warehouse.name,
+    address: VI.destinations.unmarked_warehouse.address,
+    x: 241.0,
+    z: 4.0,
+    markerColor: '#d98c4a',
+  },
+  container_yard_9: {
+    id: 'container_yard_9',
+    name: VI.destinations.container_yard_9.name,
+    address: VI.destinations.container_yard_9.address,
+    x: 263.5,
+    z: -12.0,
+    markerColor: '#5c8c89',
+  },
+  tunnel_door: {
+    id: 'tunnel_door',
+    name: VI.destinations.tunnel_door.name,
+    address: VI.destinations.tunnel_door.address,
+    x: 288.2,
+    z: 123.0,
+    markerColor: '#ffd485',
+  },
+  overpass_kiosk: {
+    id: 'overpass_kiosk',
+    name: VI.destinations.overpass_kiosk.name,
+    address: VI.destinations.overpass_kiosk.address,
+    x: 114,
+    z: -64,
+    markerColor: '#df6b4e',
+  },
+  rooftop_greenhouse: {
+    id: 'rooftop_greenhouse',
+    name: VI.destinations.rooftop_greenhouse.name,
+    address: VI.destinations.rooftop_greenhouse.address,
+    x: 154,
+    z: -100,
+    markerColor: '#5c8486',
+  },
+  wind_tower_deck: {
+    id: 'wind_tower_deck',
+    name: VI.destinations.wind_tower_deck.name,
+    address: VI.destinations.wind_tower_deck.address,
+    x: 45,
+    z: -96,
+    markerColor: '#e6a04e',
+  },
+  ridge_relay: {
+    id: 'ridge_relay',
+    name: VI.destinations.ridge_relay.name,
+    address: VI.destinations.ridge_relay.address,
+    x: -23,
+    z: -75,
+    markerColor: '#e0914f',
+  },
+  crater_bunker: {
+    id: 'crater_bunker',
+    name: VI.destinations.crater_bunker.name,
+    address: VI.destinations.crater_bunker.address,
+    x: -35,
+    z: -103,
+    markerColor: '#5c8486',
+  },
+  wind_station_summit: {
+    id: 'wind_station_summit',
+    name: VI.destinations.wind_station_summit.name,
+    address: VI.destinations.wind_station_summit.address,
+    x: -9,
+    z: -119,
+    markerColor: '#df6b4e',
+  },
   sky_pad: {
     id: 'sky_pad',
     name: VI.destinations.sky_pad.name,
@@ -138,9 +258,9 @@ export const DESTINATION_LIST: DestinationSpec[] = Object.values(DESTINATIONS).f
 // Road network: Main N-S street (x=0, w=11), Main E-W street (z=0, w=11),
 // plus side streets & narrow Vietnamese-style alleys (hẻm) creating shortcuts!
 export const ROAD_RECTS: RoadRect[] = [
-  // Main avenues (asphalt at y = 0.025)
+  // Main avenues (asphalt at y = 0.025; East road stops cleanly at the West bank of the East Canal at x = 48.4)
   { x: 0, z: 0, w: 11, d: 108, kind: 'road', y: 0.025 },
-  { x: 0, z: 0, w: 108, d: 11, kind: 'road', y: 0.025 },
+  { x: -2.8, z: 0, w: 102.4, d: 11, kind: 'road', y: 0.025 },
 
   // Secondary perimeter loop lanes
   { x: -34, z: 0, w: 7, d: 88, kind: 'road', y: 0.025 },
@@ -448,20 +568,19 @@ export interface WallSegment {
 }
 
 export const PERIMETER_WALLS: WallSegment[] = [
-  // Dead-end road gates (N, S, E, W)
+  // Dead-end road gates (N, S, W — East avenue stays wide open to Quận Ven Sông!)
   { id: 'gate_n', x: 0, z: -47, w: 13, d: 1.4, h: 2.6, kind: 'gate' },
   { id: 'gate_s', x: 0, z: 47, w: 13, d: 1.4, h: 2.6, kind: 'gate' },
   { id: 'gate_w', x: -46, z: 0, w: 1.4, d: 15, h: 2.6, kind: 'gate' },
-  { id: 'gate_e', x: 46, z: 0, w: 1.4, d: 15, h: 2.6, kind: 'gate' },
-  // Connecting garden walls filling corners
+  // Connecting garden walls filling corners & framing East boulevard gateway
   { id: 'wall_nw', x: -45, z: -42, w: 4, d: 12, h: 2.4, kind: 'wall' },
   { id: 'wall_ne', x: 45, z: -42, w: 4, d: 12, h: 2.4, kind: 'wall' },
   { id: 'wall_sw', x: -45, z: 42, w: 4, d: 12, h: 2.4, kind: 'wall' },
   { id: 'wall_se', x: 45, z: 42, w: 4, d: 12, h: 2.4, kind: 'wall' },
   { id: 'wall_w_mid_n', x: -46, z: -12, w: 1.4, d: 10, h: 2.4, kind: 'wall' },
   { id: 'wall_w_mid_s', x: -46, z: 12, w: 1.4, d: 10, h: 2.4, kind: 'wall' },
-  { id: 'wall_e_mid_n', x: 46, z: -12, w: 1.4, d: 10, h: 2.4, kind: 'wall' },
-  { id: 'wall_e_mid_s', x: 46, z: 12, w: 1.4, d: 10, h: 2.4, kind: 'wall' },
+  { id: 'wall_e_mid_n', x: 46, z: -12.5, w: 1.4, d: 7.5, h: 2.4, kind: 'wall' },
+  { id: 'wall_e_mid_s', x: 46, z: 12.5, w: 1.4, d: 7.5, h: 2.4, kind: 'wall' },
 ];
 
 // Tall visual landmark visible right from spawn (neighbourhood water tower + Diliveri sign)
@@ -487,8 +606,8 @@ export const TREES: PropPoint[] = [
   { x: -53, z: 8, scale: 1.6 },
   { x: -54, z: 34, scale: 1.5 },
   { x: 53, z: -34, scale: 1.55 },
-  { x: 54, z: -8, scale: 1.45 },
-  { x: 53, z: 14, scale: 1.6 },
+  { x: 52, z: -16, scale: 1.35 },
+  { x: 52, z: 16, scale: 1.4 },
   { x: 54, z: 36, scale: 1.4 },
   { x: -24, z: -55, scale: 1.55 },
   { x: 0, z: -55, scale: 1.65 },

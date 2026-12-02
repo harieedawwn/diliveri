@@ -1,6 +1,7 @@
 import { TUNING } from '../config/tuning';
 import { dampAngle, dampScalar, wrapAnglePi } from '../game/rules';
 import type { PlayerInputFrame } from '../game/types';
+import { moveAndSlideHorizontal, sampleGroundHeight } from '../world/collision';
 import {
   CLOUD_SEA_Y,
   checkFlightRingPass,
@@ -110,15 +111,25 @@ export class BioFlightLocomotion implements LocomotionMode {
     s.flapPulse = Math.max(0, s.flapPulse - dt * 2.8);
 
     // 1. Sample thermal & skim fields once per fixed step
-    const thermal = sampleFlightThermal(s.x, s.y, s.z);
+    const inCity = ctx.activeZone === 'neighbourhood';
+    const thermal = inCity ? 0 : sampleFlightThermal(s.x, s.y, s.z);
     s.thermalStrength = thermal;
     s.inThermal = thermal > 0.08;
-    s.skimFactor = s.isFlying ? sampleFlightSkimFactor(s.x, s.y, s.z, TUNING.flightSkimRadius) : 0;
+    s.skimFactor =
+      s.isFlying && !inCity ? sampleFlightSkimFactor(s.x, s.y, s.z, TUNING.flightSkimRadius) : 0;
+
+    if (ctx.infiniteEnergy) {
+      s.scarfEnergy = 1.0;
+    }
 
     if (!s.isFlying) {
       this.updateGroundedOrJump(dt, input, ctx);
     } else {
       this.updateFlight(dt, input, ctx);
+    }
+
+    if (ctx.infiniteEnergy) {
+      s.scarfEnergy = 1.0;
     }
 
     // 2. Second-order spring wing unfurl/fold (~0.4s with gentle organic overshoot, 100% interruptible!)
@@ -240,7 +251,11 @@ export class BioFlightLocomotion implements LocomotionMode {
 
       const secondAirTap = input.jumpPressed && !s.justJumped && s.coyoteTimer <= 0;
       const heldLaunch = s.airHoldTimer >= 0.15;
-      const deepDropRescue = s.vy < -7.5 && sampleFlightGroundHeight(s.x, s.z, s.y, 0.2) < s.y - 4.0;
+      const inCity = ctx.activeZone === 'neighbourhood';
+      const checkGround = inCity
+        ? sampleGroundHeight(s.x, s.z, s.y, 0.2)
+        : sampleFlightGroundHeight(s.x, s.z, s.y, 0.2);
+      const deepDropRescue = s.vy < -7.5 && checkGround < s.y - 4.0;
 
       if (secondAirTap || heldLaunch || deepDropRescue) {
         this.enterFlight(s);
@@ -248,8 +263,11 @@ export class BioFlightLocomotion implements LocomotionMode {
       }
     }
 
-    // Horizontal & vertical island collision
-    const slide = moveAndSlideFlight(s.x, s.y, s.z, s.vx, s.vz, dt);
+    // Horizontal & vertical collision (city terrain when in neighbourhood, floating islands in flight_test)
+    const inCity = ctx.activeZone === 'neighbourhood';
+    const slide = inCity
+      ? moveAndSlideHorizontal(s.x, s.y, s.z, s.vx, s.vz, dt)
+      : moveAndSlideFlight(s.x, s.y, s.z, s.vx, s.vz, dt);
     s.x = slide.x;
     s.z = slide.z;
     s.vx = slide.vx;
@@ -264,7 +282,9 @@ export class BioFlightLocomotion implements LocomotionMode {
     s.vy += -TUNING.gravity * gravScale * dt;
     s.y += s.vy * dt;
 
-    const groundY = sampleFlightGroundHeight(s.x, s.z, s.y, prevGrounded ? 0.3 : 0.08);
+    const groundY = inCity
+      ? sampleGroundHeight(s.x, s.z, s.y, prevGrounded ? 0.3 : 0.08)
+      : sampleFlightGroundHeight(s.x, s.z, s.y, prevGrounded ? 0.3 : 0.08);
     if (groundY > -1e5 && s.y <= groundY + 0.02 && s.vy <= 0) {
       s.y = groundY;
       if (!prevGrounded && preLandVy < -2.2) {
@@ -436,15 +456,19 @@ export class BioFlightLocomotion implements LocomotionMode {
     s.flareBlend = dampScalar(s.flareBlend, flare, 9.5, dt);
 
     // 4. Warm Thermal Columns: effortless calm climb without input + rapid scarf energy refill!
+    const scarfBonus = Math.max(1, ctx.scarfEnergyBonus ?? 1);
     if (s.thermalStrength > 0.05) {
       const targetThermalVy = TUNING.flightThermalLift * s.thermalStrength;
       if (s.vy < targetThermalVy) {
         s.vy = dampScalar(s.vy, targetThermalVy, isDiving ? 1.4 : 4.6, dt);
       }
-      s.scarfEnergy = Math.min(1, s.scarfEnergy + TUNING.flightThermalEnergyRate * s.thermalStrength * dt);
+      s.scarfEnergy = Math.min(
+        1,
+        s.scarfEnergy + TUNING.flightThermalEnergyRate * s.thermalStrength * scarfBonus * dt,
+      );
     } else if (!isDiving && horizSpeed <= TUNING.flightCruiseSpeed * 1.12) {
       // Gliding calmly slowly refills scarf energy
-      s.scarfEnergy = Math.min(1, s.scarfEnergy + TUNING.flightGlideEnergyRate * dt);
+      s.scarfEnergy = Math.min(1, s.scarfEnergy + TUNING.flightGlideEnergyRate * scarfBonus * dt);
     }
 
     // 5. Terrain & Cloud-Sea Skim Speed Bonus
@@ -453,17 +477,18 @@ export class BioFlightLocomotion implements LocomotionMode {
         TUNING.flightMaxDiveSpeed * 0.96,
         horizSpeed + TUNING.flightSkimBoost * s.skimFactor * dt,
       );
-      s.scarfEnergy = Math.min(1, s.scarfEnergy + 0.07 * s.skimFactor * dt);
+      s.scarfEnergy = Math.min(1, s.scarfEnergy + 0.07 * s.skimFactor * scarfBonus * dt);
     }
 
-    // 6. Wing Flap (Space / Đập cánh): buoyant lift + forward kick, costs scarf energy
+    // 6. Wing Flap (Space / Đập cánh): buoyant lift + forward kick, costs scarf energy (scaled by scarf upgrades)
+    const effectiveFlapCost = TUNING.flightFlapEnergyCost / scarfBonus;
     if (
       input.jumpPressed &&
       s.flapCooldown <= 0 &&
-      s.scarfEnergy >= TUNING.flightFlapEnergyCost * 0.55
+      s.scarfEnergy >= effectiveFlapCost * 0.55
     ) {
-      const power = Math.min(1, s.scarfEnergy / TUNING.flightFlapEnergyCost);
-      s.scarfEnergy = Math.max(0, s.scarfEnergy - TUNING.flightFlapEnergyCost);
+      const power = Math.min(1, s.scarfEnergy / effectiveFlapCost);
+      s.scarfEnergy = Math.max(0, s.scarfEnergy - effectiveFlapCost);
       s.vy = Math.max(s.vy * 0.45, 0) + TUNING.flightFlapImpulseY * (0.65 + 0.35 * power);
       horizSpeed = Math.min(
         TUNING.flightMaxDiveSpeed,
@@ -503,8 +528,11 @@ export class BioFlightLocomotion implements LocomotionMode {
       s.vy += cargo.forceY * 0.45 * dt;
     }
 
-    // 8. Move & resolve floating rock collisions
-    const slide = moveAndSlideFlight(s.x, s.y, s.z, s.vx, s.vz, dt);
+    // 8. Move & resolve collisions (city buildings/mountains or floating islands)
+    const inCity = ctx.activeZone === 'neighbourhood';
+    const slide = inCity
+      ? moveAndSlideHorizontal(s.x, s.y, s.z, s.vx, s.vz, dt)
+      : moveAndSlideFlight(s.x, s.y, s.z, s.vx, s.vz, dt);
     s.x = slide.x;
     s.z = slide.z;
     s.vx = slide.vx;
@@ -516,8 +544,8 @@ export class BioFlightLocomotion implements LocomotionMode {
     const preLandVy = s.vy;
     s.y += s.vy * dt;
 
-    // 9. Sky Ring Check (gentle chime + scarf recharge + crisp speed surge)
-    if (s.ringCooldown <= 0) {
+    // 9. Sky Ring Check (flight_test archipelago only)
+    if (!inCity && s.ringCooldown <= 0) {
       const ringIdx = checkFlightRingPass(s.x, s.y, s.z);
       if (ringIdx >= 0) {
         s.ringCooldown = 1.4;
@@ -530,8 +558,8 @@ export class BioFlightLocomotion implements LocomotionMode {
       }
     }
 
-    // 10. Cloud Sea Soft Buoyant Floor (slicing through clouds gives a buoyant updraft — never fall into void!)
-    if (s.y < CLOUD_SEA_Y) {
+    // 10. Cloud Sea Soft Buoyant Floor (flight_test only — city uses real terrain below)
+    if (!inCity && s.y < CLOUD_SEA_Y) {
       const depth = CLOUD_SEA_Y - s.y;
       s.vy += (14.5 + depth * 6.0) * dt;
       if (s.y < CLOUD_SEA_Y - 2.2) {
@@ -541,8 +569,10 @@ export class BioFlightLocomotion implements LocomotionMode {
       s.scarfEnergy = Math.min(1, s.scarfEnergy + dt * 0.25);
     }
 
-    // 11. Touchdown detection on any floating island plateau -> fold wings smoothly back into scarf!
-    const groundY = sampleFlightGroundHeight(s.x, s.z, s.y + 0.35, 0.45);
+    // 11. Touchdown detection on terrain / rooftops / floating islands -> fold wings smoothly back into scarf!
+    const groundY = inCity
+      ? sampleGroundHeight(s.x, s.z, s.y + 0.35, 0.45)
+      : sampleFlightGroundHeight(s.x, s.z, s.y + 0.35, 0.45);
     if (groundY > -1e5 && s.y <= groundY + 0.08 && s.vy <= 0.6) {
       s.y = groundY;
       // Careful flared landing cushions effective impact speed so fragile parcels survive intact!
