@@ -119,6 +119,7 @@ export function Neighbourhood() {
   const lanternOrbRef = useRef<THREE.InstancedMesh>(null);
   const bollardRef = useRef<THREE.InstancedMesh>(null);
   const benchSeatRef = useRef<THREE.InstancedMesh>(null);
+  const benchBackRef = useRef<THREE.InstancedMesh>(null);
 
   const lampPostRef = useRef<THREE.InstancedMesh>(null);
   const lampHeadRef = useRef<THREE.InstancedMesh>(null);
@@ -233,57 +234,6 @@ export function Neighbourhood() {
       32,
     );
 
-    // Curved gooseneck streetlamp post (pedestal + pole + swan-neck arm + shade)
-    const lampParts: THREE.BufferGeometry[] = [];
-    const lBase = new THREE.CylinderGeometry(0.14, 0.2, 0.45, 8);
-    lBase.translate(0, 0.225, 0);
-    lampParts.push(lBase);
-    const lPole = new THREE.CylinderGeometry(0.055, 0.085, 4.75, 8);
-    lPole.translate(0, 2.75, 0);
-    lampParts.push(lPole);
-    const lArmCurve = new THREE.QuadraticBezierCurve3(
-      new THREE.Vector3(0, 4.95, 0),
-      new THREE.Vector3(0, 5.55, 0.34),
-      new THREE.Vector3(0, 5.26, 0.72),
-    );
-    lampParts.push(new THREE.TubeGeometry(lArmCurve, 10, 0.036, 6, false));
-    const lShade = new THREE.ConeGeometry(0.24, 0.16, 10);
-    lShade.translate(0, 5.24, 0.72);
-    lampParts.push(lShade);
-    const lampNorm = lampParts.map((g) => (g.index ? g.toNonIndexed() : g));
-    const gooseneckLamp = mergeGeometries(lampNorm, false)!;
-    for (const g of lampParts) g.dispose();
-    for (const g of lampNorm) if (!lampParts.includes(g)) g.dispose();
-
-    // Grounded slatted park bench with cast-iron style side legs & armrests
-    const benchParts: THREE.BufferGeometry[] = [];
-    for (const sx of [-0.66, 0.66]) {
-      const fLeg = new RoundedBoxGeometry(0.08, 0.46, 0.08, 1, 0.015);
-      fLeg.translate(sx, 0.23, 0.18);
-      benchParts.push(fLeg);
-      const bLeg = new RoundedBoxGeometry(0.08, 0.86, 0.08, 1, 0.015);
-      bLeg.translate(sx, 0.43, -0.2);
-      benchParts.push(bLeg);
-      const arm = new RoundedBoxGeometry(0.08, 0.06, 0.44, 1, 0.015);
-      arm.translate(sx, 0.62, -0.02);
-      benchParts.push(arm);
-    }
-    for (const sz of [-0.12, 0.04, 0.19]) {
-      const slat = new RoundedBoxGeometry(1.68, 0.06, 0.12, 1, 0.015);
-      slat.translate(0, 0.46, sz);
-      benchParts.push(slat);
-    }
-    for (const sy of [0.68, 0.84]) {
-      const bSlat = new RoundedBoxGeometry(1.68, 0.11, 0.055, 1, 0.015);
-      bSlat.rotateX(-0.14);
-      bSlat.translate(0, sy, -0.22);
-      benchParts.push(bSlat);
-    }
-    const benchNorm = benchParts.map((g) => (g.index ? g.toNonIndexed() : g));
-    const slattedBench = applyVerticalGradient(mergeGeometries(benchNorm, false)!, '#b5947a', '#ffffff', 0.8);
-    for (const g of benchParts) g.dispose();
-    for (const g of benchNorm) if (!benchParts.includes(g)) g.dispose();
-
     return {
       roundedWall,
       roundedPlinth,
@@ -302,8 +252,6 @@ export function Neighbourhood() {
       cafeStool,
       groundAoPlane,
       pollenSprite,
-      gooseneckLamp,
-      slattedBench,
     };
   }, []);
 
@@ -373,26 +321,6 @@ export function Neighbourhood() {
             tx,
             tz,
           });
-        }
-        // Subtle side-wall windows on taller/wider corner buildings so side facades feel alive too
-        const sideSpan = b.facing === 'N' || b.facing === 'S' ? b.d : b.w;
-        if (sideSpan >= 7.0) {
-          const sideDist = sideSpan * 0.5 + 0.04;
-          for (const sideSign of [-1, 1]) {
-            const snx = tx * sideSign;
-            const snz = tz * sideSign;
-            const sRotY = Math.atan2(snx, snz);
-            list.push({
-              x: b.x + snx * sideDist,
-              y,
-              z: b.z + snz * sideDist,
-              rotY: sRotY,
-              nx: snx,
-              nz: snz,
-              tx: -snz,
-              tz: snx,
-            });
-          }
         }
       }
     }
@@ -553,7 +481,27 @@ export function Neighbourhood() {
     return new THREE.LatheGeometry(pts, 14);
   }, []);
 
-  // Distant mountain horizon is rendered seamlessly by SkyAndLights 3-layer panoramic backdrop.
+  // Soft distant silhouette hills framing the golden-hour horizon (kept clear of East Riverside District!)
+  const distantHillsGeo = useMemo(() => {
+    const parts: THREE.BufferGeometry[] = [];
+    const hills: Array<[number, number, number, number]> = [
+      [-92, -92, 46, 20],
+      [-22, -104, 54, 24],
+      [52, -96, 48, 18],
+      [26, 102, 56, 22],
+      [-48, 98, 48, 18],
+      [-100, 16, 46, 20],
+    ];
+    for (const [hx, hz, r, h] of hills) {
+      const g = new THREE.SphereGeometry(r, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.5);
+      g.scale(1.22, h / r, 1.0);
+      g.translate(hx, -1.5, hz);
+      parts.push(applyVerticalGradient(g, '#b99c88', '#efe0cf', 0.85));
+    }
+    const merged = mergeGeometries(parts, false);
+    for (const p of parts) p.dispose();
+    return merged;
+  }, []);
 
   // Distant neighbourhood skyline silhouettes beyond West/North/South perimeter walls (East opens to Quận Ven Sông!)
   const distantTownGeo = useMemo(() => {
@@ -926,33 +874,43 @@ export function Neighbourhood() {
       bollardRef.current.computeBoundingSphere();
     }
 
-    if (benchSeatRef.current) {
+    if (benchSeatRef.current && benchBackRef.current) {
       BENCHES.forEach((b, i) => {
-        _dummy.position.set(b.x, 0.16, b.z);
+        _dummy.position.set(b.x, 0.56, b.z);
         _dummy.rotation.set(0, b.rotY, 0);
-        _dummy.scale.set(1, 1, 1);
+        _dummy.scale.set(1.65, 0.1, 0.52);
         _dummy.updateMatrix();
         benchSeatRef.current!.setMatrixAt(i, _dummy.matrix);
+
+        const bz = Math.cos(b.rotY) * -0.22;
+        const bx = Math.sin(b.rotY) * -0.22;
+        _dummy.position.set(b.x + bx, 0.86, b.z + bz);
+        _dummy.rotation.set(-0.15, b.rotY, 0);
+        _dummy.scale.set(1.65, 0.36, 0.08);
+        _dummy.updateMatrix();
+        benchBackRef.current!.setMatrixAt(i, _dummy.matrix);
       });
       benchSeatRef.current.instanceMatrix.needsUpdate = true;
+      benchBackRef.current.instanceMatrix.needsUpdate = true;
       benchSeatRef.current.computeBoundingSphere();
+      benchBackRef.current.computeBoundingSphere();
     }
 
-    // 11. Curved Gooseneck Street Lamps & Power Poles
+    // 11. Street Lamps & Power Poles
     if (lampPostRef.current && lampHeadRef.current) {
       STREET_LAMPS.forEach((l, i) => {
         const rot = l.rotY ?? 0;
-        _dummy.position.set(l.x, 0.16, l.z);
+        _dummy.position.set(l.x, 2.6, l.z);
         _dummy.rotation.set(0, rot, 0);
-        _dummy.scale.set(1, 1, 1);
+        _dummy.scale.set(0.11, 5.2, 0.11);
         _dummy.updateMatrix();
         lampPostRef.current!.setMatrixAt(i, _dummy.matrix);
 
-        const armX = Math.sin(rot) * 0.72;
-        const armZ = Math.cos(rot) * 0.72;
-        _dummy.position.set(l.x + armX, 5.28, l.z + armZ);
+        const armX = Math.sin(rot) * 0.65;
+        const armZ = Math.cos(rot) * 0.65;
+        _dummy.position.set(l.x + armX, 5.15, l.z + armZ);
         _dummy.rotation.set(0, rot, 0);
-        _dummy.scale.set(0.22, 0.22, 0.22);
+        _dummy.scale.set(0.28, 0.2, 0.36);
         _dummy.updateMatrix();
         lampHeadRef.current!.setMatrixAt(i, _dummy.matrix);
       });
@@ -995,6 +953,7 @@ export function Neighbourhood() {
       mergedRoadGeos.sidewalk?.dispose();
       mergedPerimeterGeos.wall?.dispose();
       mergedPerimeterGeos.gate?.dispose();
+      distantHillsGeo?.dispose();
       distantTownGeo?.dispose();
       ceramicVaseGeo.dispose();
       dustMotesGeo.dispose();
@@ -1015,8 +974,6 @@ export function Neighbourhood() {
       sharedGeos.cafeStool.dispose();
       sharedGeos.groundAoPlane.dispose();
       sharedGeos.pollenSprite.dispose();
-      sharedGeos.gooseneckLamp.dispose();
-      sharedGeos.slattedBench.dispose();
     };
   }, [
     materials,
@@ -1024,6 +981,7 @@ export function Neighbourhood() {
     mergedRoadDashesGeo,
     mergedRoadGeos,
     mergedPerimeterGeos,
+    distantHillsGeo,
     distantTownGeo,
     ceramicVaseGeo,
     dustMotesGeo,
@@ -1051,6 +1009,7 @@ export function Neighbourhood() {
       >
         <planeGeometry args={[152.8, 260]} />
       </mesh>
+      {distantHillsGeo && <mesh geometry={distantHillsGeo} material={materials.distantHill} />}
       {distantTownGeo && <mesh geometry={distantTownGeo} material={materials.distantTown} />}
 
       {/* Merged roads, narrow alleys, sidewalks, and plazas at disjoint Y heights (4 draw calls) */}
@@ -1203,19 +1162,9 @@ export function Neighbourhood() {
           castShadow
           receiveShadow
         />
-        {/* Iconic coral Diliveri neighbourhood postbox beside depot counter */}
-        <group position={[1.05, 0, 1.55]}>
-          <mesh position={[0, 0.52, 0]} material={materials.metalDark} castShadow>
-            <cylinderGeometry args={[0.07, 0.09, 1.04, 8]} />
-          </mesh>
-          <mesh position={[0, 1.08, 0]} scale={[0.42, 0.56, 0.34]} geometry={sharedGeos.roundedProp} material={materials.terracottaPot} castShadow />
-          <mesh position={[0, 1.38, 0]} material={materials.terracottaPot} castShadow>
-            <cylinderGeometry args={[0.22, 0.24, 0.14, 10]} />
-          </mesh>
-        </group>
       </group>
 
-      {/* Handcrafted Vignette 2: Tiệm gốm góc ngã tư ceramic display vases + hanging shop signboard */}
+      {/* Handcrafted Vignette 2: Tiệm gốm góc ngã tư ceramic display vases */}
       <group position={[11.6, 0.16, -10.5]}>
         <mesh
           position={[0, 0.28, 0]}
@@ -1228,23 +1177,15 @@ export function Neighbourhood() {
         <mesh position={[0.05, 0.56, -0.45]} geometry={ceramicVaseGeo} material={materials.ceramicVase} castShadow />
         <mesh position={[-0.08, 0.56, 0.15]} scale={0.78} geometry={ceramicVaseGeo} material={materials.ceramicVase} castShadow />
         <mesh position={[0.08, 0.56, 0.62]} scale={0.65} geometry={ceramicVaseGeo} material={materials.parcelCardboard} castShadow />
-        {/* Projecting vertical shop signboard */}
-        <mesh position={[-0.3, 3.6, 0.85]} material={materials.metalDark}>
-          <boxGeometry args={[0.9, 0.06, 0.06]} />
-        </mesh>
-        <mesh position={[-0.62, 3.05, 0.85]} scale={[0.52, 1.05, 0.1]} geometry={sharedGeos.roundedProp} material={materials.terracottaPot} castShadow />
       </group>
 
-      {/* Handcrafted Vignette 3: Quán cà phê sân gạch low courtyard tables, stools & warm sunshade umbrellas */}
+      {/* Handcrafted Vignette 3: Quán cà phê sân gạch low courtyard tables & stools */}
       <group position={[-26.2, 0.16, 25.5]}>
         {[0, 2.6].map((dz, idx) => (
           <group key={`cafe_set_${idx}`} position={[0, 0, dz]}>
             <mesh position={[0, 0.46, 0]} geometry={sharedGeos.cafeTableTop} material={materials.cafeWood} castShadow />
-            <mesh position={[0, 1.28, 0]} material={materials.metalDark}>
-              <cylinderGeometry args={[0.045, 0.065, 2.56, 8]} />
-            </mesh>
-            <mesh position={[0, 2.55, 0]} material={idx === 0 ? materials.terracottaPot : materials.shutterWood} castShadow>
-              <coneGeometry args={[1.28, 0.48, 8]} />
+            <mesh position={[0, 0.23, 0]} material={materials.metalDark}>
+              <cylinderGeometry args={[0.05, 0.07, 0.46, 8]} />
             </mesh>
             {[-0.62, 0.62].map((sx, sIdx) => (
               <mesh
@@ -1315,10 +1256,13 @@ export function Neighbourhood() {
         <cylinderGeometry args={[0.7, 0.85, 1, 8]} />
       </instancedMesh>
 
-      <instancedMesh ref={benchSeatRef} args={[sharedGeos.slattedBench, materials.cafeWood, BENCHES.length]} castShadow receiveShadow />
+      <instancedMesh ref={benchSeatRef} args={[sharedGeos.roundedProp, materials.cafeWood, BENCHES.length]} castShadow />
+      <instancedMesh ref={benchBackRef} args={[sharedGeos.roundedProp, materials.cafeWood, BENCHES.length]} castShadow />
 
-      {/* Instanced Curved Gooseneck Street Lamps & Power Poles */}
-      <instancedMesh ref={lampPostRef} args={[sharedGeos.gooseneckLamp, materials.metalDark, STREET_LAMPS.length]} castShadow />
+      {/* Instanced Street Lamps & Power Poles */}
+      <instancedMesh ref={lampPostRef} args={[undefined, undefined, STREET_LAMPS.length]} material={materials.metalDark} castShadow>
+        <cylinderGeometry args={[0.5, 0.75, 1, 8]} />
+      </instancedMesh>
       <instancedMesh ref={lampHeadRef} args={[undefined, undefined, STREET_LAMPS.length]} material={materials.lampGlow}>
         <sphereGeometry args={[0.5, 8, 8]} />
       </instancedMesh>

@@ -32,7 +32,6 @@ export function CameraRig() {
   const currentArmDistRef = useRef(TUNING.cameraDistance);
   const noiseTimeRef = useRef(0);
   const prevZoneRef = useRef(useGameStore.getState().activeZone);
-  const lastWarpSeqRef = useRef(runtimeState.gravWarpReq.seq);
   const prevPhaseRef = useRef(useGameStore.getState().phase);
   const titleExitTimerRef = useRef(0);
 
@@ -103,10 +102,9 @@ export function CameraRig() {
     const isFlightZone = store.activeZone === 'flight_test';
     const persp = camera as THREE.PerspectiveCamera;
 
-    // Reset smooth camera anchor cleanly on zone switch or instant warp so camera never flies through terrain
-    if (prevZoneRef.current !== store.activeZone || lastWarpSeqRef.current !== runtimeState.gravWarpReq.seq) {
+    // Reset smooth camera anchor cleanly on zone switch so camera doesn't fly across 100m of void
+    if (prevZoneRef.current !== store.activeZone) {
       prevZoneRef.current = store.activeZone;
-      lastWarpSeqRef.current = runtimeState.gravWarpReq.seq;
       initializedRef.current = false;
       const targetFar = isFlightZone ? 370 : 250;
       if (persp.far !== targetFar) {

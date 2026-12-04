@@ -190,15 +190,22 @@ export class BioFlightLocomotion implements LocomotionMode {
     const targetVx = wishX * maxSpeed * wishMag;
     const targetVz = wishZ * maxSpeed * wishMag;
 
-    const grip = (cargo ? cargo.gripMultiplier : 1) * (ctx.gripBonus ?? 1);
-    const controlMult = (s.grounded ? 1 : TUNING.airControl) * grip;
-    const baseLambda = hasInput ? TUNING.groundAccel / 2.65 : TUNING.groundDecel / 2.0;
-    const blend = 1 - Math.exp(-Math.max(0.5, baseLambda * controlMult) * dt);
-    s.vx += (targetVx - s.vx) * blend;
-    s.vz += (targetVz - s.vz) * blend;
-    if (!hasInput && s.vx * s.vx + s.vz * s.vz < 0.0036) {
-      s.vx = 0;
-      s.vz = 0;
+    const grip = cargo ? cargo.gripMultiplier : 1;
+    const rate = (hasInput ? TUNING.groundAccel : TUNING.groundDecel) * (s.grounded ? 1 : 0.5) * grip;
+
+    const dvx = targetVx - s.vx;
+    const dvz = targetVz - s.vz;
+    const dvLen = Math.hypot(dvx, dvz);
+    if (dvLen > 1e-5) {
+      const maxDelta = rate * dt;
+      if (dvLen <= maxDelta) {
+        s.vx = targetVx;
+        s.vz = targetVz;
+      } else {
+        const sc = maxDelta / dvLen;
+        s.vx += dvx * sc;
+        s.vz += dvz * sc;
+      }
     }
 
     if (cargo) {
@@ -284,11 +291,6 @@ export class BioFlightLocomotion implements LocomotionMode {
         s.justLanded = true;
         s.landImpactSpeed = -preLandVy;
       }
-      s.vy = 0;
-      s.grounded = true;
-    } else if (prevGrounded && groundY > -1e5 && s.y > groundY && s.y - groundY <= 0.34 && s.vy <= 0) {
-      s.y = dampScalar(s.y, groundY, 26, dt);
-      if (Math.abs(s.y - groundY) < 0.01) s.y = groundY;
       s.vy = 0;
       s.grounded = true;
     } else {
@@ -406,10 +408,7 @@ export class BioFlightLocomotion implements LocomotionMode {
     } else {
       // Spread wings: calm, buoyant gliding with gentle stick pitch control
       // Pulling stick back (pitchIn < -0.2) flares nose up to slow down for gentle landings OR convert speed into climb!
-      const inCityZone = ctx.activeZone === 'neighbourhood';
-      const groundBelow = inCityZone
-        ? sampleGroundHeight(s.x, s.z, s.y, 0.5)
-        : sampleFlightGroundHeight(s.x, s.z, s.y, 0.5);
+      const groundBelow = sampleFlightGroundHeight(s.x, s.z, s.y, 0.5);
       const altAbovePad = groundBelow > -1e5 ? Math.max(0, s.y - groundBelow) : 99;
       const nearLanding = altAbovePad < 6.5;
 
@@ -438,9 +437,8 @@ export class BioFlightLocomotion implements LocomotionMode {
         s.vy -= pitchIn * 2.2 * dt;
       }
 
-      // Natural aerodynamic glide sink + flare cushioning + subtle coordinated bank buoyancy
-      const bankBuoyancy = Math.min(0.28, Math.abs(s.flightRoll) * 0.36);
-      const targetVy = -TUNING.flightGlideSink * Math.max(0.32, 1 - flare * 0.52 - bankBuoyancy);
+      // Natural aerodynamic glide sink + flare cushioning
+      const targetVy = -TUNING.flightGlideSink * (1 - flare * 0.52);
       const liftRate = s.vy < targetVy ? 4.4 : 2.1; // Strong wing lift catches drops quickly, lets climbs arc smoothly!
       s.vy = dampScalar(s.vy, targetVy, liftRate, dt);
 
@@ -532,7 +530,6 @@ export class BioFlightLocomotion implements LocomotionMode {
 
     // 8. Move & resolve collisions (city buildings/mountains or floating islands)
     const inCity = ctx.activeZone === 'neighbourhood';
-    const preWallH = Math.hypot(s.vx, s.vz);
     const slide = inCity
       ? moveAndSlideHorizontal(s.x, s.y, s.z, s.vx, s.vz, dt)
       : moveAndSlideFlight(s.x, s.y, s.z, s.vx, s.vz, dt);
@@ -540,16 +537,8 @@ export class BioFlightLocomotion implements LocomotionMode {
     s.z = slide.z;
     s.vx = slide.vx;
     s.vz = slide.vz;
-    if (slide.hitWall) {
-      const postWallH = Math.hypot(s.vx, s.vz);
-      const impactRatio = slide.wallImpactSpeed / Math.max(1, preWallH);
-      if (impactRatio < 0.5 && postWallH > 3.0) {
-        // Glancing mid-air cliff/wall brush: swoop cleanly along wall tangent instead of stalling
-        const slideYaw = Math.atan2(s.vx, s.vz);
-        s.yaw = dampAngle(s.yaw, slideYaw, 10, dt);
-      } else if (slide.wallImpactSpeed > 1.2) {
-        s.wallSlamImpactSpeed = slide.wallImpactSpeed;
-      }
+    if (slide.hitWall && slide.wallImpactSpeed > 1.2) {
+      s.wallSlamImpactSpeed = slide.wallImpactSpeed;
     }
 
     const preLandVy = s.vy;

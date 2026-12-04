@@ -108,7 +108,6 @@ export function sampleGroundSlope(x: number, z: number, yaw: number, currentY?: 
   }
   const hAhead = sampleWorldTerrainHeight(x + fx * step, z + fz * step);
   const hBehind = sampleWorldTerrainHeight(x - fx * step, z - fz * step);
-  if (Math.abs(hAhead - hBehind) > 2.2) return 0;
   return Math.atan2(hAhead - hBehind, step * 2);
 }
 
@@ -170,8 +169,8 @@ export function moveAndSlideHorizontal(
   radius: number = PLAYER_RADIUS,
   solids: ReadonlyArray<Box2D> = ALL_SOLID_COLLIDERS,
 ): MoveAndSlideResult {
-  let nx = x;
-  let nz = z;
+  let nx = x + vx * dt;
+  let nz = z + vz * dt;
   let outVx = vx;
   let outVz = vz;
   let hitWall = false;
@@ -179,137 +178,126 @@ export function moveAndSlideHorizontal(
   let hitNormalX = 0;
   let hitNormalZ = 0;
 
-  const totalDist = Math.hypot(vx * dt, vz * dt);
-  const maxSubstep = Math.max(0.28, radius * 0.75);
-  const substeps = totalDist > maxSubstep ? Math.min(8, Math.ceil(totalDist / maxSubstep)) : 1;
-  const subDt = dt / substeps;
+  // Keep inside combined connected outer world bounds (Neighbourhood + Riverside + Elevated Rooftops + Mountain Peaks + Đèo Đông + Highway + Industrial)
+  const inMountainSector = z < -50 && x <= 30;
+  const minXBound = inMountainSector ? -52.0 : -(WORLD_HALF_SIZE - 9); // -47 in city, -52 in northern mountains
+  const maxXBound = 294.2;
+  const minZBound =
+    x >= -52 && x <= 26
+      ? y > 9.5 || z < -50
+        ? -134.0
+        : -(WORLD_HALF_SIZE - 9)
+      : x > 26 && x <= 174
+        ? -116.0
+        : -(WORLD_HALF_SIZE - 9);
+  const maxZBound = 135.5;
 
-  for (let sub = 0; sub < substeps; sub++) {
-    nx += outVx * subDt;
-    nz += outVz * subDt;
-
-    // Keep inside combined connected outer world bounds (Neighbourhood + Riverside + Elevated Rooftops + Mountain Peaks + Đèo Đông + Highway + Industrial)
-    const inMountainSector = nz < -50 && nx <= 30;
-    const minXBound = inMountainSector ? -52.0 : -(WORLD_HALF_SIZE - 9); // -47 in city, -52 in northern mountains
-    const maxXBound = 294.2;
-    const minZBound =
-      nx >= -52 && nx <= 26
-        ? y > 9.5 || nz < -50
-          ? -134.0
-          : -(WORLD_HALF_SIZE - 9)
-        : nx > 26 && nx <= 174
-          ? -116.0
-          : -(WORLD_HALF_SIZE - 9);
-    const maxZBound = 135.5;
-
-    if (nx < minXBound) {
-      nx = minXBound;
-      if (outVx < 0) {
-        maxImpactSpeed = Math.max(maxImpactSpeed, -outVx);
-        outVx = 0;
-        hitWall = true;
-        hitNormalX = 1;
-        hitNormalZ = 0;
-      }
-    } else if (nx > maxXBound) {
-      nx = maxXBound;
-      if (outVx > 0) {
-        maxImpactSpeed = Math.max(maxImpactSpeed, outVx);
-        outVx = 0;
-        hitWall = true;
-        hitNormalX = -1;
-        hitNormalZ = 0;
-      }
+  if (nx < minXBound) {
+    nx = minXBound;
+    if (outVx < 0) {
+      maxImpactSpeed = Math.max(maxImpactSpeed, -outVx);
+      outVx = 0;
+      hitWall = true;
+      hitNormalX = 1;
+      hitNormalZ = 0;
     }
-    if (nz < minZBound) {
-      nz = minZBound;
-      if (outVz < 0) {
-        maxImpactSpeed = Math.max(maxImpactSpeed, -outVz);
-        outVz = 0;
-        hitWall = true;
-        hitNormalX = 0;
-        hitNormalZ = 1;
-      }
-    } else if (nz > maxZBound) {
-      nz = maxZBound;
-      if (outVz > 0) {
-        maxImpactSpeed = Math.max(maxImpactSpeed, outVz);
-        outVz = 0;
-        hitWall = true;
-        hitNormalX = 0;
-        hitNormalZ = -1;
-      }
+  } else if (nx > maxXBound) {
+    nx = maxXBound;
+    if (outVx > 0) {
+      maxImpactSpeed = Math.max(maxImpactSpeed, outVx);
+      outVx = 0;
+      hitWall = true;
+      hitNormalX = -1;
+      hitNormalZ = 0;
     }
+  }
+  if (nz < minZBound) {
+    nz = minZBound;
+    if (outVz < 0) {
+      maxImpactSpeed = Math.max(maxImpactSpeed, -outVz);
+      outVz = 0;
+      hitWall = true;
+      hitNormalX = 0;
+      hitNormalZ = 1;
+    }
+  } else if (nz > maxZBound) {
+    nz = maxZBound;
+    if (outVz > 0) {
+      maxImpactSpeed = Math.max(maxImpactSpeed, outVz);
+      outVz = 0;
+      hitWall = true;
+      hitNormalX = 0;
+      hitNormalZ = -1;
+    }
+  }
 
-    // 3 solver passes handle interior corners smoothly without jitter
-    for (let pass = 0; pass < 3; pass++) {
-      let anyPush = false;
-      for (let i = 0; i < solids.length; i++) {
-        const b = solids[i];
-        if (y >= b.topY - 0.05) continue;
-        if (b.minY !== undefined && y + PLAYER_HEIGHT <= b.minY + 0.05) continue;
+  // 3 solver passes handle interior corners smoothly without jitter
+  for (let pass = 0; pass < 3; pass++) {
+    let anyPush = false;
+    for (let i = 0; i < solids.length; i++) {
+      const b = solids[i];
+      if (y >= b.topY - 0.05) continue;
 
-        const closestX = Math.max(b.minX, Math.min(nx, b.maxX));
-        const closestZ = Math.max(b.minZ, Math.min(nz, b.maxZ));
-        const dx = nx - closestX;
-        const dz = nz - closestZ;
-        const distSq = dx * dx + dz * dz;
+      const closestX = Math.max(b.minX, Math.min(nx, b.maxX));
+      const closestZ = Math.max(b.minZ, Math.min(nz, b.maxZ));
+      const dx = nx - closestX;
+      const dz = nz - closestZ;
+      const distSq = dx * dx + dz * dz;
 
-        if (distSq < radius * radius) {
-          anyPush = true;
-          hitWall = true;
+      if (distSq < radius * radius) {
+        anyPush = true;
+        hitWall = true;
 
-          let normalX = 0;
-          let normalZ = 0;
-          let penetration = 0;
+        let normalX = 0;
+        let normalZ = 0;
+        let penetration = 0;
 
-          if (distSq > 1e-8) {
-            const dist = Math.sqrt(distSq);
-            normalX = dx / dist;
-            normalZ = dz / dist;
-            penetration = radius - dist;
+        if (distSq > 1e-8) {
+          const dist = Math.sqrt(distSq);
+          normalX = dx / dist;
+          normalZ = dz / dist;
+          penetration = radius - dist;
+        } else {
+          // Center penetrated inside box: push out along shallowest axis
+          const penLeft = Math.abs(nx - b.minX);
+          const penRight = Math.abs(b.maxX - nx);
+          const penTop = Math.abs(nz - b.minZ);
+          const penBottom = Math.abs(b.maxZ - nz);
+          const minPen = Math.min(penLeft, penRight, penTop, penBottom);
+          if (minPen === penLeft) {
+            normalX = -1;
+            penetration = penLeft + radius;
+          } else if (minPen === penRight) {
+            normalX = 1;
+            penetration = penRight + radius;
+          } else if (minPen === penTop) {
+            normalZ = -1;
+            penetration = penTop + radius;
           } else {
-            // Center penetrated inside box: push out along shallowest axis
-            const penLeft = Math.abs(nx - b.minX);
-            const penRight = Math.abs(b.maxX - nx);
-            const penTop = Math.abs(nz - b.minZ);
-            const penBottom = Math.abs(b.maxZ - nz);
-            const minPen = Math.min(penLeft, penRight, penTop, penBottom);
-            if (minPen === penLeft) {
-              normalX = -1;
-              penetration = penLeft + radius;
-            } else if (minPen === penRight) {
-              normalX = 1;
-              penetration = penRight + radius;
-            } else if (minPen === penTop) {
-              normalZ = -1;
-              penetration = penTop + radius;
-            } else {
-              normalZ = 1;
-              penetration = penBottom + radius;
-            }
-          }
-
-          nx += normalX * (penetration + 0.0005);
-          nz += normalZ * (penetration + 0.0005);
-
-          // Velocity component moving into the wall
-          const vn = outVx * normalX + outVz * normalZ;
-          if (vn < 0) {
-            const impact = -vn;
-            if (impact >= maxImpactSpeed) {
-              maxImpactSpeed = impact;
-              hitNormalX = normalX;
-              hitNormalZ = normalZ;
-            }
-            // Slide cleanly along tangent by subtracting normal component
-            outVx -= vn * normalX;
-            outVz -= vn * normalZ;
+            normalZ = 1;
+            penetration = penBottom + radius;
           }
         }
+
+        nx += normalX * (penetration + 0.0005);
+        nz += normalZ * (penetration + 0.0005);
+
+        // Velocity component moving into the wall
+        const vn = outVx * normalX + outVz * normalZ;
+        if (vn < 0) {
+          const impact = -vn;
+          if (impact >= maxImpactSpeed) {
+            maxImpactSpeed = impact;
+            hitNormalX = normalX;
+            hitNormalZ = normalZ;
+          }
+          // Slide cleanly along tangent by subtracting normal component
+          outVx -= vn * normalX;
+          outVz -= vn * normalZ;
+        }
       }
-      if (!anyPush) break;
     }
+    if (!anyPush) break;
   }
 
   return {
@@ -349,7 +337,7 @@ export function raycastCameraArm(
     const b = solids[i];
     const minX = b.minX - pad;
     const maxX = b.maxX + pad;
-    const minY = b.minY !== undefined ? b.minY - pad : -6.0;
+    const minY = -6.0;
     const maxY = b.topY + pad;
     const minZ = b.minZ - pad;
     const maxZ = b.maxZ + pad;

@@ -163,7 +163,7 @@ export const SKATE_RAMPS: ReadonlyArray<SkateRamp> = [
     maxZ: -26.5,
     axis: 'z',
     startY: 6.25, // north end (z = -44.5)
-    endY: 1.18, // south end (z = -26.5, flush with North Market Hill surface)
+    endY: 1.95, // south end (z = -26.5, matches North Market Hill cleanly)
     color: '#d9cbb8',
   },
   // Overpass North Launch Ramp toward East Rooftop (-Z rises)
@@ -433,254 +433,38 @@ export function sampleElevatedTopHeight(x: number, z: number): number | null {
 }
 
 /**
- * Complete solid colliders for Tầng mái & Cầu vượt:
- * - Highrise apartment tower masses & viaduct piers underneath decks (blocking ground-level noclip)
- * - Grounded concrete abutment underneath north_gate_launch_ramp
- * - Rooftop landmarks & living props (with minY set to deck level so ground players pass cleanly underneath)
+ * Small solid props on the elevated decks (kiosk booth, greenhouse frame, wind tower mast base).
+ * Kept compact & well clear of landing ramps and rail lines so skaters never snag!
  */
-function buildElevatedColliders(): Box2D[] {
-  const solids: Box2D[] = [];
-
-  // 1. Highrise apartment towers & viaduct concrete bridge piers underneath SKATE_DECKS
-  for (const d of SKATE_DECKS) {
-    const w = d.maxX - d.minX;
-    const depth = d.maxZ - d.minZ;
-    const cz = (d.minZ + d.maxZ) * 0.5;
-    if (d.id === 'overpass_deck' || d.id === 'central_skybridge_deck') {
-      const pierCount = 3;
-      for (let p = 0; p < pierCount; p++) {
-        const px = d.minX + 6 + ((w - 12) * p) / (pierCount - 1);
-        for (const side of [-1, 1]) {
-          const pz = cz + side * depth * 0.28;
-          solids.push({
-            id: `${d.id}_pier_${p}_${side > 0 ? 's' : 'n'}`,
-            minX: px - 1.35,
-            maxX: px + 1.35,
-            minZ: pz - 1.35,
-            maxZ: pz + 1.35,
-            minY: -2.0,
-            topY: d.topY - 0.85,
-            solid: true,
-          });
-        }
-      }
-    } else {
-      // Full solid highrise apartment core beneath rooftop terrace
-      solids.push({
-        id: `${d.id}_highrise_core`,
-        minX: d.minX + 0.8,
-        maxX: d.maxX - 0.8,
-        minZ: d.minZ + 0.8,
-        maxZ: d.maxZ - 0.8,
-        minY: -2.0,
-        topY: d.topY - 0.85,
-        solid: true,
-      });
-    }
-  }
-
-  // 2. Stepped solid masonry abutment beneath high half of north_gate_launch_ramp
-  // (kept >= 0.45m below ramp top surface so riders climbing the ramp never snag)
-  solids.push(
-    {
-      id: 'north_ramp_abutment_n',
-      minX: 121.8,
-      maxX: 131.2,
-      minZ: -44.3,
-      maxZ: -39.5,
-      minY: -1.0,
-      topY: 4.3,
-      solid: true,
-    },
-    {
-      id: 'north_ramp_abutment_mid',
-      minX: 121.8,
-      maxX: 131.2,
-      minZ: -39.5,
-      maxZ: -34.0,
-      minY: -1.0,
-      topY: 2.85,
-      solid: true,
-    },
-  );
-
-  // 3. Rooftop landmarks (minY = deck surface - 0.2 so street traffic beneath is unobstructed)
-  solids.push(
-    {
-      id: 'overpass_kiosk_booth',
-      minX: 109.5,
-      maxX: 114.0,
-      minZ: -71.8,
-      maxZ: -68.2,
-      minY: OVERPASS_Y - 0.2,
-      topY: OVERPASS_Y + 3.4,
-      solid: true,
-    },
-    {
-      id: 'rooftop_greenhouse_house',
-      minX: 156.5,
-      maxX: 164.0,
-      minZ: -106.5,
-      maxZ: -98.0,
-      minY: EAST_ROOF_Y - 0.2,
-      topY: EAST_ROOF_Y + 4.8,
-      solid: true,
-    },
-    {
-      id: 'wind_tower_mast_base',
-      minX: 35.5,
-      maxX: 40.5,
-      minZ: -106.5,
-      maxZ: -101.5,
-      minY: WIND_TOWER_Y - 0.2,
-      topY: WIND_TOWER_Y + 12.0,
-      solid: true,
-    },
-    // Rooftop stairwell access penthouse on East Roof NW edge
-    {
-      id: 'east_roof_penthouse',
-      minX: 146.6,
-      maxX: 149.8,
-      minZ: -107.0,
-      maxZ: -104.2,
-      minY: EAST_ROOF_Y - 0.2,
-      topY: EAST_ROOF_Y + 3.2,
-      solid: true,
-    },
-    // Bistro café table & sun umbrella beside Overpass Kiosk (shifted south of north grind rail)
-    {
-      id: 'overpass_bistro_table',
-      minX: 116.75,
-      maxX: 118.05,
-      minZ: -70.15,
-      maxZ: -68.85,
-      minY: OVERPASS_Y - 0.2,
-      topY: OVERPASS_Y + 2.8,
-      solid: true,
-    },
-  );
-
-  // 4. Rooftop Stainless Water Tanks
-  const waterTanks: Array<[string, number, number, number]> = [
-    ['tank_overpass', 93.8, OVERPASS_Y, -70.6],
-    ['tank_east_roof', 138.4, EAST_ROOF_Y, -106.4],
-    ['tank_west_step', 63.8, 11.4, -64.8],
-  ];
-  for (const [id, tx, ty, tz] of waterTanks) {
-    solids.push({
-      id,
-      minX: tx - 1.25,
-      maxX: tx + 1.25,
-      minZ: tz - 0.8,
-      maxZ: tz + 0.8,
-      minY: ty - 0.2,
-      topY: ty + 2.3,
-      solid: true,
-    });
-  }
-
-  // 5. Rooftop Solar Panel Arrays
-  const solarPairs: Array<[string, number, number, number]> = [
-    ['solar_overpass', 101.0, OVERPASS_Y, -71.2],
-    ['solar_skybridge', 118.0, SKYBRIDGE_Y, -103.0],
-    ['solar_wind_tower', 51.5, WIND_TOWER_Y, -106.4],
-  ];
-  for (const [id, sx, sy, sz] of solarPairs) {
-    solids.push({
-      id,
-      minX: sx - 2.75,
-      maxX: sx + 3.15,
-      minZ: sz - 0.85,
-      maxZ: sz + 0.85,
-      minY: sy - 0.2,
-      topY: sy + 1.6,
-      solid: true,
-    });
-  }
-
-  // 6. Rooftop HVAC Mechanical Units
-  const hvacUnits: Array<[string, number, number, number]> = [
-    ['hvac_overpass', 96.8, OVERPASS_Y, -71.2],
-    ['hvac_east_roof', 143.6, EAST_ROOF_Y, -106.4],
-    ['hvac_skybridge', 92.0, SKYBRIDGE_Y, -103.2],
-  ];
-  for (const [id, hx, hy, hz] of hvacUnits) {
-    solids.push({
-      id,
-      minX: hx - 0.9,
-      maxX: hx + 1.4,
-      minZ: hz - 0.7,
-      maxZ: hz + 0.7,
-      minY: hy - 0.2,
-      topY: hy + 1.35,
-      solid: true,
-    });
-  }
-
-  // 7. Rooftop Timber Pergola Corner Posts + Lounge Table
-  const pergolas: Array<[string, number, number, number, number, number, boolean]> = [
-    ['pergola_east', 160.2, EAST_ROOF_Y, -86.2, 5.8, 4.6, true],
-    ['pergola_west', 65.0, 11.4, -74.4, 5.4, 4.2, false],
-  ];
-  for (const [id, px, py, pz, w, d, withLounge] of pergolas) {
-    let pIdx = 0;
-    for (const sx of [-w * 0.46, w * 0.46]) {
-      for (const sz of [-d * 0.46, d * 0.46]) {
-        solids.push({
-          id: `${id}_post_${pIdx++}`,
-          minX: px + sx - 0.2,
-          maxX: px + sx + 0.2,
-          minZ: pz + sz - 0.2,
-          maxZ: pz + sz + 0.2,
-          minY: py - 0.2,
-          topY: py + 3.2,
-          solid: true,
-        });
-      }
-    }
-    if (withLounge) {
-      solids.push({
-        id: `${id}_table`,
-        minX: px - 0.8,
-        maxX: px + 0.8,
-        minZ: pz - 0.55,
-        maxZ: pz + 0.55,
-        minY: py - 0.2,
-        topY: py + 0.9,
-        solid: true,
-      });
-    }
-  }
-
-  // 8. Terracotta Rooftop Planter Beds
-  const planterSpots: Array<[number, number, number]> = [
-    [92.0, OVERPASS_Y, -60.2],
-    [106.8, OVERPASS_Y, -70.8],
-    [126.0, OVERPASS_Y, -71.2],
-    [152.5, EAST_ROOF_Y, -106.4],
-    [154.0, EAST_ROOF_Y, -83.2],
-    [163.5, EAST_ROOF_Y, -93.0],
-    [81.0, SKYBRIDGE_Y, -103.2],
-    [103.0, SKYBRIDGE_Y, -103.2],
-    [103.0, SKYBRIDGE_Y, -89.0],
-    [44.5, WIND_TOWER_Y, -106.4],
-    [56.2, WIND_TOWER_Y, -85.2],
-    [74.0, 11.4, -75.8],
-  ];
-  planterSpots.forEach(([px, py, pz], i) => {
-    solids.push({
-      id: `roof_planter_${i}`,
-      minX: px - 1.08,
-      maxX: px + 1.08,
-      minZ: pz - 0.5,
-      maxZ: pz + 0.5,
-      minY: py - 0.2,
-      topY: py + 1.15,
-      solid: true,
-    });
-  });
-
-  return solids;
-}
-
-export const ELEVATED_SOLID_COLLIDERS: Box2D[] = buildElevatedColliders();
+export const ELEVATED_SOLID_COLLIDERS: Box2D[] = [
+  // Overpass kiosk booth tucked on north-west corner of overpass deck
+  {
+    id: 'overpass_kiosk_booth',
+    minX: 109.5,
+    maxX: 114.0,
+    minZ: -71.8,
+    maxZ: -68.2,
+    topY: OVERPASS_Y + 3.4,
+    solid: true,
+  },
+  // Rooftop greenhouse glass house tucked on north-east corner of east terrace
+  {
+    id: 'rooftop_greenhouse_house',
+    minX: 156.5,
+    maxX: 164.0,
+    minZ: -106.5,
+    maxZ: -98.0,
+    topY: EAST_ROOF_Y + 4.2,
+    solid: true,
+  },
+  // Wind tower control mast base tucked on north-west corner of tower deck
+  {
+    id: 'wind_tower_mast_base',
+    minX: 35.5,
+    maxX: 40.5,
+    minZ: -106.5,
+    maxZ: -101.5,
+    topY: WIND_TOWER_Y + 12.0,
+    solid: true,
+  },
+];

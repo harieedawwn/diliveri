@@ -572,25 +572,16 @@ export class GravBootsLocomotion implements LocomotionMode {
       s.justJumped = true;
     }
 
-    // Horizontal move-and-slide against city + rooftop solids (preserve flow on shallow wall grazes!)
-    const preSlideHoriz = Math.hypot(s.vx, s.vz);
+    // Horizontal move-and-slide against city + rooftop solids
     const slide = moveAndSlideHorizontal(s.x, s.y, s.z, s.vx, s.vz, dt, PLAYER_RADIUS);
     s.x = slide.x;
     s.z = slide.z;
     s.vx = slide.vx;
     s.vz = slide.vz;
 
-    if (slide.hitWall) {
-      const impactRatio = slide.wallImpactSpeed / Math.max(1, preSlideHoriz);
-      const postSlideHoriz = Math.hypot(s.vx, s.vz);
-      if (impactRatio < 0.45 && postSlideHoriz > 3.0) {
-        // Shallow parapet graze: deflect smoothly along wall tangent so skating flow stays intact
-        const tangentYaw = Math.atan2(s.vx, s.vz);
-        s.yaw = dampAngle(s.yaw, tangentYaw, 14, dt);
-      } else if (slide.wallImpactSpeed >= TUNING.wallSlamSpeed) {
-        s.wallSlamImpactSpeed = slide.wallImpactSpeed;
-        s.justCrashed = slide.wallImpactSpeed > TUNING.wallSlamSpeed * 1.45;
-      }
+    if (slide.hitWall && slide.wallImpactSpeed >= TUNING.wallSlamSpeed) {
+      s.wallSlamImpactSpeed = slide.wallImpactSpeed;
+      s.justCrashed = slide.wallImpactSpeed > TUNING.wallSlamSpeed * 1.45;
     }
 
     // Vertical gravity & slope-aligned landing check
@@ -602,7 +593,7 @@ export class GravBootsLocomotion implements LocomotionMode {
     s.y += s.vy * dt;
 
     // Larger step tolerance when grounded so skating smoothly up ramps never catches an edge!
-    const stepAllowance = wasGrounded ? 0.88 : 0.46;
+    const stepAllowance = wasGrounded ? 0.85 : 0.42;
     const groundY = sampleGroundHeight(s.x, s.z, s.y, stepAllowance);
 
     if (s.y <= groundY) {
@@ -632,7 +623,7 @@ export class GravBootsLocomotion implements LocomotionMode {
       }
       s.vy = 0;
       s.grounded = true;
-    } else if (wasGrounded && s.y - groundY <= 0.42 && s.vy <= 0.25) {
+    } else if (wasGrounded && s.y - groundY <= 0.36 && s.vy <= 0.25) {
       // Stick cleanly onto downward ramps when cresting without unwanted micro-hops
       s.y = groundY;
       s.vy = 0;
@@ -642,15 +633,15 @@ export class GravBootsLocomotion implements LocomotionMode {
     }
 
     // =========================================================================
-    // 4. RAIL & CURVED WALL ENTRY CHECKS (forgiving magnet capture, zero snagging)
+    // 4. RAIL & CURVED WALL ENTRY CHECKS (smooth lock with zero snagging)
     // =========================================================================
     const finalHorizSpd = Math.hypot(s.vx, s.vz);
 
     // Check Grind Rail Lock
-    if (this.railCooldown <= 0 && finalHorizSpd >= 3.4 && s.vy <= 3.8) {
+    if (this.railCooldown <= 0 && finalHorizSpd >= 4.0 && s.vy <= 3.2) {
       let bestRailIdx = -1;
       let bestRailT = 0;
-      let bestDistSq = 1.12 * 1.12;
+      let bestDistSq = 0.92 * 0.92;
 
       for (let i = 0; i < SKATE_RAILS.length; i++) {
         const rail = SKATE_RAILS[i];
@@ -659,14 +650,14 @@ export class GravBootsLocomotion implements LocomotionMode {
         const segLenSq = rdx * rdx + rdz * rdz;
         if (segLenSq < 0.01) continue;
         const tRaw = ((s.x - rail.x0) * rdx + (s.z - rail.z0) * rdz) / segLenSq;
-        if (tRaw < 0.01 || tRaw > 0.99) continue;
+        if (tRaw < 0.02 || tRaw > 0.98) continue;
 
         evaluateRailPoint(rail, tRaw, _railPt);
         const ex = s.x - _railPt.x;
         const ez = s.z - _railPt.z;
         const dSq = ex * ex + ez * ez;
         const dy = s.y - _railPt.y;
-        if (dSq < bestDistSq && dy >= -0.78 && dy <= 1.22) {
+        if (dSq < bestDistSq && dy >= -0.6 && dy <= 0.98) {
           bestDistSq = dSq;
           bestRailIdx = i;
           bestRailT = tRaw;
@@ -692,25 +683,25 @@ export class GravBootsLocomotion implements LocomotionMode {
     }
 
     // Check Curved Skate Wall Lock
-    if (this.activeRailIdx < 0 && this.wallCooldown <= 0 && finalHorizSpd >= TUNING.gravWallRideMinSpeed * 0.92) {
+    if (this.activeRailIdx < 0 && this.wallCooldown <= 0 && finalHorizSpd >= TUNING.gravWallRideMinSpeed) {
       for (let i = 0; i < CURVED_SKATE_WALLS.length; i++) {
         const wall: CurvedSkateWall = CURVED_SKATE_WALLS[i];
-        if (s.y < wall.baseY + 0.05 || s.y > wall.baseY + wall.height - 0.15) continue;
+        if (s.y < wall.baseY + 0.1 || s.y > wall.baseY + wall.height - 0.25) continue;
         const rx = s.x - wall.cx;
         const rz = s.z - wall.cz;
         const distR = Math.hypot(rx, rz);
         const targetR = wall.rideSide === 'inner' ? wall.radius - 0.48 : wall.radius + 0.48;
-        if (Math.abs(distR - targetR) > 1.48) continue;
+        if (Math.abs(distR - targetR) > 1.2) continue;
 
         const angle = Math.atan2(rz, rx);
         const u = angleProgressOnArc(angle, wall.startAngle, wall.endAngle);
-        if (u < 0.02 || u > 0.98) continue;
+        if (u < 0.03 || u > 0.97) continue;
 
         // Tangent unit vector for +angle direction is (-sinA, cosA)
         const tx = -Math.sin(angle);
         const tz = Math.cos(angle);
         const dotTang = (s.vx * tx + s.vz * tz) / Math.max(0.01, finalHorizSpd);
-        if (Math.abs(dotTang) >= 0.34) {
+        if (Math.abs(dotTang) >= 0.42) {
           this.activeWallIdx = i;
           this.wallAngle = angle;
           this.wallDir = dotTang >= 0 ? 1 : -1;

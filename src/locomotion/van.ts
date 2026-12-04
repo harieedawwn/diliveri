@@ -268,16 +268,11 @@ export class VanLocomotion implements LocomotionMode {
       s.y,
       0.85,
     );
+    const frontAvgY = 0.5 * (hFL + hFR);
+    const rearAvgY = 0.5 * (hRL + hRR);
+    const leftAvgY = 0.5 * (hFL + hRL);
+    const rightAvgY = 0.5 * (hFR + hRR);
     const centerGroundY = sampleGroundHeight(s.x, s.z, s.y, 0.72);
-    // Clamp per-wheel ground deltas so passing a curb lip or bridge seam never spikes chassis tilt
-    const cFL = centerGroundY + Math.max(-0.45, Math.min(0.45, hFL - centerGroundY));
-    const cFR = centerGroundY + Math.max(-0.45, Math.min(0.45, hFR - centerGroundY));
-    const cRL = centerGroundY + Math.max(-0.45, Math.min(0.45, hRL - centerGroundY));
-    const cRR = centerGroundY + Math.max(-0.45, Math.min(0.45, hRR - centerGroundY));
-    const frontAvgY = 0.5 * (cFL + cFR);
-    const rearAvgY = 0.5 * (cRL + cRR);
-    const leftAvgY = 0.5 * (cFL + cRL);
-    const rightAvgY = 0.5 * (cFR + cRR);
 
     const terrainPitch = Math.atan2(frontAvgY - rearAvgY, HALF_WHEELBASE * 2);
     const terrainRoll = Math.atan2(leftAvgY - rightAvgY, HALF_TRACK * 2);
@@ -381,20 +376,18 @@ export class VanLocomotion implements LocomotionMode {
       this.forwardSpeed *= Math.exp(-0.28 * dt);
     }
 
-    // 6. Heavy steering with smooth wheel inertia + handbrake-turn assist + incident lateral pull
+    // 6. Heavy steering with smooth wheel inertia + incident lateral pull
     const cargoNoise = cargo ? cargo.controlNoiseX * (latchLocked ? 0.16 : 0.28) : 0;
     const rawSteerTarget = immobilizedByFlip
       ? 0
       : Math.max(-1, Math.min(1, -input.moveX + cargoNoise + incidentPull * 0.58));
     this.steerSmoothed = dampScalar(this.steerSmoothed, rawSteerTarget, TUNING.vanSteerInertia, dt);
 
-    const handbrakeTurn = braking && Math.abs(this.steerSmoothed) > 0.35 && absSpeed > 4.2 && !immobilizedByFlip;
     const steerRate =
-      (TUNING.vanSteerLow +
-        (TUNING.vanSteerHigh - TUNING.vanSteerLow) * Math.min(1, speedNorm * 0.9)) *
-      (handbrakeTurn ? 1.22 : 1.0);
+      TUNING.vanSteerLow +
+      (TUNING.vanSteerHigh - TUNING.vanSteerLow) * Math.min(1, speedNorm * 0.9);
     const airSteerMult = s.grounded ? 1.0 : 0.15;
-    const moveGate = absSpeed > 0.12 ? Math.min(1, 0.24 + absSpeed / 2.8) : 0;
+    const moveGate = absSpeed > 0.12 ? Math.min(1, 0.22 + absSpeed / 2.8) : 0;
     const reverseFlip = this.forwardSpeed < -0.1 ? -1 : 1;
 
     const prevYaw = s.yaw;
@@ -411,21 +404,13 @@ export class VanLocomotion implements LocomotionMode {
       dt,
     );
 
-    // 7. Recompose world velocity + rear-tire cornering slip + cargo/incident lateral forces
+    // 7. Recompose world velocity + lateral tire grip + cargo/incident lateral forces
     const fwdX = Math.sin(s.yaw);
     const fwdZ = Math.cos(s.yaw);
     const rightX = Math.cos(s.yaw);
     const rightZ = -Math.sin(s.yaw);
 
-    if (s.grounded && absSpeed > 3.2) {
-      const slipFactor = handbrakeTurn ? 0.32 : 0.14;
-      lateralVel = Math.max(
-        -3.8,
-        Math.min(3.8, lateralVel - yawDelta * this.forwardSpeed * slipFactor),
-      );
-    }
-
-    const lateralDamp = s.grounded ? (handbrakeTurn ? 4.8 : 8.6) * gripMult : 0.9;
+    const lateralDamp = s.grounded ? 8.2 * gripMult : 0.9;
     lateralVel *= Math.exp(-lateralDamp * dt);
     if (Math.abs(incidentPull) > 0.05 && absSpeed > 1.2) {
       lateralVel += incidentPull * 4.4 * dt;
@@ -456,33 +441,22 @@ export class VanLocomotion implements LocomotionMode {
       }
     }
 
-    // 8. Horizontal collision & slide (shallow wall scrapes glide smoothly; steep hits thump & rebound)
-    const preSlideSpeed = Math.hypot(vx, vz);
+    // 8. Horizontal collision & slide
     const slide = moveAndSlideHorizontal(s.x, s.y, s.z, vx, vz, dt, VAN_COLLIDER_RADIUS);
     s.x = slide.x;
     s.z = slide.z;
     s.vx = slide.vx;
     s.vz = slide.vz;
 
-    if (slide.hitWall && slide.wallImpactSpeed > 0.6) {
-      const impactRatio = slide.wallImpactSpeed / Math.max(1, preSlideSpeed);
-      const isHardCrash =
-        (impactRatio >= 0.44 && slide.wallImpactSpeed > 2.3) ||
-        slide.wallImpactSpeed > 5.8;
-
-      if (isHardCrash && this.crashCooldown <= 0) {
-        s.wallSlamImpactSpeed = slide.wallImpactSpeed;
-        s.justCrashed = true;
-        this.crashCooldown = 0.48;
-        const rebound = Math.min(3.8, Math.max(1.2, slide.wallImpactSpeed * TUNING.vanCrashRebound));
-        s.vx = slide.vx * 0.42 + slide.hitNormalX * rebound;
-        s.vz = slide.vz * 0.42 + slide.hitNormalZ * rebound;
-        // Heavy chassis thump into suspension
-        this.suspVel -= Math.min(2.4, slide.wallImpactSpeed * 0.25);
-      } else if (!isHardCrash) {
-        s.vx = slide.vx * 0.94 + slide.hitNormalX * 0.32;
-        s.vz = slide.vz * 0.94 + slide.hitNormalZ * 0.32;
-      }
+    if (slide.hitWall && slide.wallImpactSpeed > 2.2 && this.crashCooldown <= 0) {
+      s.wallSlamImpactSpeed = slide.wallImpactSpeed;
+      s.justCrashed = true;
+      this.crashCooldown = 0.48;
+      const rebound = Math.min(3.8, Math.max(1.2, slide.wallImpactSpeed * TUNING.vanCrashRebound));
+      s.vx = slide.vx * 0.42 + slide.hitNormalX * rebound;
+      s.vz = slide.vz * 0.42 + slide.hitNormalZ * rebound;
+      // Heavy chassis thump into suspension
+      this.suspVel -= Math.min(2.4, slide.wallImpactSpeed * 0.25);
     }
 
     // 9. Vertical grounding & 4-wheel suspension bounce spring-damper

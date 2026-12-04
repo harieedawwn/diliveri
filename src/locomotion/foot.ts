@@ -1,7 +1,7 @@
 import { TUNING } from '../config/tuning';
 import { dampAngle, dampScalar, wrapAnglePi } from '../game/rules';
 import type { PlayerInputFrame } from '../game/types';
-import { moveAndSlideHorizontal, sampleGroundHeight, sampleGroundSlope } from '../world/collision';
+import { moveAndSlideHorizontal, sampleGroundHeight } from '../world/collision';
 import type {
   CameraProfile,
   LocomotionMode,
@@ -11,8 +11,8 @@ import type {
 
 /**
  * tier_0_foot: Đi bộ — Giày vải mòn đế. Chậm nhưng lách được mọi con hẻm.
- * Fixed-timestep kinematic capsule controller with real weight, slope feel,
- * apex hang-time, crisp descent, curb step-up, coyote time, jump buffering, and smooth wall sliding.
+ * Fixed-timestep kinematic capsule controller with real weight, curb step-up,
+ * coyote time, jump buffering, and smooth wall sliding.
  */
 export class FootLocomotion implements LocomotionMode {
   readonly id = 'tier_0_foot' as const;
@@ -89,15 +89,7 @@ export class FootLocomotion implements LocomotionMode {
       wishZ = 0;
     }
 
-    // Subtle terrain slope modulation: uphill feels grounded and slightly weightier, downhill flows smoothly
-    let slopeSpeedMult = 1;
-    if (s.grounded && hasInput) {
-      const moveYaw = Math.atan2(wishX, wishZ);
-      const slope = sampleGroundSlope(s.x, s.z, moveYaw, s.y);
-      slopeSpeedMult = 1 - Math.max(-0.12, Math.min(0.16, slope * 0.42));
-    }
-
-    const maxSpeed = (input.sprint ? TUNING.runSpeed : TUNING.walkSpeed) * slopeSpeedMult;
+    const maxSpeed = input.sprint ? TUNING.runSpeed : TUNING.walkSpeed;
     const targetVx = wishX * maxSpeed * wishMag;
     const targetVz = wishZ * maxSpeed * wishMag;
 
@@ -114,9 +106,9 @@ export class FootLocomotion implements LocomotionMode {
 
     const baseLambda = hasInput
       ? turningAround
-        ? TUNING.groundAccel / 2.2
-        : TUNING.groundAccel / 2.9
-      : TUNING.groundDecel / 2.05;
+        ? TUNING.groundAccel / 2.25
+        : TUNING.groundAccel / 2.95
+      : TUNING.groundDecel / 2.1;
     const blend = 1 - Math.exp(-Math.max(0.5, baseLambda * controlMult) * dt);
     s.vx += (targetVx - s.vx) * blend;
     s.vz += (targetVz - s.vz) * blend;
@@ -183,27 +175,16 @@ export class FootLocomotion implements LocomotionMode {
       s.wallSlamImpactSpeed = slide.wallImpactSpeed;
     }
 
-    // 5. Vertical physics with apex hang-time, crisp falling gravity & smooth slope-sticking
+    // 5. Vertical physics & smooth curb auto-step (buoyancy scales gravity & lifts in air)
     const prevGrounded = s.grounded;
     const preLandVy = s.vy;
     const gravityScale = cargo ? cargo.gravityScale : 1;
     const extraLiftY = cargo && !s.grounded ? cargo.forceY : 0;
-    let arcGravityMult = 1.0;
-    if (!s.grounded) {
-      if (Math.abs(s.vy) < 1.85 && input.jumpHeld) {
-        // Gentle apex hang-time makes platform landings predictable and fun
-        arcGravityMult = 0.72;
-      } else if (s.vy < -0.15) {
-        // Slightly weightier descent eliminates floaty jumping
-        arcGravityMult = 1.26;
-      }
-    }
-    s.vy += (-TUNING.gravity * gravityScale * arcGravityMult + extraLiftY) * dt;
+    s.vy += (-TUNING.gravity * gravityScale + extraLiftY) * dt;
     s.y += s.vy * dt;
 
     const stepAllow = prevGrounded ? TUNING.curbStepHeight : 0.04;
     const groundY = sampleGroundHeight(s.x, s.z, s.y, stepAllow);
-    const stepDownAllow = Math.max(TUNING.curbStepHeight, 0.42);
 
     if (s.y <= groundY + 0.002 && s.vy <= 0) {
       s.y = groundY;
@@ -213,9 +194,9 @@ export class FootLocomotion implements LocomotionMode {
       }
       s.vy = 0;
       s.grounded = true;
-    } else if (prevGrounded && s.y > groundY && s.y - groundY <= stepDownAllow && s.vy <= 0) {
-      // Stick smoothly to downhill slopes and curbs without accidental micro-hops
-      s.y = dampScalar(s.y, groundY, 28, dt);
+    } else if (prevGrounded && s.y > groundY && s.y - groundY <= TUNING.curbStepHeight && s.vy <= 0) {
+      // Stepping smoothly down off a curb without popping into air
+      s.y = dampScalar(s.y, groundY, 24, dt);
       if (Math.abs(s.y - groundY) < 0.01) s.y = groundY;
       s.vy = 0;
       s.grounded = true;

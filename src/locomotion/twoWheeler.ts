@@ -59,8 +59,6 @@ export class ArcadeTwoWheelerLocomotion implements LocomotionMode {
   private freewheelTickAccum = 0;
   private prevGear = 1;
   private boxSwayVel = 0;
-  private pitchOffset = 0;
-  private pitchOffsetVel = 0;
 
   constructor(profile: TwoWheelerProfile) {
     this.profile = profile;
@@ -89,11 +87,7 @@ export class ArcadeTwoWheelerLocomotion implements LocomotionMode {
     this.freewheelTickAccum = 0;
     this.prevGear = 1;
     this.boxSwayVel = 0;
-    this.pitchOffset = 0;
-    this.pitchOffsetVel = 0;
 
-    state.coyoteTimer = 0;
-    state.jumpBufferTimer = 0;
     state.isFlying = false;
     state.wingDeploy = 0;
     state.wingDeployVel = 0;
@@ -121,8 +115,6 @@ export class ArcadeTwoWheelerLocomotion implements LocomotionMode {
 
   exit(state: LocomotionState): void {
     this.forwardSpeed = 0;
-    this.pitchOffset = 0;
-    this.pitchOffsetVel = 0;
     state.turningRate = 0;
     state.vehicleLean = 0;
     state.vehiclePitch = 0;
@@ -175,7 +167,7 @@ export class ArcadeTwoWheelerLocomotion implements LocomotionMode {
     const controlNoise = cargo ? cargo.controlNoiseX : 0;
 
     // 1. Sample terrain slope along heading (+uphill, -downhill)
-    const slopePitch = s.grounded ? sampleGroundSlope(s.x, s.z, s.yaw, s.y) : 0;
+    const slopePitch = s.grounded ? sampleGroundSlope(s.x, s.z, s.yaw) : 0;
     const sinSlope = Math.sin(slopePitch);
 
     // 2. Throttle, braking & reverse push
@@ -185,19 +177,14 @@ export class ArcadeTwoWheelerLocomotion implements LocomotionMode {
 
     const absSpeed = Math.abs(this.forwardSpeed);
     const speedNormFlat = Math.min(1, absSpeed / Math.max(1, sp.maxSpeed));
-    let longAccelApplied = 0;
 
     if (s.grounded) {
       if (braking) {
         const brakeForce = sp.brakeDecel * (0.65 + 0.35 * gripMult);
         if (this.forwardSpeed > 0) {
-          const prevSpd = this.forwardSpeed;
           this.forwardSpeed = Math.max(0, this.forwardSpeed - brakeForce * dt);
-          if (prevSpd > 0.4) longAccelApplied = -brakeForce;
         } else {
-          const prevSpd = this.forwardSpeed;
           this.forwardSpeed = Math.min(0, this.forwardSpeed + brakeForce * dt);
-          if (prevSpd < -0.4) longAccelApplied = brakeForce;
         }
       } else if (throttleIn > 0.05) {
         // Taper acceleration gently near flat top speed; downhill gravity can carry above flat cap!
@@ -208,7 +195,6 @@ export class ArcadeTwoWheelerLocomotion implements LocomotionMode {
         const driveAccel = sp.accel * throttleIn * Math.max(0.18, torqueCurve);
         if (this.forwardSpeed < sp.maxSpeed) {
           this.forwardSpeed = Math.min(sp.maxSpeed, this.forwardSpeed + driveAccel * dt);
-          longAccelApplied = driveAccel;
         } else {
           // Already above flat top speed (e.g., downhill freewheel) -> let aerodynamic drag gently bleed it
           this.forwardSpeed = Math.max(
@@ -217,10 +203,9 @@ export class ArcadeTwoWheelerLocomotion implements LocomotionMode {
           );
         }
       } else if (throttleIn < -0.15 && this.forwardSpeed <= 0.6) {
-        // Gentle foot-push reverse (max -2.8 m/s) for backing out of tight alleys
+        // Gentle foot-push reverse (max -2.6 m/s) for backing out of tight alleys
         const reverseCap = this.profile.isMotorized ? -2.8 : -2.4;
         this.forwardSpeed = Math.max(reverseCap, this.forwardSpeed + throttleIn * 7.5 * dt);
-        longAccelApplied = throttleIn * 4.5;
       } else {
         // Coasting / free-wheeling drag
         const drag = sp.coastDrag * dt;
@@ -257,10 +242,9 @@ export class ArcadeTwoWheelerLocomotion implements LocomotionMode {
 
     // Steering authority: nimble when moving slowly in alleys, narrower arc at top speed
     const steerRateBase = sp.steerLow + (sp.steerHigh - sp.steerLow) * Math.min(1, speedNormFlat * 0.92);
-    const brakeDriftActive = braking && Math.abs(clampedSteer) > 0.32 && absSpeed > 4.2;
-    const brakeTurnBonus = brakeDriftActive ? 1.24 : braking && absSpeed > 2.5 ? 1.14 : 1.0;
-    const airSteerMult = s.grounded ? 1.0 : 0.35;
-    const moveGate = absSpeed > 0.12 ? Math.min(1, 0.34 + absSpeed / 2.2) : 0;
+    const brakeTurnBonus = braking && absSpeed > 2.5 ? 1.18 : 1.0;
+    const airSteerMult = s.grounded ? 1.0 : 0.32;
+    const moveGate = absSpeed > 0.12 ? Math.min(1, 0.32 + absSpeed / 2.2) : 0;
     const reverseFlip = this.forwardSpeed < -0.1 ? -1 : 1;
 
     const prevYaw = s.yaw;
@@ -273,33 +257,21 @@ export class ArcadeTwoWheelerLocomotion implements LocomotionMode {
     const targetSteerVisual = clampedSteer * (0.48 - 0.26 * speedNormFlat);
     s.steerAngle = dampScalar(s.steerAngle, targetSteerVisual, 14, dt);
 
-    const leanSpeedFactor = Math.min(1, absSpeed / 4.0);
+    const leanSpeedFactor = Math.min(1, absSpeed / 4.2);
     const targetLean = Math.max(
       -sp.leanMax,
-      Math.min(sp.leanMax, -clampedSteer * sp.leanMax * leanSpeedFactor * (brakeDriftActive ? 1.08 : 1)),
+      Math.min(sp.leanMax, -clampedSteer * sp.leanMax * leanSpeedFactor),
     );
     s.vehicleLean = dampScalar(s.vehicleLean, targetLean, 9.5, dt);
 
-    // 5. Recompose world velocity with genuine tire slip-angle & controlled brake-drift
+    // 5. Recompose world velocity + inject cargo forces (weight_shift amplified strongly on moto hard corners!)
     const fwdX = Math.sin(s.yaw);
     const fwdZ = Math.cos(s.yaw);
     const rightX = Math.cos(s.yaw);
     const rightZ = -Math.sin(s.yaw);
 
-    // Centrifugal tire slip transfers a realistic slice of forward momentum outward during fast turns
-    if (s.grounded && absSpeed > 3.0) {
-      const baseSlip = (this.profile.isMotorized ? 0.24 : 0.14) / Math.max(0.55, gripMult);
-      const slipTransfer = brakeDriftActive ? baseSlip * 2.1 : baseSlip;
-      lateralVel = Math.max(
-        -4.8,
-        Math.min(4.8, lateralVel - yawDelta * this.forwardSpeed * slipTransfer),
-      );
-    }
-
-    // Lateral tire grip bleeds sideways slide (softer during controlled brake-drift, crisp on exit!)
-    const lateralDamp = s.grounded
-      ? (brakeDriftActive ? 4.4 : 9.8) * gripMult
-      : 1.2;
+    // Lateral tire grip bleeds residual sideways slide (less grip when float_leak is active!)
+    const lateralDamp = s.grounded ? 9.5 * gripMult : 1.2;
     lateralVel *= Math.exp(-lateralDamp * dt);
 
     // Cornering centrifugal G-force pushes delivery box & amplifies weight_shift on moto!
@@ -331,18 +303,7 @@ export class ArcadeTwoWheelerLocomotion implements LocomotionMode {
       vz += cargo.forceZ * cornerAmplifier * dt + cargo.impulseVz;
     }
 
-    // 6. East Canal launch ramps (physical leap across 6.2m canal!) + small air on speed bumps + coyote/buffer hop
-    if (s.grounded) {
-      s.coyoteTimer = 0.12;
-    } else {
-      s.coyoteTimer = Math.max(0, s.coyoteTimer - dt);
-    }
-    if (input.jumpPressed) {
-      s.jumpBufferTimer = 0.14;
-    } else {
-      s.jumpBufferTimer = Math.max(0, s.jumpBufferTimer - dt);
-    }
-
+    // 6. East Canal launch ramps (physical leap across 6.2m canal!) + small air on speed bumps + optional hop
     if (s.grounded && this.bumpCooldown <= 0) {
       const canalLaunchVy = sampleCanalRampLaunch(s.x, s.z, vx);
       if (canalLaunchVy > 0) {
@@ -354,7 +315,6 @@ export class ArcadeTwoWheelerLocomotion implements LocomotionMode {
           this.forwardSpeed = Math.max(this.forwardSpeed, minCrossSpeed);
         }
         s.grounded = false;
-        s.coyoteTimer = 0;
         this.bumpCooldown = 0.7;
         s.justJumped = true;
       } else if (this.forwardSpeed > 5.2) {
@@ -366,24 +326,20 @@ export class ArcadeTwoWheelerLocomotion implements LocomotionMode {
           );
           s.vy = launchVy;
           s.grounded = false;
-          s.coyoteTimer = 0;
           this.bumpCooldown = 0.55;
           s.justJumped = true;
         }
       }
     }
-    if (s.jumpBufferTimer > 0 && s.coyoteTimer > 0) {
+    if (s.grounded && input.jumpPressed) {
       // Gentle hop (stronger on nimble steel bike, modest suspension pop on heavier motorbike)
-      const hopVel = this.profile.isMotorized ? 4.2 : 5.2;
+      const hopVel = this.profile.isMotorized ? 4.1 : 5.1;
       s.vy = hopVel * (1 + (1 - gravityMult) * 0.25);
       s.grounded = false;
-      s.coyoteTimer = 0;
-      s.jumpBufferTimer = 0;
       s.justJumped = true;
     }
 
-    // 7. Horizontal move & slide + forgiving alley wall-scrape vs crisp head-on crash rebound
-    const preSlideSpeed = Math.hypot(vx, vz);
+    // 7. Horizontal move & slide + crisp wall crash rebound (never ragdolls into nonsense)
     const slide = moveAndSlideHorizontal(
       s.x,
       s.y,
@@ -398,30 +354,17 @@ export class ArcadeTwoWheelerLocomotion implements LocomotionMode {
     s.vx = slide.vx;
     s.vz = slide.vz;
 
-    if (slide.hitWall && slide.wallImpactSpeed > 0.6) {
-      const impactRatio = slide.wallImpactSpeed / Math.max(1, preSlideSpeed);
-      const isHardCrash =
-        (impactRatio >= 0.44 && slide.wallImpactSpeed > 2.5) ||
-        slide.wallImpactSpeed > 6.2;
+    if (slide.hitWall && slide.wallImpactSpeed > 2.4 && this.crashCooldown <= 0) {
+      s.wallSlamImpactSpeed = slide.wallImpactSpeed;
+      s.justCrashed = true;
+      this.crashCooldown = 0.42;
 
-      if (isHardCrash && this.crashCooldown <= 0) {
-        s.wallSlamImpactSpeed = slide.wallImpactSpeed;
-        s.justCrashed = true;
-        this.crashCooldown = 0.42;
-
-        // Rebound cleanly along wall normal & scrub forward speed slightly
-        const reboundSpeed = Math.min(5.2, Math.max(1.6, slide.wallImpactSpeed * sp.crashRebound));
-        s.vx = slide.vx * 0.45 + slide.hitNormalX * reboundSpeed;
-        s.vz = slide.vz * 0.45 + slide.hitNormalZ * reboundSpeed;
-        // Kick box sway & fork compression from impact
-        this.boxSwayVel += (s.yaw >= 0 ? 1 : -1) * Math.min(5.5, slide.wallImpactSpeed * 0.45);
-        this.pitchOffsetVel -= Math.min(2.2, slide.wallImpactSpeed * 0.25);
-      } else if (!isHardCrash) {
-        // Shallow glancing alley scrape: slide smoothly along wall without jarring bounce-back
-        s.vx = slide.vx * 0.94 + slide.hitNormalX * 0.4;
-        s.vz = slide.vz * 0.94 + slide.hitNormalZ * 0.4;
-        this.boxSwayVel += (slide.hitNormalX * rightX + slide.hitNormalZ * rightZ) * 1.4;
-      }
+      // Rebound cleanly along wall normal & scrub forward speed slightly
+      const reboundSpeed = Math.min(5.2, Math.max(1.6, slide.wallImpactSpeed * sp.crashRebound));
+      s.vx = slide.vx * 0.45 + slide.hitNormalX * reboundSpeed;
+      s.vz = slide.vz * 0.45 + slide.hitNormalZ * reboundSpeed;
+      // Kick box sway from impact
+      this.boxSwayVel += (Math.random() > 0.5 ? 1 : -1) * Math.min(5.5, slide.wallImpactSpeed * 0.45);
     }
 
     // 8. Vertical gravity & continuous terrain grounding (follows slopes & curbs smoothly)
@@ -438,13 +381,11 @@ export class ArcadeTwoWheelerLocomotion implements LocomotionMode {
       if (!wasGrounded) {
         s.justLanded = true;
         s.landImpactSpeed = Math.max(0, -prevVy);
-        // Landing fork compression pulse
-        this.pitchOffsetVel -= Math.min(1.8, Math.max(0.3, -prevVy * 0.22));
       }
       s.y = groundY;
       s.vy = 0;
       s.grounded = true;
-    } else if (wasGrounded && s.y - groundY > 0.34) {
+    } else if (wasGrounded && s.y - groundY > 0.28) {
       // Dropped off a crest or lip -> small natural air!
       s.grounded = false;
     } else if (wasGrounded) {
@@ -456,21 +397,11 @@ export class ArcadeTwoWheelerLocomotion implements LocomotionMode {
     s.speed = Math.hypot(s.vx, s.vz);
     s.running = s.speed > sp.maxSpeed * 0.72;
 
-    // 9. Vehicle pitch follows slope + spring-damped throttle squat & braking fork-dive
-    const pitchScale = longAccelApplied >= 0
-      ? (this.profile.isMotorized ? 0.0055 : 0.0038)
-      : (this.profile.isMotorized ? 0.0068 : 0.0052);
-    const targetPitchOffset = s.grounded
-      ? Math.max(-0.14, Math.min(0.11, longAccelApplied * pitchScale))
-      : 0;
-    const pitchSpringAcc = (targetPitchOffset - this.pitchOffset) * 38 - this.pitchOffsetVel * 8.4;
-    this.pitchOffsetVel += pitchSpringAcc * dt;
-    this.pitchOffset = Math.max(-0.16, Math.min(0.13, this.pitchOffset + this.pitchOffsetVel * dt));
-
+    // 9. Vehicle pitch follows slope when grounded, noses up gently when airborne
     const targetPitch = s.grounded
-      ? slopePitch + this.pitchOffset
+      ? slopePitch
       : Math.max(-0.24, Math.min(0.28, s.vy * 0.048));
-    s.vehiclePitch = dampScalar(s.vehiclePitch, targetPitch, 12, dt);
+    s.vehiclePitch = dampScalar(s.vehiclePitch, targetPitch, 11, dt);
 
     // 10. Rolling wheels + bicycle pedalling cadence OR motorbike 4-speed RPM/gears
     const signedRollSpeed = s.vx * fwdX + s.vz * fwdZ;
