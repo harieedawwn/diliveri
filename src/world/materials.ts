@@ -520,3 +520,169 @@ export function createWorldMaterials(maxAnisotropy: number): WorldMaterialLibrar
     },
   };
 }
+
+function makeTiledCanvasTex(
+  canvas: HTMLCanvasElement,
+  repeatX: number,
+  repeatY: number,
+): THREE.CanvasTexture {
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(repeatX, repeatY);
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/** Stylized corrugated metal ribs for shipping containers, industrial roofs, and rolling shutters. */
+export function createCorrugatedMetalTexture(ribs = 12): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 128;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = '#e5e0d8';
+  ctx.fillRect(0, 0, c.width, c.height);
+
+  const step = c.width / ribs;
+  for (let i = 0; i < ribs; i++) {
+    const x = i * step;
+    const grad = ctx.createLinearGradient(x, 0, x + step, 0);
+    grad.addColorStop(0, '#c8c2b8');
+    grad.addColorStop(0.28, '#f6f2eb');
+    grad.addColorStop(0.65, '#dcd6cc');
+    grad.addColorStop(1, '#b8b2a8');
+    ctx.fillStyle = grad;
+    ctx.fillRect(x, 0, step, c.height);
+  }
+  ctx.fillStyle = 'rgba(72, 66, 60, 0.14)';
+  ctx.fillRect(0, 0, c.width, 6);
+  ctx.fillRect(0, c.height - 8, c.width, 8);
+  return makeTiledCanvasTex(c, 1, 1);
+}
+
+/** Warm architectural precast concrete panels with soft expansion joints and subtle plaster grain. */
+export function createConcretePanelTexture(repeatX = 4, repeatY = 4): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 256;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = '#ede6da';
+  ctx.fillRect(0, 0, 256, 256);
+
+  for (let i = 0; i < 420; i++) {
+    const x = ((i * 73) % 251) + 2;
+    const y = ((i * 137) % 251) + 2;
+    const r = 1 + (i % 3);
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(255,252,244,0.16)' : 'rgba(130,115,98,0.09)';
+    ctx.fillRect(x, y, r * 2, r);
+  }
+  ctx.strokeStyle = 'rgba(110, 96, 82, 0.22)';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(1, 1, 254, 126);
+  ctx.strokeRect(1, 129, 254, 126);
+  ctx.beginPath();
+  ctx.moveTo(128, 0);
+  ctx.lineTo(128, 128);
+  ctx.moveTo(64, 128);
+  ctx.lineTo(64, 256);
+  ctx.moveTo(192, 128);
+  ctx.lineTo(192, 256);
+  ctx.stroke();
+  return makeTiledCanvasTex(c, repeatX, repeatY);
+}
+
+/** Sunlit warm-ivory modern apartment highrise facade with recessed balconies & soft golden windows. */
+export function createHighriseFacadeTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 256;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = '#f0e6d6';
+  ctx.fillRect(0, 0, 256, 256);
+
+  const rows = 4;
+  const cols = 4;
+  const rw = 256 / cols;
+  const rh = 256 / rows;
+  for (let r = 0; r < rows; r++) {
+    const y = r * rh;
+    // Floor slab balcony ledge shadow
+    ctx.fillStyle = '#dfd1bc';
+    ctx.fillRect(0, y + rh - 10, 256, 10);
+    ctx.fillStyle = '#c8b8a2';
+    ctx.fillRect(0, y + rh - 12, 256, 2);
+
+    for (let col = 0; col < cols; col++) {
+      const x = col * rw;
+      const warmLit = (r + col * 2) % 3 === 0;
+      ctx.fillStyle = warmLit ? '#f4cf90' : '#8aa5b4';
+      ctx.fillRect(x + 11, y + 12, rw - 22, rh - 28);
+      // Warm balcony rail & mullion
+      ctx.strokeStyle = '#6b6761';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x + 11, y + 12, rw - 22, rh - 28);
+      ctx.fillStyle = 'rgba(255, 248, 232, 0.28)';
+      ctx.fillRect(x + 14, y + 15, (rw - 28) * 0.45, 7);
+    }
+  }
+  return makeTiledCanvasTex(c, 2, 2);
+}
+
+/** Warm handcrafted timber plank texture for launch decks, pergolas, docks, pallets, and shutters. */
+export function createWoodPlankTexture(repeatX = 2, repeatY = 2): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 256;
+  const ctx = c.getContext('2d')!;
+  const planks = 6;
+  const ph = 256 / planks;
+  const shades = ['#e0c09a', '#d7b48d', '#e5c6a1', '#cfa981', '#dcb992', '#d2ae87'];
+  for (let i = 0; i < planks; i++) {
+    ctx.fillStyle = shades[i % shades.length];
+    ctx.fillRect(0, i * ph, 256, ph);
+    ctx.fillStyle = 'rgba(98, 70, 48, 0.25)';
+    ctx.fillRect(0, (i + 1) * ph - 2, 256, 2);
+    // Soft wood grain streaks
+    ctx.fillStyle = 'rgba(120, 88, 60, 0.1)';
+    for (let g = 0; g < 3; g++) {
+      ctx.fillRect(0, i * ph + 8 + g * 11, 256, 2);
+    }
+  }
+  return makeTiledCanvasTex(c, repeatX, repeatY);
+}
+
+/** Layered warm terracotta/sandstone sedimentary rock strata texture for cliffs and mountains. */
+export function createAlpineRockTexture(repeatX = 3, repeatY = 2): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 256;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = '#e6dcd0';
+  ctx.fillRect(0, 0, 256, 256);
+
+  const bands = [
+    ['rgba(176, 146, 120, 0.28)', 0, 38],
+    ['rgba(248, 238, 222, 0.24)', 38, 30],
+    ['rgba(148, 122, 102, 0.30)', 68, 44],
+    ['rgba(235, 220, 198, 0.22)', 112, 36],
+    ['rgba(162, 134, 112, 0.28)', 148, 48],
+    ['rgba(246, 234, 214, 0.22)', 196, 30],
+    ['rgba(140, 116, 98, 0.26)', 226, 30],
+  ] as const;
+
+  for (const [col, y, h] of bands) {
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    for (let x = 0; x <= 256; x += 32) {
+      ctx.lineTo(x, y + Math.sin(x * 0.05 + y * 0.1) * 4);
+    }
+    ctx.lineTo(256, y + h);
+    ctx.lineTo(0, y + h);
+    ctx.closePath();
+    ctx.fill();
+  }
+  return makeTiledCanvasTex(c, repeatX, repeatY);
+}
+

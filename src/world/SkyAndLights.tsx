@@ -120,6 +120,165 @@ function buildCloudGeometry(): THREE.BufferGeometry {
   return applyVerticalGradient(merged, VISUAL_PALETTE.cloudBottom, VISUAL_PALETTE.cloudTop, 0.7);
 }
 
+/**
+ * Builds a 360° atmospheric layered mountain range silhouette ring hugging the sky dome horizon.
+ * Bottom fades cleanly into horizonFog so every zone enjoys a scenic Journey/A Short Hike vista.
+ */
+function buildMountainRingGeometry(
+  radius: number,
+  baseY: number,
+  minH: number,
+  maxH: number,
+  seed: number,
+  bottomHex: string,
+  topHex: string,
+): THREE.BufferGeometry {
+  const segs = 96;
+  const positions: number[] = [];
+  const colors: number[] = [];
+  const botCol = new THREE.Color(bottomHex);
+  const topCol = new THREE.Color(topHex);
+  const peakCol = new THREE.Color(topHex).lerp(new THREE.Color('#f7d9b6'), 0.28);
+  const cMix = new THREE.Color();
+
+  const ridgeHeight = (ang: number) => {
+    const w1 = Math.sin(ang * 3 + seed) * 0.45 + 0.5;
+    const w2 = Math.sin(ang * 7 - seed * 1.7) * 0.28 + 0.5;
+    const w3 = Math.cos(ang * 13 + seed * 2.4) * 0.16 + 0.5;
+    const sharp = Math.pow(Math.max(0, Math.sin(ang * 5 + seed * 0.8) * 0.5 + 0.5), 1.6);
+    const n = Math.max(0, Math.min(1, w1 * 0.42 + w2 * 0.3 + w3 * 0.12 + sharp * 0.24));
+    return minH + n * (maxH - minH);
+  };
+
+  for (let i = 0; i < segs; i++) {
+    const a0 = (i / segs) * Math.PI * 2;
+    const a1 = ((i + 1) / segs) * Math.PI * 2;
+    const x0 = Math.cos(a0) * radius;
+    const z0 = Math.sin(a0) * radius;
+    const x1 = Math.cos(a1) * radius;
+    const z1 = Math.sin(a1) * radius;
+    const h0 = ridgeHeight(a0);
+    const h1 = ridgeHeight(a1);
+    const t0 = Math.min(1, (h0 - minH) / Math.max(0.01, maxH - minH));
+    const t1 = Math.min(1, (h1 - minH) / Math.max(0.01, maxH - minH));
+
+    // Inner-facing quad (2 triangles)
+    positions.push(
+      x0, baseY, z0,
+      x1, baseY, z1,
+      x1, baseY + h1, z1,
+      x0, baseY, z0,
+      x1, baseY + h1, z1,
+      x0, baseY + h0, z0,
+    );
+
+    cMix.copy(topCol).lerp(peakCol, t0 * 0.7);
+    const r0 = cMix.r, g0 = cMix.g, b0 = cMix.b;
+    cMix.copy(topCol).lerp(peakCol, t1 * 0.7);
+    const r1 = cMix.r, g1 = cMix.g, b1 = cMix.b;
+
+    colors.push(
+      botCol.r, botCol.g, botCol.b,
+      botCol.r, botCol.g, botCol.b,
+      r1, g1, b1,
+      botCol.r, botCol.g, botCol.b,
+      r1, g1, b1,
+      r0, g0, b0,
+    );
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/**
+ * Builds a low distant coastal town, pagoda/lighthouse spire & terraced foothills band
+ * just inside the mid mountain ridge so the horizon feels inhabited and layered.
+ */
+function buildDistantSkylineBandGeometry(radius: number, baseY: number): THREE.BufferGeometry {
+  const segs = 128;
+  const positions: number[] = [];
+  const colors: number[] = [];
+  const botCol = new THREE.Color(VISUAL_PALETTE.horizonFog);
+  const topCol = new THREE.Color('#c99d8b');
+  const spireCol = new THREE.Color('#d8aa92');
+
+  const profileH = (idx: number) => {
+    const ang = (idx / segs) * Math.PI * 2;
+    const hill = 4.2 + Math.sin(ang * 4 + 1.1) * 2.2 + Math.cos(ang * 9 - 0.6) * 1.1;
+    // Occasional gentle distant town roofline cluster or coastal lighthouse/pagoda spire
+    const cluster = Math.sin(ang * 6 + 0.4) > 0.55 ? ((idx * 37) % 5) * 0.55 + 1.2 : 0;
+    const isSpire = idx === 18 || idx === 62 || idx === 104;
+    return hill + cluster + (isSpire ? 4.8 : 0);
+  };
+
+  for (let i = 0; i < segs; i++) {
+    const a0 = (i / segs) * Math.PI * 2;
+    const a1 = ((i + 1) / segs) * Math.PI * 2;
+    const x0 = Math.cos(a0) * radius;
+    const z0 = Math.sin(a0) * radius;
+    const x1 = Math.cos(a1) * radius;
+    const z1 = Math.sin(a1) * radius;
+    const h0 = profileH(i);
+    const h1 = profileH((i + 1) % segs);
+    const c0 = h0 > 9.5 ? spireCol : topCol;
+    const c1 = h1 > 9.5 ? spireCol : topCol;
+
+    positions.push(
+      x0, baseY, z0,
+      x1, baseY, z1,
+      x1, baseY + h1, z1,
+      x0, baseY, z0,
+      x1, baseY + h1, z1,
+      x0, baseY + h0, z0,
+    );
+    colors.push(
+      botCol.r, botCol.g, botCol.b,
+      botCol.r, botCol.g, botCol.b,
+      c1.r, c1.g, c1.b,
+      botCol.r, botCol.g, botCol.b,
+      c1.r, c1.g, c1.b,
+      c0.r, c0.g, c0.b,
+    );
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/** Graceful V-winged stylized soaring bird silhouette (2 triangles, 1 draw call for entire flock). */
+function buildBirdSilhouetteGeo(): THREE.BufferGeometry {
+  const verts = new Float32Array([
+    // Left wing
+    0.0, 0.0, 0.24,
+    -0.95, 0.14, -0.22,
+    0.0, -0.02, -0.18,
+    // Right wing
+    0.0, 0.0, 0.24,
+    0.0, -0.02, -0.18,
+    0.95, 0.14, -0.22,
+  ]);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+  geo.computeVertexNormals();
+  return geo;
+}
+
+const SKY_BIRD_COUNT = 14;
+const SKY_BIRD_SEEDS = Array.from({ length: SKY_BIRD_COUNT }, (_, i) => ({
+  orbitRadius: 34 + (i % 5) * 14 + ((i * 7) % 9),
+  altitude: 19 + (i % 4) * 5.2,
+  speed: (0.09 + (i % 3) * 0.025) * (i % 2 === 0 ? 1 : -1),
+  phase: (i / SKY_BIRD_COUNT) * Math.PI * 2,
+  scale: 0.72 + (i % 3) * 0.18,
+}));
+
 function computeSunDir(azimuth: number, elevation: number, out: THREE.Vector3): THREE.Vector3 {
   const cosEl = Math.cos(elevation);
   return out
@@ -149,7 +308,9 @@ export function SkyAndLights({ isSoftwareGl }: SkyAndLightsProps) {
   const rimRef = useRef<THREE.DirectionalLight>(null);
   const hemiRef = useRef<THREE.HemisphereLight>(null);
   const skyDomeRef = useRef<THREE.Mesh>(null);
+  const vistaGroupRef = useRef<THREE.Group>(null);
   const cloudsRef = useRef<THREE.InstancedMesh>(null);
+  const birdsRef = useRef<THREE.InstancedMesh>(null);
   const cloudDriftRef = useRef(0);
 
   const sunTarget = useMemo(() => new THREE.Object3D(), []);
@@ -190,6 +351,50 @@ export function SkyAndLights({ isSoftwareGl }: SkyAndLightsProps) {
     [],
   );
 
+  // 3-layer 360° panoramic horizon mountain & coastal skyline bands + soaring birds
+  const { farRidgeGeo, midRidgeGeo, skylineBandGeo, vistaMat, birdGeo, birdMat } = useMemo(() => {
+    const farRidge = buildMountainRingGeometry(
+      132,
+      -9.5,
+      14.5,
+      36.0,
+      1.3,
+      VISUAL_PALETTE.horizonFog,
+      '#b69dab',
+    );
+    const midRidge = buildMountainRingGeometry(
+      125,
+      -8.5,
+      8.5,
+      23.0,
+      4.2,
+      VISUAL_PALETTE.horizonFog,
+      '#c39b96',
+    );
+    const skylineBand = buildDistantSkylineBandGeometry(118, -7.8);
+    const vMat = new THREE.MeshBasicMaterial({
+      color: '#ffffff',
+      vertexColors: true,
+      fog: false,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const bGeo = buildBirdSilhouetteGeo();
+    const bMat = new THREE.MeshBasicMaterial({
+      color: '#5a4946',
+      side: THREE.DoubleSide,
+      fog: true,
+    });
+    return {
+      farRidgeGeo: farRidge,
+      midRidgeGeo: midRidge,
+      skylineBandGeo: skylineBand,
+      vistaMat: vMat,
+      birdGeo: bGeo,
+      birdMat: bMat,
+    };
+  }, []);
+
   // Set up PMREM RoomEnvironment and horizon-matched fog once
   useEffect(() => {
     const pmrem = new THREE.PMREMGenerator(gl);
@@ -211,8 +416,28 @@ export function SkyAndLights({ isSoftwareGl }: SkyAndLightsProps) {
       skyMaterial.dispose();
       cloudGeo.dispose();
       cloudMat.dispose();
+      farRidgeGeo.dispose();
+      midRidgeGeo.dispose();
+      skylineBandGeo.dispose();
+      vistaMat.dispose();
+      birdGeo.dispose();
+      birdMat.dispose();
     };
-  }, [gl, scene, sunTarget, rimTarget, skyMaterial, cloudGeo, cloudMat]);
+  }, [
+    gl,
+    scene,
+    sunTarget,
+    rimTarget,
+    skyMaterial,
+    cloudGeo,
+    cloudMat,
+    farRidgeGeo,
+    midRidgeGeo,
+    skylineBandGeo,
+    vistaMat,
+    birdGeo,
+    birdMat,
+  ]);
 
   // Update shadow map enabled state & resolution cleanly when quality tier changes
   useEffect(() => {
@@ -244,6 +469,9 @@ export function SkyAndLights({ isSoftwareGl }: SkyAndLightsProps) {
     }
     if (skyDomeRef.current) {
       skyDomeRef.current.scale.setScalar(isFlight ? 2.4 : 1.0);
+    }
+    if (vistaGroupRef.current) {
+      vistaGroupRef.current.scale.setScalar(isFlight ? 2.3 : 1.0);
     }
   }, [activeZone, scene, skyMaterial]);
 
@@ -326,15 +554,24 @@ export function SkyAndLights({ isSoftwareGl }: SkyAndLightsProps) {
         runtimeState.playerZ,
       );
     }
+    if (vistaGroupRef.current) {
+      vistaGroupRef.current.position.set(
+        runtimeState.playerX,
+        isFlight ? Math.max(-18, runtimeState.playerY * 0.35 - 12) : runtimeState.playerY * 0.14,
+        runtimeState.playerZ,
+      );
+    }
+
+    cloudDriftRef.current += dt;
+    const tSky = cloudDriftRef.current;
 
     // Slow stylized afternoon cloud drift (1 single draw call)
     const clouds = cloudsRef.current;
     if (clouds && visibleCloudCount > 0) {
-      cloudDriftRef.current += dt;
       const altitudeBoost = isFlight ? 42 : 0;
       for (let i = 0; i < visibleCloudCount; i++) {
         const c = CLOUD_SPECS[i];
-        const wrappedX = ((c.x + cloudDriftRef.current * c.speed + 100) % 200) - 100;
+        const wrappedX = ((c.x + tSky * c.speed + 100) % 200) - 100;
         _cloudDummy.position.set(
           wrappedX + runtimeState.playerX * 0.25,
           c.y + altitudeBoost,
@@ -346,6 +583,27 @@ export function SkyAndLights({ isSoftwareGl }: SkyAndLightsProps) {
         clouds.setMatrixAt(i, _cloudDummy.matrix);
       }
       clouds.instanceMatrix.needsUpdate = true;
+    }
+
+    // Gliding high-altitude golden-hour birds circling peacefully overhead (1 draw call)
+    const birds = birdsRef.current;
+    if (birds && effectiveQuality !== 'low') {
+      const altBase = isFlight ? runtimeState.playerY + 14 : Math.max(0, runtimeState.playerY * 0.55);
+      for (let i = 0; i < SKY_BIRD_COUNT; i++) {
+        const b = SKY_BIRD_SEEDS[i];
+        const ang = b.phase + tSky * b.speed;
+        const bx = runtimeState.playerX * 0.65 + Math.cos(ang) * b.orbitRadius;
+        const bz = runtimeState.playerZ * 0.65 + Math.sin(ang) * b.orbitRadius;
+        const by = altBase + b.altitude + Math.sin(tSky * 1.4 + i) * 1.3;
+        const heading = b.speed > 0 ? -ang : -ang + Math.PI;
+        const flap = 0.65 + Math.sin(tSky * 6.2 + i * 1.9) * 0.45;
+        _cloudDummy.position.set(bx, by, bz);
+        _cloudDummy.rotation.set(0, heading, b.speed > 0 ? 0.16 : -0.16);
+        _cloudDummy.scale.set(b.scale, b.scale * flap, b.scale);
+        _cloudDummy.updateMatrix();
+        birds.setMatrixAt(i, _cloudDummy.matrix);
+      }
+      birds.instanceMatrix.needsUpdate = true;
     }
   });
 
@@ -362,6 +620,13 @@ export function SkyAndLights({ isSoftwareGl }: SkyAndLightsProps) {
         <sphereGeometry args={[138, 28, 18]} />
       </mesh>
 
+      {/* 3-layer 360° atmospheric mountain range & distant coastal skyline silhouette */}
+      <group ref={vistaGroupRef}>
+        <mesh geometry={farRidgeGeo} material={vistaMat} renderOrder={-9} frustumCulled={false} />
+        <mesh geometry={midRidgeGeo} material={vistaMat} renderOrder={-8} frustumCulled={false} />
+        <mesh geometry={skylineBandGeo} material={vistaMat} renderOrder={-7} frustumCulled={false} />
+      </group>
+
       {/* Large soft stylized afternoon clouds (1 InstancedMesh draw call) */}
       {visibleCloudCount > 0 && (
         <instancedMesh
@@ -369,6 +634,16 @@ export function SkyAndLights({ isSoftwareGl }: SkyAndLightsProps) {
           args={[cloudGeo, cloudMat, visibleCloudCount]}
           frustumCulled={false}
           renderOrder={-5}
+        />
+      )}
+
+      {/* High-altitude gliding sky birds (1 InstancedMesh draw call) */}
+      {effectiveQuality !== 'low' && (
+        <instancedMesh
+          ref={birdsRef}
+          args={[birdGeo, birdMat, SKY_BIRD_COUNT]}
+          frustumCulled={false}
+          renderOrder={-4}
         />
       )}
 

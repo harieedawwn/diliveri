@@ -262,7 +262,124 @@ function buildVanZoneColliders(): { solids: Box2D[]; surfaces: Box2D[] } {
     { id: 'ind_wall_n', minX: 206.0, maxX: 288.2, minZ: -31.0, maxZ: -29.0, topY: INDUSTRIAL_Y + 3.2, solid: true },
     { id: 'ind_wall_s_w', minX: 206.0, maxX: 237.6, minZ: 68.2, maxZ: 70.0, topY: INDUSTRIAL_Y + 3.2, solid: true },
     { id: 'ind_wall_s_e', minX: 254.4, maxX: 288.2, minZ: 68.2, maxZ: 70.0, topY: INDUSTRIAL_Y + 3.2, solid: true },
+
+    // Parked Industrial Forklift near unmarked warehouse yard
+    {
+      id: 'ind_forklift',
+      minX: 237.2,
+      maxX: 240.6,
+      minZ: -4.55,
+      maxZ: -3.05,
+      topY: INDUSTRIAL_Y + 2.9,
+      solid: true,
+    },
+    // Yard floodlight mast
+    {
+      id: 'ind_floodlight_mast',
+      minX: 266.42,
+      maxX: 267.18,
+      minZ: 33.62,
+      maxZ: 34.38,
+      topY: INDUSTRIAL_Y + 12.5,
+      solid: true,
+    },
+    // Highway overhead gantry steel legs
+    {
+      id: 'highway_gantry_leg_n',
+      minX: 255.55,
+      maxX: 256.45,
+      minZ: 112.95,
+      maxZ: 113.85,
+      minY: HIGHWAY_EAST_Y - 0.4,
+      topY: HIGHWAY_EAST_Y + 8.5,
+      solid: true,
+    },
+    {
+      id: 'highway_gantry_leg_s',
+      minX: 255.55,
+      maxX: 256.45,
+      minZ: 132.15,
+      maxZ: 133.05,
+      minY: HIGHWAY_EAST_Y - 0.4,
+      topY: HIGHWAY_EAST_Y + 8.5,
+      solid: true,
+    },
   );
+
+  // West Quay Harbor Gantry Crane 4 A-frame legs (cx = 211.5, cz = -5.5)
+  const craneLegs: Array<[number, number]> = [
+    [211.5 - 2.1, -5.5 - 3.4],
+    [211.5 + 2.1, -5.5 - 3.4],
+    [211.5 - 2.1, -5.5 + 3.4],
+    [211.5 + 2.1, -5.5 + 3.4],
+  ];
+  craneLegs.forEach(([lx, lz], idx) => {
+    solids.push({
+      id: `ind_crane_leg_${idx}`,
+      minX: lx - 0.52,
+      maxX: lx + 0.52,
+      minZ: lz - 0.52,
+      maxZ: lz + 0.52,
+      topY: INDUSTRIAL_Y + 14.5,
+      solid: true,
+    });
+  });
+
+  // Stacked cargo pallets
+  const palletSpots: Array<[number, number]> = [
+    [237.4, -15.5],
+    [237.4, -21.5],
+    [234.8, 36.5],
+    [234.8, 46.0],
+    [268.2, -16.5],
+    [268.2, 16.5],
+  ];
+  palletSpots.forEach(([px, pz], idx) => {
+    solids.push({
+      id: `ind_pallet_${idx}`,
+      minX: px - 0.95,
+      maxX: px + 0.95,
+      minZ: pz - 0.85,
+      maxZ: pz + 0.85,
+      topY: INDUSTRIAL_Y + 1.85,
+      solid: true,
+    });
+  });
+
+  // Timber cable spools
+  const spoolSpots: Array<[number, number]> = [
+    [235.2, 29.0],
+    [235.2, 31.8],
+  ];
+  spoolSpots.forEach(([sx, sz], idx) => {
+    solids.push({
+      id: `ind_spool_${idx}`,
+      minX: sx - 1.05,
+      maxX: sx + 1.05,
+      minZ: sz - 0.55,
+      maxZ: sz + 0.55,
+      topY: INDUSTRIAL_Y + 2.1,
+      solid: true,
+    });
+  });
+
+  // Oil drum clusters
+  const drumClusters: Array<[number, number]> = [
+    [237.4, 10.8],
+    [268.2, -2.2],
+    [268.2, 25.2],
+  ];
+  drumClusters.forEach(([dx, dz], idx) => {
+    solids.push({
+      id: `ind_drums_${idx}`,
+      minX: dx - 0.38,
+      maxX: dx + 1.08,
+      minZ: dz - 0.98,
+      maxZ: dz + 0.62,
+      topY: INDUSTRIAL_Y + 1.05,
+      solid: true,
+    });
+  });
 
   return { solids, surfaces };
 }

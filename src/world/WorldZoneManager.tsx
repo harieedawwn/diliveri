@@ -141,23 +141,30 @@ export function WorldZoneManager() {
   const elevRef = useRef(false);
   const mtnRef = useRef(false);
   const timerRef = useRef(0);
+  const lastWarpSeqRef = useRef(runtimeState.gravWarpReq.seq);
 
   useFrame((_state, rawDt) => {
-    timerRef.current += Math.min(rawDt, 0.05);
-    if (timerRef.current < 0.15) return;
-    timerRef.current = 0;
+    const warped = runtimeState.gravWarpReq.seq !== lastWarpSeqRef.current;
+    if (warped) {
+      lastWarpSeqRef.current = runtimeState.gravWarpReq.seq;
+      timerRef.current = 0;
+    } else {
+      timerRef.current += Math.min(rawDt, 0.05);
+      if (timerRef.current < 0.15) return;
+      timerRef.current = 0;
+    }
 
-    const px = runtimeState.playerX;
-    const pz = runtimeState.playerZ;
+    const px = warped ? runtimeState.gravWarpReq.x : runtimeState.playerX;
+    const pz = warped ? runtimeState.gravWarpReq.z : runtimeState.playerZ;
 
-    // Hysteresis prevents rapid toggling at zone boundaries while keeping draw calls < 150
-    const nextHood = hoodRef.current ? px < 138 && pz < 62 && pz > -78 : px < 126 && pz < 52 && pz > -68;
+    // Hysteresis prevents rapid toggling at zone boundaries while keeping neighboring vistas visible and draw calls < 150
+    const nextHood = hoodRef.current ? px < 142 && pz < 68 && pz > -96 : px < 130 && pz < 58 && pz > -84;
     const nextRiver = riverRef.current
-      ? px > 2 && !(px > 224 && pz < 85) && pz > -85
-      : px > 10 && !(px > 234 && pz < 75) && pz > -75;
-    const nextVan = vanRef.current ? (px > 105 || pz > 18) && pz > -56 : (px > 118 || pz > 26) && pz > -48;
-    const nextElev = elevRef.current ? px > -12 && pz < 26 : px > -4 && pz < 16;
-    const nextMtn = mtnRef.current ? px < 88 && pz < -16 : px < 74 && pz < -24;
+      ? px > -4 && !(px > 232 && pz < 85) && pz > -95
+      : px > 6 && !(px > 240 && pz < 75) && pz > -85;
+    const nextVan = vanRef.current ? (px > 96 || pz > 14) && pz > -62 : (px > 110 || pz > 22) && pz > -54;
+    const nextElev = elevRef.current ? px > -38 && pz < 36 : px > -26 && pz < 24;
+    const nextMtn = mtnRef.current ? px < 108 && pz < -10 : px < 92 && pz < -18;
 
     if (nextHood !== hoodRef.current) {
       hoodRef.current = nextHood;

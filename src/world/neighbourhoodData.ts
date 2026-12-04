@@ -8,6 +8,8 @@ export interface Box2D {
   minZ: number;
   maxZ: number;
   topY: number;
+  /** Optional bottom elevation for elevated colliders (rooftop props, mountain structures) so ground players pass underneath */
+  minY?: number;
   /** True for solid obstacles (walls/buildings/fences); false for walkable curbs/platforms */
   solid: boolean;
 }
@@ -699,6 +701,42 @@ function buildColliders(): { solids: Box2D[]; surfaces: Box2D[] } {
         solid: true,
       });
     }
+  });
+
+  // Landmark Water Tower structural footing (x = 8.5, z = -40.5)
+  solids.push({
+    id: 'landmark_water_tower',
+    minX: LANDMARK_TOWER.x - 1.9,
+    maxX: LANDMARK_TOWER.x + 1.9,
+    minZ: LANDMARK_TOWER.z - 1.9,
+    maxZ: LANDMARK_TOWER.z + 1.9,
+    topY: 16.5,
+    solid: true,
+  });
+
+  // Utility poles & gooseneck streetlamps
+  POWER_POLES.forEach((p, i) => {
+    solids.push({
+      id: `power_pole_${i}`,
+      minX: p.x - 0.22,
+      maxX: p.x + 0.22,
+      minZ: p.z - 0.22,
+      maxZ: p.z + 0.22,
+      topY: 7.5,
+      solid: true,
+    });
+  });
+
+  STREET_LAMPS.forEach((l, i) => {
+    solids.push({
+      id: `street_lamp_${i}`,
+      minX: l.x - 0.18,
+      maxX: l.x + 0.18,
+      minZ: l.z - 0.18,
+      maxZ: l.z + 0.18,
+      topY: 5.2,
+      solid: true,
+    });
   });
 
   // Walkable raised surfaces (curbs, sidewalks, alleys, plazas)

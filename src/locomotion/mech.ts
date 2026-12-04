@@ -243,9 +243,9 @@ export class MechFlightLocomotion implements LocomotionMode {
         s.wallSlamImpactSpeed = moved.wallImpactSpeed * 0.6;
       }
 
-      // Check ground support
-      const groundY = sampleGroundHeight(s.x, s.z, s.y, TUNING.curbStepHeight + 0.12);
-      if (s.y <= groundY + 0.14) {
+      // Check ground support (forgiving step-down keeps heavy stomping grounded on rocky trails)
+      const groundY = sampleGroundHeight(s.x, s.z, s.y, TUNING.curbStepHeight + 0.14);
+      if (s.y <= groundY + 0.26) {
         s.y = groundY;
         s.vy = 0;
         s.grounded = true;
@@ -308,6 +308,7 @@ export class MechFlightLocomotion implements LocomotionMode {
       }
       this.wasBursting = bursting;
 
+      let airbraking = false;
       if (bursting) {
         // Hard straight-line thrust along mech nose heading
         const accel = TUNING.mechBurstAccel * (0.94 + 0.06 * gripBonus);
@@ -336,8 +337,18 @@ export class MechFlightLocomotion implements LocomotionMode {
           s.vy = dampScalar(s.vy, targetSink, 2.8, dt);
         }
 
-        // Gentle aerodynamic drag when coasting
-        const dragFactor = Math.exp(-TUNING.mechAirDrag * dt);
+        // Aerodynamic airbrake when pulling stick opposite to velocity vector (makes precision landings fun!)
+        const curHoriz = Math.hypot(s.vx, s.vz);
+        let dragRate = TUNING.mechAirDrag;
+        if (hasWish && curHoriz > 2.8) {
+          const velDotWish = (s.vx * wishX + s.vz * wishZ) / curHoriz;
+          if (velDotWish < -0.45) {
+            airbraking = true;
+            dragRate += (-velDotWish - 0.35) * 4.2;
+          }
+        }
+
+        const dragFactor = Math.exp(-dragRate * dt);
         s.vx *= dragFactor;
         s.vz *= dragFactor;
 
@@ -427,8 +438,9 @@ export class MechFlightLocomotion implements LocomotionMode {
         s.mechBurstActive = false;
         this.wasBursting = false;
         s.justLanded = true;
-        // Hydraulic shock struts absorb a share of landing impact for cargo
-        s.landImpactSpeed = impact * 0.65;
+        // Hydraulic shock struts absorb impact; holding Space braces legs for an even softer cargo touchdown!
+        const braceMult = input.jumpHeld ? 0.42 : 0.65;
+        s.landImpactSpeed = impact * braceMult;
         if (impact > 2.2) {
           s.mechHeavyLand = true;
         }
@@ -437,7 +449,7 @@ export class MechFlightLocomotion implements LocomotionMode {
         s.vz *= 0.45;
       }
 
-      // Visual flight attitude (wings wide during flight, pitch forward on bursts, bank with turn lag)
+      // Visual flight attitude (wings wide during flight, pitch forward on bursts, flare up on airbrake)
       const targetSpread = overheated ? 1.0 : bursting ? 0.92 : 1.0;
       s.mechWingSpread = dampScalar(s.mechWingSpread ?? 0.2, targetSpread, 7.5, dt);
       const targetThrust = bursting ? 1.0 : 0.0;
@@ -447,9 +459,11 @@ export class MechFlightLocomotion implements LocomotionMode {
         ? input.jumpHeld
           ? 0.22
           : -0.28
-        : overheated
-          ? -0.2
-          : -0.08;
+        : airbraking
+          ? 0.16
+          : overheated
+            ? -0.2
+            : -0.08;
       const targetRoll = Math.max(
         -TUNING.mechBankMax,
         Math.min(TUNING.mechBankMax, -(s.mechTurnLag ?? 0) * 0.55),

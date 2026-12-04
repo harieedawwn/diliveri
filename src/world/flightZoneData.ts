@@ -278,6 +278,99 @@ export function sampleFlightGroundHeight(
   return bestY;
 }
 
+export interface FlightSolidBox {
+  id: string;
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+  minY: number;
+  topY: number;
+}
+
+const FLIGHT_PLAYER_HEIGHT = 1.65;
+
+/**
+ * Solid architectural hitboxes in Bãi thử bay (delivery cottage, sanctuary columns, braziers, bench, monolith shrines).
+ */
+export const FLIGHT_SOLID_BOXES: ReadonlyArray<FlightSolidBox> = [
+  // High Landing Pad Sky-Station Delivery Cottage (center at 0, 45.8, -130.8; door faces +Z at -128.65)
+  {
+    id: 'flight_delivery_cottage',
+    minX: -2.55,
+    maxX: 2.55,
+    minZ: -132.95,
+    maxZ: -128.65,
+    minY: 43.8,
+    topY: 49.5,
+  },
+  // Start Island (y=14) fluted sanctuary columns
+  ...(
+    [
+      [-6.8, 4.2],
+      [-5.6, 6.8],
+      [6.8, 3.6],
+      [5.8, 6.4],
+      [-7.4, -2.5],
+      [7.4, -2.0],
+    ] as Array<[number, number]>
+  ).map(([cx, cz], idx) => ({
+    id: `flight_start_col_${idx}`,
+    minX: cx - 0.55,
+    maxX: cx + 0.55,
+    minZ: cz - 0.55,
+    maxZ: cz + 0.55,
+    minY: 13.8,
+    topY: 18.4,
+  })),
+  // Start Island 4 stone fire braziers
+  ...(
+    [
+      [-2.35, 5.2],
+      [2.35, 5.2],
+      [-2.35, 1.1],
+      [2.35, 1.1],
+    ] as Array<[number, number]>
+  ).map(([bx, bz], idx) => ({
+    id: `flight_start_brazier_${idx}`,
+    minX: bx - 0.42,
+    maxX: bx + 0.42,
+    minZ: bz - 0.42,
+    maxZ: bz + 0.42,
+    minY: 13.8,
+    topY: 15.3,
+  })),
+  // Start Island stone resting bench
+  {
+    id: 'flight_start_bench',
+    minX: -5.15,
+    maxX: -3.25,
+    minZ: -0.88,
+    maxZ: 0.08,
+    minY: 13.8,
+    topY: 14.85,
+  },
+  // Outer Island Monolith Shrine twin pillars (open archway center stays flyable/walkable)
+  ...(
+    [
+      [-36 - 1.75, 18, -34],
+      [-36 + 1.75, 18, -34],
+      [38 - 1.75, 25, -42],
+      [38 + 1.75, 25, -42],
+      [-44 - 1.75, 36, -102],
+      [-44 + 1.75, 36, -102],
+    ] as Array<[number, number, number]>
+  ).map(([sx, sy, sz], idx) => ({
+    id: `flight_shrine_pillar_${idx}`,
+    minX: sx - 0.42,
+    maxX: sx + 0.42,
+    minZ: sz - 0.42,
+    maxZ: sz + 0.42,
+    minY: sy - 0.2,
+    topY: sy + 4.4,
+  })),
+];
+
 export interface FlightSlideResult {
   x: number;
   y: number;
@@ -300,7 +393,8 @@ const _slideOut: FlightSlideResult = {
 };
 
 /**
- * Resolves horizontal collision against tapered floating island rock undersides and soft world radius.
+ * Resolves horizontal collision against tapered floating island rock undersides,
+ * solid island structures (cottage, columns, braziers, shrines), and soft world radius.
  * Returns a reused scratch object (zero GC pressure inside fixed physics step).
  */
 export function moveAndSlideFlight(
@@ -373,6 +467,62 @@ export function moveAndSlideFlight(
         }
       }
       hitWall = true;
+    }
+  }
+
+  // Collide laterally against solid structures on islands (2 passes for crisp corner sliding)
+  const rSq = playerRadius * playerRadius;
+  for (let pass = 0; pass < 2; pass++) {
+    for (let i = 0; i < FLIGHT_SOLID_BOXES.length; i++) {
+      const b = FLIGHT_SOLID_BOXES[i];
+      if (y >= b.topY - 0.25 || y + FLIGHT_PLAYER_HEIGHT <= b.minY + 0.05) continue;
+
+      const closestX = Math.max(b.minX, Math.min(nx, b.maxX));
+      const closestZ = Math.max(b.minZ, Math.min(nz, b.maxZ));
+      let dx = nx - closestX;
+      let dz = nz - closestZ;
+      const distSq = dx * dx + dz * dz;
+
+      if (distSq < rSq) {
+        let normX = 0;
+        let normZ = 0;
+        let pen = 0;
+        if (distSq > 1e-8) {
+          const dist = Math.sqrt(distSq);
+          normX = dx / dist;
+          normZ = dz / dist;
+          pen = playerRadius - dist;
+        } else {
+          // Center inside AABB: push out along nearest face
+          const dLeft = Math.abs(nx - b.minX);
+          const dRight = Math.abs(b.maxX - nx);
+          const dTop = Math.abs(nz - b.minZ);
+          const dBot = Math.abs(b.maxZ - nz);
+          const m = Math.min(dLeft, dRight, dTop, dBot);
+          if (m === dLeft) {
+            normX = -1;
+            pen = dLeft + playerRadius;
+          } else if (m === dRight) {
+            normX = 1;
+            pen = dRight + playerRadius;
+          } else if (m === dTop) {
+            normZ = -1;
+            pen = dTop + playerRadius;
+          } else {
+            normZ = 1;
+            pen = dBot + playerRadius;
+          }
+        }
+        nx += normX * pen;
+        nz += normZ * pen;
+        const vn = outVx * normX + outVz * normZ;
+        if (vn < 0) {
+          maxImpact = Math.max(maxImpact, -vn);
+          outVx -= vn * normX;
+          outVz -= vn * normZ;
+        }
+        hitWall = true;
+      }
     }
   }
 
@@ -467,7 +617,7 @@ export function checkFlightRingPass(x: number, y: number, z: number): number {
 }
 
 /**
- * Lightweight camera arm raycast against floating islands so camera never clips inside rock.
+ * Lightweight camera arm raycast against floating islands and solid island buildings so camera never clips inside rock or cottages.
  */
 export function raycastFlightCameraArm(
   ax: number,
@@ -478,7 +628,7 @@ export function raycastFlightCameraArm(
   cz: number,
 ): number {
   let minT = 1.0;
-  // Sample 5 points along the arm (very cheap, smooth for elliptical tapered islands)
+  // Sample 5 points along the arm (very cheap, smooth for elliptical tapered islands & solid structures)
   for (let s = 1; s <= 5; s++) {
     const t = s / 5;
     const px = ax + (cx - ax) * t;
@@ -492,6 +642,19 @@ export function raycastFlightCameraArm(
       const ex = (px - isl.x) / (isl.radiusX * taper + 0.5);
       const ez = (pz - isl.z) / (isl.radiusZ * taper + 0.5);
       if (ex * ex + ez * ez < 1.0) {
+        minT = Math.min(minT, Math.max(0.32, t - 0.16));
+      }
+    }
+    for (let i = 0; i < FLIGHT_SOLID_BOXES.length; i++) {
+      const b = FLIGHT_SOLID_BOXES[i];
+      if (
+        px >= b.minX - 0.3 &&
+        px <= b.maxX + 0.3 &&
+        pz >= b.minZ - 0.3 &&
+        pz <= b.maxZ + 0.3 &&
+        py >= b.minY - 0.2 &&
+        py <= b.topY + 0.25
+      ) {
         minT = Math.min(minT, Math.max(0.32, t - 0.16));
       }
     }

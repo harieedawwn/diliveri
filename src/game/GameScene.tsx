@@ -20,7 +20,7 @@ import { SkateTrail } from '../fx/SkateTrail';
 import { getLocomotionMode } from '../locomotion';
 import type { LocomotionState } from '../locomotion/types';
 import { findSafeDismountSpot, moveAndSlideHorizontal, sampleGroundHeight } from '../world/collision';
-import { FLIGHT_LANDING_PAD, FLIGHT_SPAWN } from '../world/flightZoneData';
+import { FLIGHT_LANDING_PAD, FLIGHT_SPAWN, moveAndSlideFlight } from '../world/flightZoneData';
 import { FlightTestZone } from '../world/FlightTestZone';
 import { sampleMountainTopHeight } from '../world/mountainZoneData';
 import { DEPOT_POINT, DESTINATIONS, PLAYER_SPAWN } from '../world/neighbourhoodData';
@@ -1003,11 +1003,24 @@ function SimulationController() {
 
             // Dev Mode Super Speed (~1.75x wall-safe extra stride across every tier)
             if (devSuperSpeed && s.speed > 0.35) {
-              const extraX = s.vx * FIXED_DT * 0.78;
-              const extraZ = s.vz * FIXED_DT * 0.78;
               if (store.activeZone === 'neighbourhood') {
-                const rad = store.mountedVehicle === 'van' ? 1.15 : 0.36;
-                const slid = moveAndSlideHorizontal(s.x, s.z, s.x + extraX, s.z + extraZ, s.y, rad);
+                const rad =
+                  store.mountedVehicle === 'van'
+                    ? 1.15
+                    : store.mountedVehicle === 'moto'
+                      ? 0.56
+                      : store.mountedVehicle === 'bike'
+                        ? 0.48
+                        : 0.36;
+                const slid = moveAndSlideHorizontal(
+                  s.x,
+                  s.y,
+                  s.z,
+                  s.vx * 0.78,
+                  s.vz * 0.78,
+                  FIXED_DT,
+                  rad,
+                );
                 s.x = slid.x;
                 s.z = slid.z;
                 if (s.grounded && !s.isFlying) {
@@ -1017,8 +1030,16 @@ function SimulationController() {
                   }
                 }
               } else {
-                s.x += extraX;
-                s.z += extraZ;
+                const slid = moveAndSlideFlight(
+                  s.x,
+                  s.y,
+                  s.z,
+                  s.vx * 0.78,
+                  s.vz * 0.78,
+                  FIXED_DT,
+                );
+                s.x = slid.x;
+                s.z = slid.z;
               }
             }
           }
