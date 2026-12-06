@@ -607,10 +607,10 @@ export function HUD() {
     <div className="fixed inset-0 z-10 pointer-events-none safe-pad flex flex-col justify-between">
       {/* Top row: Left (minimap + current run, money & Uy tín) | Right (utility buttons) */}
       <div className="flex items-start justify-between gap-2 lg:gap-3">
-        <div className="flex items-start gap-2 lg:gap-2.5 max-w-[54vw] lg:max-w-[440px]">
+        <div className="flex items-start gap-2 lg:gap-2.5 min-w-0 flex-1 max-w-[48vw] lg:max-w-[440px]">
           <MinimapCanvas />
 
-          <div className="dl-tag px-2.5 py-1.5 lg:px-3.5 lg:py-2 min-w-[152px] lg:min-w-[186px]">
+          <div className="dl-tag px-2.5 py-1.5 lg:px-3.5 lg:py-2 min-w-0 flex-1">
             <div className="flex items-center justify-between gap-2 lg:gap-3 text-[11px] lg:text-xs">
               <span className="font-display font-bold uppercase tracking-[0.04em] text-[14px] lg:text-[16px] text-ink truncate">
                 {mountedVehicle === 'van'
@@ -718,7 +718,7 @@ export function HUD() {
                           ? VI.buttons.equipGravboots
                           : VI.buttons.equipFoot
                   }
-                  className={`min-h-[44px] px-3 rounded-tag dl-press border font-display font-semibold uppercase tracking-[0.05em] text-[14px] lg:text-[16px] flex items-center gap-1.5 transition-transform duration-150 ease-out cursor-pointer whitespace-nowrap ${
+                  className={`min-h-[44px] px-2.5 lg:px-3 rounded-tag dl-press border font-display font-semibold uppercase tracking-[0.04em] text-[13px] lg:text-[15px] flex items-center gap-1.5 transition-transform duration-150 ease-out cursor-pointer whitespace-nowrap ${
                     isWearingBioWings
                       ? 'bg-ok hover:bg-ok border-ok text-paper-hi'
                       : isWearingMech
@@ -732,9 +732,9 @@ export function HUD() {
                     {isWearingBioWings
                       ? VI.devMode.tierShort.tier_6_bio
                       : isWearingMech
-                        ? VI.buttons.mechShort
+                        ? VI.devMode.tierShort.tier_5_mech
                         : isWearingGravBoots
-                          ? VI.tiers.tier_4_gravboots.name
+                          ? VI.devMode.tierShort.tier_4_gravboots
                           : VI.tiers.tier_0_foot.name}
                   </span>
                   <span className="dl-key hidden lg:inline-flex [@media(pointer:coarse)]:hidden">Q</span>

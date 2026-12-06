@@ -79,7 +79,7 @@ export function DevModePanel() {
     <aside
       data-testid="dev-mode-panel"
       aria-label={VI.devMode.title}
-      className="fixed right-3 top-[66px] z-20 w-[288px] sm:w-[312px] max-h-[calc(100dvh-76px)] flex flex-col dl-metal border-[5px] p-2 pointer-events-auto overflow-hidden"
+      className="fixed right-3 top-[66px] z-20 w-[304px] sm:w-[336px] max-h-[calc(100dvh-76px)] flex flex-col dl-metal border-[5px] p-2 pointer-events-auto overflow-hidden"
     >
       {/* Panel Header */}
       <div className="flex items-center justify-between gap-2 px-3 py-1 dl-paper border-b-[3px] border-stamp shrink-0">
@@ -125,7 +125,7 @@ export function DevModePanel() {
                     e.currentTarget.blur();
                     devSetTier(tierId);
                   }}
-                  className={`dl-btn dl-metal-key min-h-[44px] px-1 text-[13px] truncate ${
+                  className={`dl-btn dl-metal-key min-h-[44px] px-1 text-[12px] whitespace-nowrap ${
                     active ? '' : ''
                   }`}
                   aria-pressed={active}
@@ -156,7 +156,7 @@ export function DevModePanel() {
                     e.currentTarget.blur();
                     toggleDevCheat(key);
                   }}
-                  className={`min-h-[44px] px-1 font-display font-semibold uppercase tracking-[0.04em] text-[13px] flex items-center gap-1.5 text-left leading-tight cursor-pointer ${
+                  className={`min-h-[44px] px-1 font-display font-semibold uppercase tracking-[0.03em] text-[12px] flex items-center gap-1 text-left leading-tight cursor-pointer ${
                     on ? 'text-stamp' : 'text-paper/85'
                   }`}
                 >

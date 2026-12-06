@@ -186,7 +186,7 @@ export class BioFlightLocomotion implements LocomotionMode {
       wishZ = 0;
     }
 
-    const maxSpeed = input.sprint ? TUNING.runSpeed * 1.1 : TUNING.walkSpeed * 1.05;
+    const maxSpeed = input.sprint ? TUNING.runSpeed * 1.1 : TUNING.jogSpeed * 1.05;
     const targetVx = wishX * maxSpeed * wishMag;
     const targetVz = wishZ * maxSpeed * wishMag;
 
@@ -408,7 +408,10 @@ export class BioFlightLocomotion implements LocomotionMode {
     } else {
       // Spread wings: calm, buoyant gliding with gentle stick pitch control
       // Pulling stick back (pitchIn < -0.2) flares nose up to slow down for gentle landings OR convert speed into climb!
-      const groundBelow = sampleFlightGroundHeight(s.x, s.z, s.y, 0.5);
+      const groundBelow =
+        ctx.activeZone === 'neighbourhood'
+          ? sampleGroundHeight(s.x, s.z, s.y, 0.5)
+          : sampleFlightGroundHeight(s.x, s.z, s.y, 0.5);
       const altAbovePad = groundBelow > -1e5 ? Math.max(0, s.y - groundBelow) : 99;
       const nearLanding = altAbovePad < 6.5;
 

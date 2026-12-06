@@ -383,7 +383,7 @@ export function PackingModal() {
                       data-testid={`pack-slot-${index}`}
                       onClick={() => handleEmptySlotTap(index)}
                       className={`${
-                        gridCols === 4 ? 'h-[72px] md:h-[88px]' : 'h-[78px] md:h-[96px]'
+                        gridCols === 4 ? 'min-h-[82px] md:min-h-[96px]' : 'min-h-[84px] md:min-h-[96px]'
                       } rounded-tag border-2 border-dashed p-1.5 flex flex-col items-center justify-center text-center transition-colors cursor-pointer ${
                         isHovered
                           ? 'border-stamp bg-stamp/25'
@@ -418,8 +418,8 @@ export function PackingModal() {
                     onPointerUp={endPointerDrag}
                     onPointerCancel={endPointerDrag}
                     className={`relative ${
-                      gridCols === 4 ? 'h-[72px] md:h-[88px]' : 'h-[78px] md:h-[96px]'
-                    } dl-paper border-2 px-1.5 sm:px-2 py-1.5 flex flex-col justify-between select-none cursor-grab active:cursor-grabbing ${borderClass}`}
+                      gridCols === 4 ? 'min-h-[82px] md:min-h-[96px]' : 'min-h-[84px] md:min-h-[96px]'
+                    } dl-paper border-2 px-1.5 sm:px-2 py-1 flex flex-col justify-between overflow-hidden select-none cursor-grab active:cursor-grabbing ${borderClass}`}
                   >
                     <div className="flex items-center justify-between gap-1">
                       <span className="font-mono text-[10px] text-ink-3 leading-none">
@@ -464,11 +464,11 @@ export function PackingModal() {
                         <div className="font-display font-bold uppercase text-[13px] sm:text-[15px] text-ink leading-tight truncate">
                           {order.itemName}
                         </div>
-                        <div className="flex flex-wrap gap-1 mt-1">
+                        <div className="flex flex-wrap gap-0.5 mt-0.5">
                           {order.tags.map((t) => (
                             <span
                               key={t}
-                              className="dl-stamp text-[10px] sm:text-[11px] border-[1.5px]"
+                              className="dl-stamp text-[9px] sm:text-[10px] leading-tight py-0 px-1 border-[1.5px]"
                             >
                               {VI.cargoTags[t].label}
                             </span>

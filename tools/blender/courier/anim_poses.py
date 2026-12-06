@@ -1,9 +1,11 @@
 """Key poses for every clip. Angles in degrees on bone-local XYZ.
 
 Bone axes (see rig.build_armature): Y along the bone, Z toward the character's front
-(feet/toes: Z up). So +X = pitch forward (legs/arms swing forward, spine leans forward,
-elbow flexes; foot: toes up), +Y = twist toward the character's left, +Z on a left arm
+(feet/toes: Z up). +X = pitch forward, +Y = twist toward character's left, +Z on a left arm
 raises it sideways. Right-side bones are mirrored: (x, -y, -z).
+
+Rest pose has ARM_DOWN = 46 deg (44 deg out from body). Keeping arm Z around -18..-22 deg
+places the hands naturally outside the flared A-line coat with zero sleeve/cuff clipping!
 """
 import math
 
@@ -21,17 +23,29 @@ def cyc(vals, p):
     return 0.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (-p0 + 3 * p1 - 3 * p2 + p3) * t ** 3)
 
 
-# Leg key tables over 8 phases: contact, down, passing, up, other-contact, toe-off/lift, swing-pass, reach
+# Leg & arm key tables over 8 phases: contact, down, passing, up, other-contact, toe-off/lift, swing-pass, reach
 GAITS = {
-    "walk": dict(thigh=[24, 16, 3, -10, -18, -8, 14, 26], shin=[-3, -16, -6, -8, -24, -52, -58, -18],
-                 foot=[14, 0, 2, -8, -22, -18, 8, 14], bob=[0, -1, 0.5, 1, 0, -1, 0.5, 1], b=0.016,
-                 arm=20, fore=(12, 14), lean=3, twist=6, roll=3, down=-35, scarf=(-6, 6, 2)),
-    "jog": dict(thigh=[30, 18, 0, -18, -30, -10, 26, 36], shin=[-12, -38, -22, -18, -40, -88, -95, -40],
-                foot=[8, 8, 4, -18, -30, -10, 12, 12], bob=[-0.4, -1, 0, 1, -0.4, -1, 0, 1], b=0.028,
-                arm=32, fore=(48, 22), lean=8, twist=8, roll=3, down=-36, scarf=(-22, 10, 2)),
-    "run": dict(thigh=[38, 18, -6, -28, -42, -12, 40, 50], shin=[-18, -50, -32, -22, -50, -110, -118, -55],
-                foot=[4, 14, 6, -24, -38, -6, 18, 10], bob=[-0.5, -1, 0, 1, -0.5, -1, 0, 1], b=0.04,
-                arm=46, fore=(72, 22), lean=14, twist=10, roll=2, down=-38, scarf=(-38, 14, 2)),
+    "walk": dict(
+        thigh=[24, 16, 3, -10, -18, -8, 14, 26],
+        shin=[-3, -16, -6, -8, -24, -52, -58, -18],
+        foot=[14, 0, 2, -8, -22, -18, 8, 14],
+        bob=[0, -1, 0.5, 1, 0, -1, 0.5, 1],
+        b=0.016, arm=22, fore=(14, 14), lean=3, twist=6, roll=3, down=-19, scarf=(-6, 6, 2),
+    ),
+    "jog": dict(
+        thigh=[30, 18, 0, -18, -30, -10, 26, 36],
+        shin=[-12, -38, -22, -18, -40, -88, -95, -40],
+        foot=[8, 8, 4, -18, -30, -10, 12, 12],
+        bob=[-0.4, -1, 0, 1, -0.4, -1, 0, 1],
+        b=0.028, arm=34, fore=(48, 22), lean=8, twist=8, roll=3, down=-21, scarf=(-22, 10, 2),
+    ),
+    "run": dict(
+        thigh=[38, 18, -6, -28, -42, -12, 40, 50],
+        shin=[-18, -50, -32, -22, -50, -110, -118, -55],
+        foot=[4, 14, 6, -24, -38, -6, 18, 10],
+        bob=[-0.5, -1, 0, 1, -0.5, -1, 0, 1],
+        b=0.04, arm=46, fore=(70, 22), lean=14, twist=10, roll=2, down=-23, scarf=(-38, 14, 2),
+    ),
 }
 
 
@@ -62,11 +76,18 @@ def gait(name, p, lean_side=0.0):
     for s, ph, amp in (("L", p, 1.0), ("R", p + 0.5, 0.94)):
         leg = {"thigh": cyc(G["thigh"], ph), "shin": cyc(G["shin"], ph), "foot": cyc(G["foot"], ph)}
         c = math.cos(TAU * ph - 0.25)
-        arm = (-G["arm"] * amp * c, 0.0, G["down"] + 3 * math.sin(TAU * ph))
+        arm = (-G["arm"] * amp * c, 0.0, G["down"] + 2.5 * math.sin(TAU * ph))
         fore = (G["fore"][0] + G["fore"][1] * (0.5 - 0.5 * c), 0.0, 0.0)
-        rots = {"thigh": (leg["thigh"], 0, 0), "shin": (leg["shin"], 0, 0), "foot": (leg["foot"], 0, 0),
-                "toe": (max(0.0, -leg["foot"] * 0.6), 0, 0), "upper_arm": arm, "forearm": fore,
-                "hand": (8 + 6 * c, 0, -4), "shoulder": (0, 0, 2 * c)}
+        rots = {
+            "thigh": (leg["thigh"], 0, 0),
+            "shin": (leg["shin"], 0, 0),
+            "foot": (leg["foot"], 0, 0),
+            "toe": (max(0.0, -leg["foot"] * 0.6), 0, 0),
+            "upper_arm": arm,
+            "forearm": fore,
+            "hand": (6 + 5 * c, 0, -3),
+            "shoulder": (0, 0, 2 * c),
+        }
         for b, r in rots.items():
             add(pose, f"{b}.{s}", r if s == "L" else mirror(r))
     c0 = math.cos(TAU * p)
@@ -84,21 +105,30 @@ def idle(p, carry=False):
     br = math.sin(TAU * p)
     sway = math.sin(TAU * p * 0.5 + 0.3)
     pose, loc = {}, {"hips": (0.004 * sway, -0.004 + 0.003 * br, 0.0)}
-    add(pose, "hips", (0, 1.5 * sway, 1.6 * sway))
+    add(pose, "hips", (0, 1.5 * sway, 1.5 * sway))
     add(pose, "spine", (1.0 + 0.8 * br, -0.8 * sway, -1.0 * sway))
     add(pose, "chest", (1.2 * br, 0, 0))
     add(pose, "neck", (-0.8 * br, 0, 0))
-    add(pose, "head", (-1.5 + 1.0 * math.sin(TAU * p + 1.2), 3.0 * math.sin(TAU * p * 0.5), 2.0 - 1.2 * sway))
+    add(pose, "head", (-1.2 + 1.0 * math.sin(TAU * p + 1.2), 2.8 * math.sin(TAU * p * 0.5), 1.6 - 1.0 * sway))
     for s in SIDES:
         k = 1 if s == "L" else -1
         if carry:
-            arm, fore, hand = (44, 0, -12), (68 + 2 * br, 8, 0), (0, -20, -8)
+            # Cupping a parcel cleanly in front of the chest/waist (matching Image 7!)
+            arm, fore, hand = (36, -8, -14), (62 + 2 * br, 12, 0), (4, -14, -6)
         else:
-            arm = (3 + 2 * br * k, 0, -41 + 1.2 * br)
-            fore, hand = (14 + 2 * br, 0, 0), (6, 0, -6)
+            # Relaxed natural courier A-stance cleanly OUTSIDE the flared coat skirt (matching Image 2 & sheets!)
+            arm = (5 + 1.8 * br * k, 0, -18 + 1.2 * br)
+            fore, hand = (15 + 2 * br, 0, 0), (4, 0, -4)
         thigh = (0, 0, 1.5 * sway * k)
-        r = {"upper_arm": arm, "forearm": fore, "hand": hand, "shoulder": (0, 0, 1.5 * br),
-             "thigh": (3 - 2 * sway * k, 0, thigh[2] - 1.0), "shin": (-5 + 3 * sway * k, 0, 0), "foot": (2 - 1.5 * sway * k, 0, 0)}
+        r = {
+            "upper_arm": arm,
+            "forearm": fore,
+            "hand": hand,
+            "shoulder": (0, 0, 1.2 * br),
+            "thigh": (3 - 2 * sway * k, 0, thigh[2] - 1.0),
+            "shin": (-5 + 3 * sway * k, 0, 0),
+            "foot": (2 - 1.5 * sway * k, 0, 0),
+        }
         for b, rot in r.items():
             add(pose, f"{b}.{s}", rot if s == "L" else mirror(rot))
     secondary(pose, p, 3.0, 0.0, 1, bounce=0.4)
@@ -108,8 +138,13 @@ def idle(p, carry=False):
 def crouch(depth, arms_back):
     pose = {}
     for s in SIDES:
-        r = {"thigh": (55 * depth, 0, -2), "shin": (-95 * depth, 0, 0), "foot": (40 * depth, 0, 0),
-             "upper_arm": (-50 * arms_back, 0, -22), "forearm": (25, 0, 0)}
+        r = {
+            "thigh": (55 * depth, 0, -2),
+            "shin": (-95 * depth, 0, 0),
+            "foot": (40 * depth, 0, 0),
+            "upper_arm": (-44 * arms_back, 0, -12),
+            "forearm": (28, 0, 0),
+        }
         for b, rot in r.items():
             pose[f"{b}.{s}"] = rot if s == "L" else mirror(rot)
     pose["spine"] = (22 * depth, 0, 0)
@@ -121,8 +156,14 @@ def crouch(depth, arms_back):
 def launch():
     pose = {}
     for s in SIDES:
-        r = {"thigh": (-6, 0, 0), "shin": (-6, 0, 0), "foot": (-35, 0, 0), "toe": (10, 0, 0),
-             "upper_arm": (70, 0, -8), "forearm": (30, 0, 0)}
+        r = {
+            "thigh": (-6, 0, 0),
+            "shin": (-6, 0, 0),
+            "foot": (-35, 0, 0),
+            "toe": (10, 0, 0),
+            "upper_arm": (68, 0, -4),
+            "forearm": (30, 0, 0),
+        }
         for b, rot in r.items():
             pose[f"{b}.{s}"] = rot if s == "L" else mirror(rot)
     pose["spine"] = (-6, 0, 0)
@@ -134,8 +175,13 @@ def air(p):
     pose = {}
     w = math.sin(TAU * p)
     for s, k in (("L", 1), ("R", -1)):
-        r = {"thigh": (38 + 8 * w * k, 0, -3), "shin": (-70 - 10 * w * k, 0, 0), "foot": (10, 0, 0),
-             "upper_arm": (20 + 8 * w * k, 0, 8 + 4 * w), "forearm": (35, 0, 0)}
+        r = {
+            "thigh": (38 + 8 * w * k, 0, -3),
+            "shin": (-70 - 10 * w * k, 0, 0),
+            "foot": (10, 0, 0),
+            "upper_arm": (18 + 8 * w * k, 0, 12 + 4 * w),
+            "forearm": (32, 0, 0),
+        }
         for b, rot in r.items():
             pose[f"{b}.{s}"] = rot if s == "L" else mirror(rot)
     pose["spine"] = (6, 0, 0)
@@ -150,8 +196,15 @@ def glide(p):
     legs = {"L": ((-12, 0, -4), (-38, 0, 0), (-28, 0, 0)), "R": ((18, 0, -3), (-72, 0, 0), (-18, 0, 0))}
     for s in SIDES:
         th, sh, ft = legs[s]
-        r = {"thigh": (th[0] + 4 * w, 0, th[2]), "shin": sh, "foot": ft,
-             "upper_arm": (10, -10, 16 + 4 * w), "forearm": (12, 0, 0), "hand": (0, 0, 6), "shoulder": (0, 0, 6)}
+        r = {
+            "thigh": (th[0] + 4 * w, 0, th[2]),
+            "shin": sh,
+            "foot": ft,
+            "upper_arm": (-14, -8, 12 + 4 * w),
+            "forearm": (16, 0, 0),
+            "hand": (0, 0, 6),
+            "shoulder": (0, 0, 4),
+        }
         for b, rot in r.items():
             pose[f"{b}.{s}"] = rot if s == "L" else mirror(rot)
     pose["hips"] = (-6, 0, 0)

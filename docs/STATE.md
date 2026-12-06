@@ -9,7 +9,7 @@
   - **Bảo vệ bản lưu thật**: tự chụp trạng thái tiến trình hiện tại (`tiền`, `uy tín`, `bậc mở khóa`, `nâng cấp`, `đơn hoàn tất`, `bậc đang mặc`) khi bật, ngừng ghi đè `localStorage` trong lúc bật, và khôi phục nguyên vẹn khi tắt.
   - **Mở khóa toàn bộ tức thì**: mở sẵn đủ **7 bậc** (`tier_0_foot` → `tier_6_bio`), đủ **13 nâng cấp** (8 ô khoang tối đa), `99.999.000đ`, `9.999 Uy tín`, toàn bộ 8 phân vùng bản đồ và bảng đơn đầy đủ (gồm đơn đặc biệt và đơn nặng của khung cơ khí).
   - **Bảng điều khiển thu gọn (`DevModePanel`)**: chuyển nhanh 1 chạm sang bất kỳ phương tiện/cơ thể nào ngay tại chỗ (gồm cả bay `tier_6_bio` ngay trong thành phố chính), 4 quyền năng (`Hàng bất tử`, `Vô hạn NL & nhiệt`, `Tốc độ x2`, `Bay tự do` xuyên tường `WASD + Space + Shift + C`), 8 điểm dịch chuyển nhanh + `Bãi thử bay` + `Tới điểm giao`, chạm trực tiếp vào phân vùng/điểm đến trên **Bản đồ khu vực** để dịch chuyển, cùng tác vụ tức thì (`Giao ngay chuyến`, `+10tr · +500 UT`, `Đổi bảng đơn`, `Gây sự cố tải`).
-- **Khung cơ khí và cánh phản lực (`tier_5_mech` — `src/locomotion/mech.ts`, `src/fx/MechJetFX.ts`, `src/character/CourierRig.ts`, `src/audio/sound.ts`)**:
+- **Khung cơ khí và cánh phản lực (`tier_5_mech` — `src/locomotion/mech.ts`, `src/fx/MechJetFX.ts`, `src/character/MechExoFrame.ts`, `src/audio/sound.ts`)**:
   - Triết lý bay máy móc nặng đối lập rõ với bay sinh học: lực đẩy phản lực bứt tốc mạnh theo đường thẳng, đổi hướng có độ trễ quán tính rõ rệt, kiện nặng/bất ổn hầu như không làm lệch khung, bước chân nặng trên mặt đất và tiếng thủy lực mạnh khi tiếp đất.
   - **Nhiệt bộ đẩy & Quá nhiệt (`Quá nhiệt bộ đẩy`)**: mỗi nhịp đẩy tích nhiệt, thể hiện trực tiếp qua sắc nóng lan dần dọc khăn choàng và độ rực ở cặp vòi phản lực; quá nhiệt buộc hạ lực sang lướt làm nguội kèm hơi xả.
   - **Dãy núi cao & Trạm gió (`mountain_peaks` — `src/world/mountainZoneData.ts`, `src/world/MountainWindZone.tsx`)**: vách núi đá tầng bậc, khe **Gió ngang mạnh** có hạt bụi gió bay ngang và **Trạm gió đỉnh tháp** (`+44 m`), cùng 3 điểm giao mới (`Trạm tiếp sóng sườn đá`, `Hầm neo cáp vách Bắc`, `Trạm gió đỉnh tháp`) và đơn đặc biệt #5 (**Kiện sống chưa phân loại** nguyên văn `docs/bible.md`) + các đơn nặng chỉ khung cơ khí mới chở được.
@@ -33,13 +33,18 @@
   - **Chuyển góc nhìn khi dịch chuyển (`CameraRig.tsx`)**: tự khóa góc nhìn ngay khi dịch chuyển xa (`> 40m`) để không bay xuyên vách đá hay nhà.
 - **Hệ thống hiện hữu giữ nguyên**:
   - Tiến trình Uy tín, 7 bậc trong **Nâng cấp**, đồ nghề, 6 thuộc tính kiện hàng, `tier_0_foot` / `tier_1_bike` / `tier_2_moto`, Quận Ven Sông (Mương Đông 6,2m), Bãi thử bay `tier_6_bio` (`?debug` hoặc Chế độ Dev), bản đồ nhỏ + **Bản đồ khu vực** (`MapModal`), lưu `SaveDataV2` và 3 mức đồ họa.
-  - Kiểm thử đơn vị: **58/58** bài test đạt (`devMode`, `mech`, `gravboots`, `van`, `twoWheeler`, `flight`, `cargo`, `progression`, `rules`, `collision`).
+  - Kiểm thử đơn vị: **69/69** bài test đạt, không còn test bị skip (`devMode`, `mech`, `gravboots`, `van`, `twoWheeler`, `flight`, `cargo`, `progression`, `rules`, `collision`, `physicsFeel`, `animController`).
   - Hiệu năng & ổn định: `43–94` lệnh vẽ qua các khu vực (Quận Ven Sông `81`, Đèo Đông `43`, Khu công nghiệp `62`, Tầng mái `78`, Dãy núi cao `94` — toàn bộ dưới ngưỡng `150` trên điện thoại) và `0` lỗi console qua kiểm thử trình duyệt thực.
 
 ## Pipeline nhân vật 3D (P02 — xong)
 - `tools/blender/build_courier.py --variant female|male` (bpy headless) dựng từ code → `public/assets/characters/courier_{female,male}.glb` (< 2 MB, meshopt + WebP, 1 atlas 2048) + `clips.json` (10 clip, stride cho khóa chân).
 - Mesh `Courier` + mesh cánh riêng `Wings` (ẩn, bật khi lướt). Spec: `docs/spec/character.md`; preview: `docs/preview/char-*.png`.
-- Game **vẫn dùng `CourierRig` cũ** cho tới P04.
+
+## Nhân vật GLB trong game (P04 — xong)
+- Game dùng GLB mới qua `src/character/models.ts` (thêm bộ đồ = 1 file GLB + 1 dòng) và `GltfCourierRig`; chọn **NỮ / NAM** ở màn hình đầu đổi mô hình ngay, rig cũ được dispose. `CourierRig` cũ đã xoá.
+- Blend tốc độ idle → đi → chạy chậm → chạy nhanh khóa chân theo stride trong `clips.json`; nhảy/trên không/tiếp đất, tay bê kiện, lướt bung cánh (khăn thu vào cổ và biến mất khi cánh mở).
+- Cảm giác chạy chỉnh lại: đi 1,6 · chạy chậm 3,2 · chạy 5,0 m/s, ~0,35s tới tốc độ tối đa, quay có giới hạn, nghiêng khi rẽ, ngả khi tăng tốc, nhún tiếp đất theo tốc độ rơi.
+- Mắt nhân vật không phát sáng, tay không còn chìm vào áo; nhân vật dựng lại trong Blender cho sát `docs/ref/char-*-sheet.png`.
 
 ## Bảng cân bằng Tiến trình & Kinh tế (`src/config/progression.ts`)
 

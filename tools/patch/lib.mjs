@@ -3,8 +3,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import zlib from 'node:zlib';
+import { fileURLToPath } from 'node:url';
 
-export const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..', '..');
+export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const BASE_FILE = '.patch-base.json';
 // Never tracked: deps, build output, VCS, generated patch files, secrets.
 const IGNORE_DIRS = new Set(['node_modules', 'dist', '.git', 'patches-out', '.vite', 'coverage', 'build']);

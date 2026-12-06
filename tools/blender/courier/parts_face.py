@@ -1,13 +1,7 @@
-"""Face mask and hair, matched to docs/ref/char-*-face.png.
-
-Mask: soft fabric shell from just under the eyes to the chin. Top edge peaks at the nose
-bridge and dips under each eye; a centre ridge runs nose -> chin like a folded cloth mask.
-Hair: pointed bangs under the brim, long face-framing locks; female braided rosette buns
-behind the ears with red bows, male messy spiky layers.
-"""
+"""Fitted cloth face mask and sculpted hair matching docs/ref/char-*-face.png."""
 import math
 from mathutils import Vector
-from .loft import path_loft, grid_obj, TAU
+from .loft import path_loft, grid_obj, ribbon, TAU
 from .materials import flat
 from . import mods
 
@@ -18,97 +12,90 @@ def tag(obj, bones):
 
 
 def build_mask(pal, head):
-    """3D cloth mask: wraps the cheeks to the ears, projects forward with a centre fold
-    (nose -> chin), V-point under the chin, straps run round the back of the head."""
-    mat = flat("mask", pal["mask"], rough=0.6, fabric=0.25)
-    cols, rows = 14, 6
+    """Smooth fitted cloth mask: central nose-bridge peak, curved cheek dip, rounded chin cup."""
+    mat = flat("mask", pal["mask"], rough=0.78, fabric=0.22)
+    cols, rows = 18, 7
+    A = 1.22
     grid = []
     for r in range(rows + 1):
         v = r / rows
-        A = 0.55 + 0.95 * min(1.0, v / 0.55) ** 0.55
         row = []
         for c in range(cols + 1):
             th = (c / cols - 0.5) * 2 * A
-            a = abs(th) / 1.5
-            top = 1.236 + 0.012 * math.exp(-((th / 0.2) ** 2)) + 0.016 * a ** 2
-            bot = 1.128 + 0.07 * (abs(th) / A) ** 1.4
+            u = abs(th) / A
+            # Distinct soft nose peak at center (z=1.257), dipping smoothly beneath eyes (z=1.224)
+            top = 1.221 + 0.036 * math.exp(-((th / 0.34) ** 2)) + 0.011 * u ** 2
+            bot = 1.156 + 0.066 * u ** 1.65
             z = bot + (top - bot) * v
-            fade = math.exp(-((th / 0.7) ** 2))
-            proj = (0.012 + 0.02 * math.sin(math.pi * min(1.0, 0.15 + 0.9 * v))) * fade
-            fold = 0.007 * math.exp(-((th / 0.12) ** 2)) * math.sin(math.pi * min(1.0, 0.1 + 0.95 * v))
-            off = 0.004 + proj + fold
-            if z < 1.15:
-                p, n = head.surf(th, 1.15, off)
-                p = p + Vector((0, -0.25 * (1.15 - z), z - 1.15))
-            else:
-                p, n = head.surf(th, z, off)
+            fade = math.cos(u * math.pi * 0.48) ** 0.85
+            proj = (0.006 + 0.014 * math.sin(math.pi * min(1.0, 0.10 + 0.88 * v))) * fade
+            ridge = 0.005 * math.exp(-((th / 0.16) ** 2)) * math.sin(math.pi * min(1.0, 0.12 + 0.88 * v))
+            p, _ = head.surf(th, z, 0.003 + proj + ridge)
             row.append(p)
         grid.append(row)
     m = grid_obj("mask", grid, [mat])
     mods.solidify(m, 0.004)
     out = [tag(m, "head")]
-    # straps round the back of the head (under the hair)
-    from .loft import ribbon
-    pts, nrm = [], []
-    for k in range(13):
-        th = 1.42 + (TAU - 2.84) * k / 12
-        p, n = head.surf(th, 1.258, 0.005)
-        pts.append(p)
-        nrm.append(n)
-    st = ribbon("mask_strap", pts, [0.014] * 13, nrm, thick=0.004, rows=24, cols=2, mats=[mat])
-    st["nosub"] = True
-    out.append(tag(st, "head"))
-    # ears
-    skin = flat("visor", pal["visor"], rough=0.22)
+
+    # Sculpted matte charcoal ears peeking out cleanly between cheek lock and back hair
+    ear_mat = flat("visor", pal["visor"], rough=0.90, spec=0.12)
     for s in (-1, 1):
-        p, n = head.surf(1.6 * s, 1.27, 0.0)
-        lf = path_loft([p - n * 0.012, p + n * 0.004, p + n * 0.011], [(0.02, 0.03), (0.019, 0.028), (0.008, 0.012)],
-                       rings=4, seg=8, front=(0, 0.25, 1))
-        out.append(tag(lf.build(f"ear_{s}", [skin], cap1=True), "head"))
+        p, n = head.surf(1.50 * s, 1.252, 0.0)
+        lf = path_loft(
+            [p - n * 0.010, p + n * 0.005, p + n * 0.011],
+            [(0.018, 0.027), (0.017, 0.025), (0.008, 0.012)],
+            rings=4, seg=8, front=(0, 0.25, 1),
+        )
+        out.append(tag(lf.build(f"ear_{s}", [ear_mat], cap1=True), "head"))
     return out
 
 
-def clump(name, head, th, z, length, width, mat, curl=0.0, flare=0.0, lift=0.0, bones="head"):
-    """Pointed hair lock rooted under the cap; follows the head, tip lifts by `curl`."""
+def clump(name, head, th, z, length, width, mat, curl=0.0, flare=0.0, lift=0.0, thick_ratio=0.46, bones="head"):
+    """Sculpted tapered vinyl-style hair lock hugging the head cleanly."""
     pts, rad = [], []
-    for k in range(5):
-        f = k / 4
+    for k in range(6):
+        f = k / 5
         zz = z - length * f
-        thf = th + flare * f * f
-        p, n = head.surf(thf, max(zz, 1.17), 0.007 + 0.006 * f + curl * f * f)
-        if zz < 1.17:
-            p = p + Vector((0, 0, zz - 1.17))
+        thf = th + flare * (f ** 1.35)
+        p, _ = head.surf(thf, max(zz, 1.168), 0.006 + 0.003 * math.sin(f * math.pi) + curl * f * f)
+        if zz < 1.168:
+            p = p + Vector((0, 0, zz - 1.168))
         p = p + Vector((0, 0, lift * f * f))
         pts.append(p)
-        w = width * (1 - 0.8 * f ** 2.2)
-        rad.append((w, w * 0.5))
-    lf = path_loft(pts, rad, rings=4, seg=5, front=pts[0] - Vector((0, 0, 1.30)))
+        w = width * (1.0 - 0.84 * (f ** 2.1))
+        rad.append((w, w * thick_ratio))
+    lf = path_loft(pts, rad, rings=6, seg=8, front=pts[0] - Vector((0, 0, 1.28)))
     return tag(lf.build(name, [mat], cap0=True, cap1=True), bones)
 
 
 def back_shell(head, mat, male):
-    a0, a1 = 1.85, TAU - 1.85
+    """Continuous smooth hair cap from temples (|th|=1.06) around the back, arching neatly over the ears."""
+    a0, a1 = 1.06, TAU - 1.06
+    cols, rows = 22, 6
     grid = []
-    for r in range(5):
-        v = r / 4
+    for r in range(rows + 1):
+        v = r / rows
         row = []
-        for c in range(13):
-            u = c / 12
+        for c in range(cols + 1):
+            u = c / cols
             th = a0 + (a1 - a0) * u
-            side = abs(u - 0.5) * 2
+            # Symmetric distance from back-center (0 at back th=pi, 1 at temples th=1.06)
+            ath = th if th <= math.pi else TAU - th
+            ear_arch = 0.056 * math.exp(-(((ath - 1.50) / 0.24) ** 2))
+            temple_dip = -0.022 * math.exp(-(((ath - 1.12) / 0.18) ** 2))
             if male:
-                jag = abs(math.sin(u * math.pi * 7))
-                lo = 1.18 + 0.04 * jag + 0.03 * side ** 2
+                jag = abs(math.sin(u * math.pi * 7)) * max(0.0, (ath - 1.85) / 1.29)
+                lo = 1.192 + 0.022 * jag + 0.036 * ((math.pi - ath) / 2.08) ** 1.4 + ear_arch + temple_dip
             else:
-                jag = 0.5 + 0.5 * math.cos(u * math.pi * 6)
-                lo = 1.19 + 0.008 * jag + 0.05 * side ** 1.5
-            z = lo + (1.405 - lo) * v
-            comb = (0.004 if male else 0.008) * abs(math.sin(u * math.pi * 12 + (v * 3.0 if not male else 0)))
-            p, n = head.surf(th, max(z, 1.16), 0.005 + 0.006 * v * v + comb)
-            if z < 1.16:
-                p = p + Vector((0, 0.008, z - 1.16))
-            if r == 0 and male:
-                p = p + n * 0.014 * jag
+                part_notch = 0.012 * math.exp(-(((th - math.pi) / 0.16) ** 2))
+                lo = 1.196 + part_notch + 0.038 * ((math.pi - ath) / 2.08) ** 1.4 + ear_arch + temple_dip
+            z = lo + (1.368 - lo) * v
+            comb = (0.0025 if male else 0.0045) * abs(math.sin(u * math.pi * 12)) * (1.0 - 0.5 * v)
+            p, n = head.surf(th, max(z, 1.168), 0.006 + 0.004 * v + comb)
+            if z < 1.168:
+                p = p + Vector((0, 0.005, z - 1.168))
+            if r == 0 and male and ath > 1.85:
+                p = p + n * 0.005 * jag
             row.append(p)
         grid.append(row)
     sh = grid_obj("hair_back", grid, [mat])
@@ -117,77 +104,100 @@ def back_shell(head, mat, male):
 
 
 def build_hair(pal, head, variant):
-    hair = flat("hair", pal["hair"], rough=0.55)
+    hair = flat("hair", pal["hair"], rough=0.72)
     male = variant == "male"
     out = [back_shell(head, hair, male)]
     if male:
-        # messy pointed fringe, alternating lengths; side tufts flick outward
-        bangs = [(-0.8, 0.051, 0.05, -0.3), (-0.58, 0.058, 0.056, -0.16), (-0.36, 0.047, 0.06, -0.08), (-0.14, 0.056, 0.062, 0.0),
-                 (0.08, 0.048, 0.062, 0.06), (0.3, 0.056, 0.06, 0.12), (0.52, 0.049, 0.056, 0.2), (0.74, 0.056, 0.05, 0.32)]
+        # Asymmetric parted fringe matching char-male-face.png: clear brow margin above both eyes!
+        bangs = [
+            (-0.82, 0.062, 0.044, -0.08),
+            (-0.56, 0.048, 0.042, -0.10),
+            (-0.14, 0.054, 0.050, 0.20),
+            (0.14, 0.058, 0.054, 0.22),
+            (0.44, 0.056, 0.050, 0.16),
+            (0.72, 0.058, 0.046, 0.08),
+        ]
         for i, (th, L, w, fl) in enumerate(bangs):
-            out.append(clump(f"bang{i}", head, th, 1.385, L, w, hair, curl=0.006, flare=fl))
+            out.append(clump(f"bang{i}", head, th, 1.360, L, w, hair, curl=0.002, flare=fl, thick_ratio=0.50))
+        # Broad sculpted sideburns in front of ears meeting mask corners cleanly (zero temple gaps!)
         for s in (-1, 1):
-            out.append(clump(f"side{s}", head, 1.05 * s, 1.375, 0.10, 0.05, hair, curl=0.03, flare=0.18 * s))
-            out.append(clump(f"sideb{s}", head, 1.42 * s, 1.375, 0.09, 0.05, hair, curl=0.05, flare=0.25 * s, lift=0.02))
-        for i in range(9):
-            th = 1.85 + (TAU - 3.7) * i / 8
-            L = 0.12 + 0.04 * ((i * 7) % 3) / 2
-            out.append(clump(f"backtuft{i}", head, th, 1.385, L, 0.042, hair, curl=0.022, flare=0.2 * math.sin(th) + 0.08 * (i % 2 - 0.5)))
-        for i in range(6):
-            th = 2.1 + (TAU - 4.2) * i / 5
-            out.append(clump(f"backtop{i}", head, th, 1.39, 0.08, 0.04, hair, curl=0.03, flare=-0.1 * math.sin(th)))
+            out.append(clump(f"side{s}", head, 1.00 * s, 1.352, 0.132, 0.046, hair, curl=-0.002, flare=-0.05 * s, thick_ratio=0.48))
+            out.append(clump(f"sideb{s}", head, 1.22 * s, 1.350, 0.098, 0.042, hair, curl=0.0, flare=-0.03 * s))
+        for i in range(7):
+            th = 1.92 + (TAU - 3.84) * i / 6
+            L = 0.095 + 0.022 * ((i * 5) % 3) / 2
+            out.append(clump(f"backtuft{i}", head, th, 1.352, L, 0.040, hair, curl=0.005, flare=0.04 * math.sin(th)))
         return out
-    # female: soft pointed fringe, longer toward the temples, long framing locks to the jaw
-    bangs = [(-0.7, 0.07, 0.06, -0.12), (-0.5, 0.055, 0.068, -0.08), (-0.27, 0.045, 0.07, -0.04), (-0.05, 0.038, 0.068, 0.0),
-             (0.16, 0.043, 0.068, 0.05), (0.38, 0.052, 0.068, 0.09), (0.58, 0.06, 0.064, 0.13), (0.76, 0.072, 0.056, 0.17)]
+
+    # Female: off-center arched part at th~-0.26, swept bangs well clear of eyes, cheek-framing locks + twin buns
+    bangs = [
+        (-0.78, 0.064, 0.046, -0.10),
+        (-0.50, 0.046, 0.044, -0.12),
+        (-0.08, 0.050, 0.050, 0.18),
+        (0.20, 0.055, 0.054, 0.20),
+        (0.50, 0.054, 0.048, 0.14),
+        (0.76, 0.060, 0.044, 0.06),
+    ]
     for i, (th, L, w, fl) in enumerate(bangs):
-        out.append(clump(f"bang{i}", head, th, 1.385, L, w, hair, curl=0.004, flare=fl))
+        out.append(clump(f"bang{i}", head, th, 1.360, L, w, hair, curl=0.002, flare=fl, thick_ratio=0.50))
     for s in (-1, 1):
-        out.append(clump(f"lock{s}", head, 1.06 * s, 1.378, 0.20, 0.032, hair, curl=0.01, flare=0.06 * s))
-        out.append(clump(f"lockb{s}", head, 1.55 * s, 1.378, 0.12, 0.034, hair, curl=0.01, flare=0.15 * s))
-        out.append(clump(f"lockc{s}", head, 1.8 * s, 1.378, 0.14, 0.04, hair, curl=0.006, flare=0.2 * s))
+        # Primary long curved cheek-framing lock tapering neatly along the side of the mask
+        out.append(clump(f"lock{s}", head, 0.99 * s, 1.352, 0.168, 0.044, hair, curl=-0.002, flare=-0.10 * s, thick_ratio=0.48))
+        # Upper temple bridge lock overlapping seamlessly into back_shell
+        out.append(clump(f"lockb{s}", head, 1.20 * s, 1.350, 0.112, 0.042, hair, curl=-0.002, flare=-0.04 * s))
     out += buns(pal, hair)
     return out
 
 
 def buns(pal, hair):
-    """Braided rosette buns behind the ears + red bows on top."""
+    """Plump braided rosette twin buns tucked behind the ears + coral ribbon bows on top."""
     out = []
-    bow = flat("bow", pal["bow"], rough=0.6, fabric=0.2)
+    bow = flat("bow", pal["bow"], rough=0.68, fabric=0.2)
     for s, side in ((1, "L"), (-1, "R")):
-        c = Vector((0.158 * s, 0.06, 1.25))
-        nrm = Vector((0.85 * s, 0.5, 0.0)).normalized()
+        c = Vector((0.140 * s, 0.056, 1.236))
+        nrm = Vector((0.85 * s, 0.50, -0.05)).normalized()
         u = Vector((0, 0, 1))
         w = nrm.cross(u).normalized()
-        lobes = [(0.0, 0.0, 0.048, 1.0)] + [(math.cos(k * TAU / 4 + 0.4), math.sin(k * TAU / 4 + 0.4), 0.042, 0.75) for k in range(4)]
+        lobes = [(0.0, 0.0, 0.046, 0.95)] + [
+            (math.cos(k * TAU / 6 + 0.25), math.sin(k * TAU / 6 + 0.25), 0.036, 0.74) for k in range(6)
+        ]
         for k, (x, y, r, depth) in enumerate(lobes):
-            p = c + (w * x + u * y) * 0.034
-            ax = (nrm * 0.8 + (w * x + u * y) * 0.6).normalized()
-            pts = [p - ax * r * 0.7, p + ax * r * 0.2 * depth, p + ax * r * 0.9 * depth]
+            p = c + (w * x + u * y) * 0.030
+            ax = (nrm * 0.82 + (w * x + u * y) * 0.55).normalized()
+            pts = [p - ax * r * 0.65, p + ax * r * 0.22 * depth, p + ax * r * 0.84 * depth]
 
             def braid(th, t):
-                return 1.0 + 0.14 * math.sin(th * 2 + t * TAU * 1.5), 0.0
+                return 1.0 + 0.12 * math.sin(th * 2 + t * TAU * 1.5), 0.0
 
-            lf = path_loft(pts, [(r * 0.9, r * 0.75), (r, r * 0.85), (r * 0.45, r * 0.4)], rings=4, seg=5,
-                           front=(0, 0, 1), mod=braid)
+            lf = path_loft(
+                pts, [(r * 0.88, r * 0.76), (r, r * 0.88), (r * 0.46, r * 0.42)],
+                rings=4, seg=6, front=(0, 0, 1), mod=braid,
+            )
             out.append(tag(lf.build(f"bun_{side}{k}", [hair], cap0=True, cap1=True), f"bun.{side}"))
-        # bow on top of the bun, ribbon loops spread sideways, faces front/back
-        w = Vector((1.0, 0, 0))
-        nrm = Vector((0, 1.0, 0))
-        k0 = c + u * 0.075 + Vector((-0.012 * s, 0.006, 0))
-        knot = path_loft([k0 - nrm * 0.006, k0 + nrm * 0.006], [(0.008, 0.009)] * 2, rings=3, seg=8, front=(0, 0, 1))
+
+        # Crisp coral ribbon bow perched neatly atop each bun
+        w_ax = Vector((0.88, -0.45 * s, 0.12)).normalized()
+        b_nrm = Vector((0.45 * s, 0.88, 0.10)).normalized()
+        k0 = c + u * 0.062 + Vector((-0.008 * s, 0.004, 0))
+        knot = path_loft([k0 - b_nrm * 0.006, k0 + b_nrm * 0.006], [(0.008, 0.009)] * 2, rings=3, seg=8, front=u)
         o = knot.build(f"bowknot_{side}", [bow], cap0=True, cap1=True)
         o["nosub"] = True
         out.append(tag(o, f"bun.{side}"))
         for d in (-1, 1):
-            loop = [k0, k0 + w * d * 0.03 + u * 0.022, k0 + w * d * 0.056 + u * 0.01,
-                    k0 + w * d * 0.048 - u * 0.012, k0 + w * d * 0.02 - u * 0.006, k0]
-            lf = path_loft(loop, [(0.004, 0.015)] * 6, rings=9, seg=5, front=nrm)
+            loop = [
+                k0,
+                k0 + w_ax * d * 0.026 + u * 0.018,
+                k0 + w_ax * d * 0.046 + u * 0.007,
+                k0 + w_ax * d * 0.038 - u * 0.009,
+                k0 + w_ax * d * 0.016 - u * 0.004,
+                k0,
+            ]
+            lf = path_loft(loop, [(0.004, 0.013)] * 6, rings=8, seg=5, front=b_nrm)
             o = lf.build(f"bowloop_{side}{d}", [bow])
             o["nosub"] = True
             out.append(tag(o, f"bun.{side}"))
-            tail = [k0, k0 + w * d * 0.016 - u * 0.026, k0 + w * d * 0.026 - u * 0.05]
-            lf = path_loft(tail, [(0.0025, 0.011), (0.0025, 0.011), (0.0025, 0.005)], rings=5, seg=5, front=nrm)
+            tail = [k0, k0 + w_ax * d * 0.014 - u * 0.022, k0 + w_ax * d * 0.022 - u * 0.042]
+            lf = path_loft(tail, [(0.0025, 0.009), (0.0025, 0.009), (0.0025, 0.005)], rings=5, seg=5, front=b_nrm)
             o = lf.build(f"bowtail_{side}{d}", [bow], cap1=True)
             o["nosub"] = True
             out.append(tag(o, f"bun.{side}"))

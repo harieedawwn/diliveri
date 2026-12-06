@@ -159,9 +159,12 @@ export function MapModal() {
       const pillW = tw + 12;
       const pillH = 20;
 
-      // Keep "Chân đèo Đông" neatly tucked left of Sông Chiều at the bottom of its box
+      // Keep zone labels clear of top-edge destination dots (mountain peaks, rooftops, eastern pass)
       const lx = z.id === 'eastern_pass' ? x0 + zw * 0.5 - pillW * 0.5 - 12 : x0 + 6;
-      const ly = z.id === 'eastern_pass' ? y0 + zh - pillH - 2 : y0 + 6;
+      const ly =
+        z.id === 'eastern_pass' || z.id === 'mountain_peaks' || z.id === 'elevated_rooftops'
+          ? y0 + zh - pillH - 3
+          : y0 + 6;
 
       ctx.save();
       ctx.fillStyle = unlocked ? 'rgba(253, 249, 242, 0.94)' : 'rgba(235, 225, 210, 0.94)';

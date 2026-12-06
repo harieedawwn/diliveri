@@ -1,12 +1,12 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { PerformanceMonitor } from '@react-three/drei';
 import * as THREE from 'three';
 import { sound } from '../audio/sound';
 import { CargoSimulator } from '../cargo';
 import { RoadsideIncidentController } from '../cargo/incidents';
-import { CourierRig } from '../character/CourierRig';
-import type { CharacterMotionSnapshot } from '../character/types';
+import { CourierRigHost } from '../character/CourierRigHost';
+import type { CharacterMotionSnapshot, CharacterRig } from '../character/types';
 import { createVanRig, type VanRigPose } from '../character/VanRig';
 import { BicycleRig, MotorbikeRig, type VehicleVisualState } from '../character/VehicleRigs';
 import { TUNING } from '../config/tuning';
@@ -222,7 +222,7 @@ interface MountTransitionState {
 function SimulationController() {
   const { gl, scene } = useThree();
 
-  const courierRig = useMemo(() => new CourierRig(useGameStore.getState().gender), []);
+  const courierRigRef = useRef<CharacterRig | null>(null);
   const bikeRig = useMemo(() => new BicycleRig(), []);
   const motoRig = useMemo(() => new MotorbikeRig(), []);
   const vanRig = useMemo(() => createVanRig(), []);
@@ -373,9 +373,8 @@ function SimulationController() {
     vehiclePitch: 0,
   });
 
-  // Mount character rig, parked/active vehicles, scarf, and dust particles once & dispose cleanly
+  // Mount parked/active vehicles, scarf, and dust particles once & dispose cleanly
   useEffect(() => {
-    scene.add(courierRig.group);
     scene.add(bikeRig.group);
     scene.add(motoRig.group);
     scene.add(vanRig.root);
@@ -384,9 +383,8 @@ function SimulationController() {
     scene.add(skateTrail.group);
     scene.add(mechJetFX.group);
 
-    courierRig.group.position.set(PLAYER_SPAWN.x, PLAYER_SPAWN.y, PLAYER_SPAWN.z);
-    courierRig.group.updateMatrixWorld(true);
-    courierRig.getScarfAnchor(_scarfAnchorPos, _scarfBackDir);
+    _scarfAnchorPos.set(PLAYER_SPAWN.x, PLAYER_SPAWN.y + 1.12, PLAYER_SPAWN.z - 0.14);
+    _scarfBackDir.set(-0.24, -0.14, -0.96).normalize();
     scarf.reset(_scarfAnchorPos, _scarfBackDir);
 
     const locomotion = getLocomotionMode(useGameStore.getState().locomotionId);
@@ -397,7 +395,6 @@ function SimulationController() {
       sound.updateEngine(0, 1, false);
       sound.updateGravHum(0, false, false, false);
       sound.updateMechJet(0, 0, false, false);
-      scene.remove(courierRig.group);
       scene.remove(bikeRig.group);
       scene.remove(motoRig.group);
       scene.remove(vanRig.root);
@@ -405,7 +402,6 @@ function SimulationController() {
       scene.remove(dust.mesh);
       scene.remove(skateTrail.group);
       scene.remove(mechJetFX.group);
-      courierRig.dispose();
       bikeRig.dispose();
       motoRig.dispose();
       vanRig.dispose();
@@ -414,30 +410,37 @@ function SimulationController() {
       skateTrail.dispose();
       mechJetFX.dispose();
     };
-  }, [scene, courierRig, bikeRig, motoRig, vanRig, scarf, dust, skateTrail, mechJetFX]);
+  }, [scene, bikeRig, motoRig, vanRig, scarf, dust, skateTrail, mechJetFX]);
 
-  // Sync carried parcel count & gender appearance cleanly without remounting rig
-  // Parcels move from courier backpack onto bike rack / motorbike delivery box when mounted!
+  // Sync carried parcel count & gender appearance cleanly without remounting simulation
+  // Parcels move from courier onto bike rack / motorbike delivery box when mounted!
   const remainingParcelCount = useGameStore((s) =>
     s.activeRun ? s.activeRun.parcels.filter((p) => !p.delivered).length : 0,
   );
   const mountedVehicle = useGameStore((s) => s.mountedVehicle);
   const gender = useGameStore((s) => s.gender);
 
-  useEffect(() => {
-    courierRig.setParcelCount(mountedVehicle ? 0 : remainingParcelCount);
-  }, [courierRig, remainingParcelCount, mountedVehicle]);
+  const handleRigReady = useCallback(
+    (rig: CharacterRig) => {
+      const s = locoStateRef.current;
+      rig.group.position.set(s.x, s.y, s.z);
+      rig.group.rotation.set(0, s.yaw, 0);
+      rig.group.updateMatrixWorld(true);
+      rig.getScarfAnchor(_scarfAnchorPos, _scarfBackDir);
+      scarf.reset(_scarfAnchorPos, _scarfBackDir);
+    },
+    [scarf],
+  );
 
   const prevGenderRef = useRef(gender);
   useEffect(() => {
-    courierRig.setGender(gender);
     if (prevGenderRef.current !== gender) {
       prevGenderRef.current = gender;
       if (useGameStore.getState().phase === 'title') {
         dust.emit(PLAYER_SPAWN.x, PLAYER_SPAWN.y + 0.12, PLAYER_SPAWN.z, 5, 1.35, 0.35);
       }
     }
-  }, [courierRig, dust, gender]);
+  }, [dust, gender]);
 
   // Sync zone / flight reset transitions cleanly (ONLY teleports to spawn on activeZone or flightResetSeq!)
   const activeZone = useGameStore((s) => s.activeZone);
@@ -494,14 +497,17 @@ function SimulationController() {
     skateTrail.reset();
     mechJetFX.reset();
 
-    courierRig.group.visible = true;
+    const rig = courierRigRef.current;
     scarf.mesh.visible = true;
-    courierRig.group.position.set(spawn.x, spawn.y, spawn.z);
-    courierRig.group.rotation.set(0, s.yaw, 0);
-    courierRig.group.updateMatrixWorld(true);
-    courierRig.getScarfAnchor(_scarfAnchorPos, _scarfBackDir);
-    scarf.reset(_scarfAnchorPos, _scarfBackDir);
-  }, [activeZone, flightResetSeq, courierRig, scarf, skateTrail, mechJetFX, cargoSim, incidentCtrl]);
+    if (rig) {
+      rig.group.visible = true;
+      rig.group.position.set(spawn.x, spawn.y, spawn.z);
+      rig.group.rotation.set(0, s.yaw, 0);
+      rig.group.updateMatrixWorld(true);
+      rig.getScarfAnchor(_scarfAnchorPos, _scarfBackDir);
+      scarf.reset(_scarfAnchorPos, _scarfBackDir);
+    }
+  }, [activeZone, flightResetSeq, scarf, skateTrail, mechJetFX, cargoSim, incidentCtrl]);
 
   // In-place locomotion mode handoff (foot <-> bike <-> moto) without teleporting to spawn
   useEffect(() => {
@@ -540,7 +546,7 @@ function SimulationController() {
       vanDoorsTargetRef.current = 0;
       runtimeState.vanDoorsOpenAmount = 0;
       runtimeState.vanRearCamActive = false;
-      courierRig.group.visible = true;
+      if (courierRigRef.current) courierRigRef.current.group.visible = true;
       scarf.mesh.visible = true;
       sound.updateWind(0, false, false, false);
       sound.updateEngine(0, 1, false);
@@ -560,7 +566,7 @@ function SimulationController() {
       runtimeState.manualOrbitCooldown = 0;
     }
     prevPhaseRef.current = phase;
-  }, [phase, cargoSim, incidentCtrl, courierRig, scarf, skateTrail, mechJetFX]);
+  }, [phase, cargoSim, incidentCtrl, scarf, skateTrail, mechJetFX]);
 
   useFrame((_state, rawDt) => {
     const dt = Math.min(rawDt, 0.05);
@@ -628,13 +634,16 @@ function SimulationController() {
       runtimeState.manualOrbitCooldown = 0;
       skateTrail.reset();
       mechJetFX.reset();
-      courierRig.group.visible = true;
       scarf.mesh.visible = true;
-      courierRig.group.position.set(req.x, req.y, req.z);
-      courierRig.group.rotation.set(0, req.yaw, 0);
-      courierRig.group.updateMatrixWorld(true);
-      courierRig.getScarfAnchor(_scarfAnchorPos, _scarfBackDir);
-      scarf.reset(_scarfAnchorPos, _scarfBackDir);
+      const rigWarp = courierRigRef.current;
+      if (rigWarp) {
+        rigWarp.group.visible = true;
+        rigWarp.group.position.set(req.x, req.y, req.z);
+        rigWarp.group.rotation.set(0, req.yaw, 0);
+        rigWarp.group.updateMatrixWorld(true);
+        rigWarp.getScarfAnchor(_scarfAnchorPos, _scarfBackDir);
+        scarf.reset(_scarfAnchorPos, _scarfBackDir);
+      }
     }
 
     // Handle queued smooth mount/dismount transition request (no teleport!)
@@ -1657,13 +1666,15 @@ function SimulationController() {
       vanRig.update(_vanRigPose);
     }
 
-    // Hide courier & scarf cleanly while seated inside the enclosed van cab
+    // Hide courier inside van cab; hide scarf tail when wings are unfolded (scarf transforms into wings!)
+    const courierRig = courierRigRef.current;
     const insideVanCab = store.mountedVehicle === 'van' && !mt.active;
-    courierRig.group.visible = !insideVanCab;
-    scarf.mesh.visible = !insideVanCab;
+    const wingsReplaceScarf = !isMechActive && s.wingDeploy > 0.52;
+    if (courierRig) courierRig.group.visible = !insideVanCab;
+    scarf.mesh.visible = !insideVanCab && Boolean(courierRig) && !wingsReplaceScarf;
 
     // Update courier rig visuals with zero-alloc cargo, flight & vehicle riding pose
-    if (!insideVanCab) {
+    if (!insideVanCab && courierRig) {
       const snap = motionSnapshotRef.current;
       snap.x = rx;
       snap.y = ry;
@@ -1683,6 +1694,34 @@ function SimulationController() {
       snap.justLanded = frameLanded;
       snap.landImpactSpeed = frameLandSpeed;
       snap.stopSettle = s.stopSettle;
+
+      // Soft head look-at target: nearest undelivered destination during an active run
+      let lookX: number | undefined;
+      let lookZ: number | undefined;
+      if (store.phase === 'playing' && store.activeRun) {
+        let bestSq = Infinity;
+        for (let i = 0; i < store.activeRun.parcels.length; i++) {
+          const p = store.activeRun.parcels[i];
+          if (p.delivered) continue;
+          const tx =
+            p.order.destinationId === 'sky_pad'
+              ? FLIGHT_LANDING_PAD.x
+              : DESTINATIONS[p.order.destinationId].x;
+          const tz =
+            p.order.destinationId === 'sky_pad'
+              ? FLIGHT_LANDING_PAD.z
+              : DESTINATIONS[p.order.destinationId].z;
+          const dSq = (tx - rx) * (tx - rx) + (tz - rz) * (tz - rz);
+          if (dSq < bestSq) {
+            bestSq = dSq;
+            lookX = tx;
+            lookZ = tz;
+          }
+        }
+      }
+      snap.lookTargetX = lookX;
+      snap.lookTargetZ = lookZ;
+
       snap.cargoShake = store.activeRun ? cargoSim.effect.boxShake : 0;
       snap.cargoTiltZ = store.activeRun ? cargoSim.effect.boxTiltZ : 0;
       snap.cargoLiftY = store.activeRun ? cargoSim.effect.boxLiftY : 0;
@@ -1726,7 +1765,9 @@ function SimulationController() {
       courierRig.group.updateMatrixWorld(true);
 
       // Update pooled twin heat-jet flame plumes & overheat steam venting from the exo-frame nozzles
-      courierRig.getMechNozzles(_mechLeftNozzle, _mechRightNozzle, _mechBackDir);
+      if (courierRig.getMechNozzles) {
+        courierRig.getMechNozzles(_mechLeftNozzle, _mechRightNozzle, _mechBackDir);
+      }
       mechJetFX.update(
         dt,
         isMechActive && store.phase === 'playing',
@@ -1740,21 +1781,24 @@ function SimulationController() {
       );
 
       // Update physical Verlet scarf ribbon (streams behind vividly, shows mech heat creep & crosswind gusts!)
-      courierRig.getScarfAnchor(_scarfAnchorPos, _scarfBackDir);
-      scarf.update(
-        dt,
-        _scarfAnchorPos,
-        _scarfBackDir,
-        ry,
-        runtimeState.scarfInstabilityFlash,
-        !s.grounded || store.mountedVehicle !== null || (isGravActive && s.speed > 2.8),
-        s.scarfEnergy,
-        s.speed,
-        isMechActive ? (s.mechHeat ?? 0) : 0,
-        isMechActive ? Boolean(s.mechOverheated) : false,
-        isMechActive ? (s.mechWindX ?? 0) : 0,
-        isMechActive ? (s.mechWindZ ?? 0) : 0,
-      );
+      if (!wingsReplaceScarf) {
+        courierRig.getScarfAnchor(_scarfAnchorPos, _scarfBackDir);
+        scarf.update(
+          dt,
+          _scarfAnchorPos,
+          _scarfBackDir,
+          ry,
+          runtimeState.scarfInstabilityFlash,
+          !s.grounded || store.mountedVehicle !== null || (isGravActive && s.speed > 2.8),
+          s.scarfEnergy,
+          s.speed,
+          isMechActive ? (s.mechHeat ?? 0) : 0,
+          isMechActive ? Boolean(s.mechOverheated) : false,
+          isMechActive ? (s.mechWindX ?? 0) : 0,
+          isMechActive ? (s.mechWindZ ?? 0) : 0,
+          isMechActive ? 0 : s.wingDeploy,
+        );
+      }
     } else {
       mechJetFX.update(dt, false, _mechLeftNozzle, _mechRightNozzle, _mechBackDir, 0, 0, false, 0);
     }
@@ -1797,7 +1841,16 @@ function SimulationController() {
     dust.update(dt);
   });
 
-  return null;
+  return (
+    <Suspense fallback={null}>
+      <CourierRigHost
+        gender={gender}
+        parcelCount={mountedVehicle ? 0 : remainingParcelCount}
+        rigRef={courierRigRef}
+        onRigReady={handleRigReady}
+      />
+    </Suspense>
+  );
 }
 
 export function GameScene() {

@@ -177,6 +177,7 @@ export class ArcadeTwoWheelerLocomotion implements LocomotionMode {
 
     const absSpeed = Math.abs(this.forwardSpeed);
     const speedNormFlat = Math.min(1, absSpeed / Math.max(1, sp.maxSpeed));
+    const preDriveSpeed = this.forwardSpeed;
 
     if (s.grounded) {
       if (braking) {
@@ -270,8 +271,13 @@ export class ArcadeTwoWheelerLocomotion implements LocomotionMode {
     const rightX = Math.cos(s.yaw);
     const rightZ = -Math.sin(s.yaw);
 
-    // Lateral tire grip bleeds residual sideways slide (less grip when float_leak is active!)
-    const lateralDamp = s.grounded ? 9.5 * gripMult : 1.2;
+    // Lateral tire grip bleeds residual sideways slide (hard brake + cornering induces measurable rear tire slip!)
+    const cornerSlip =
+      s.grounded && this.profile.isMotorized && absSpeed > 2.2
+        ? -actualTurnRate * Math.max(0, this.forwardSpeed) * (braking ? 0.34 : 0.12) * dt
+        : 0;
+    lateralVel += cornerSlip;
+    const lateralDamp = s.grounded ? (braking ? 3.8 : 9.5) * gripMult : 1.2;
     lateralVel *= Math.exp(-lateralDamp * dt);
 
     // Cornering centrifugal G-force pushes delivery box & amplifies weight_shift on moto!
@@ -397,9 +403,12 @@ export class ArcadeTwoWheelerLocomotion implements LocomotionMode {
     s.speed = Math.hypot(s.vx, s.vz);
     s.running = s.speed > sp.maxSpeed * 0.72;
 
-    // 9. Vehicle pitch follows slope when grounded, noses up gently when airborne
+    // 9. Vehicle pitch follows slope + throttle squat / brake fork-dive when grounded, noses up gently when airborne
+    const longAccel = s.grounded ? (this.forwardSpeed - preDriveSpeed) / Math.max(dt, 1e-4) : 0;
+    const accelPitchScale = this.profile.isMotorized ? 0.0042 : 0.0018;
+    const suspensionPitch = Math.max(-0.075, Math.min(0.055, longAccel * accelPitchScale));
     const targetPitch = s.grounded
-      ? slopePitch
+      ? slopePitch + suspensionPitch
       : Math.max(-0.24, Math.min(0.28, s.vy * 0.048));
     s.vehiclePitch = dampScalar(s.vehiclePitch, targetPitch, 11, dt);
 

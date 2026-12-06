@@ -8,57 +8,57 @@ def hex_rgb(h):
 
 
 COMMON = {
-    "visor": "#2f2a2b",
-    "skin": "#3a3537",  # gloves / neck: charcoal
-    "mask": "#eeeae4",
-    "cap": "#e8e4dc",
-    "hair": "#eeebe6",
-    "eye": "#ffd58a",
-    "scarf": "#ec6a4c",
-    "scarf_tip": "#f7a27a",
-    "star": "#ffe7b0",
-    "pants": "#45464c",
-    "wrap": "#55545a",
-    "boot": "#6f6467",
-    "sole": "#e9dcc6",
-    "pack": "#e6e1d8",
-    "pack_strap": "#cdbfa8",
-    "metal": "#9a8f86",
-    "wing": "#f6a77c",
+    "visor": "#242124",
+    "skin": "#323036",  # gloves / neck: matte charcoal
+    "mask": "#f3efe8",
+    "cap": "#ece6dc",
+    "hair": "#f2efe9",
+    "eye": "#fff3d6",
+    "scarf": "#e25b3e",
+    "scarf_tip": "#f7a26c",
+    "star": "#ffe8b3",
+    "pants": "#3b3c42",
+    "wrap": "#4d4b53",
+    "boot": "#74645c",
+    "sole": "#ece0cb",
+    "pack": "#ebe5db",
+    "pack_strap": "#c8b8a0",
+    "metal": "#9e9389",
+    "wing": "#f59b67",
 }
 
 FEMALE = dict(
     COMMON,
-    coat="#ece4d4",
-    coat_side="#6f9e9c",
-    coat_trim="#9b7a62",
-    coat_yoke="#c98a73",
-    leather="#7b5440",
-    satchel="#b8a58f",
-    bow="#d8513f",
+    coat="#f0e8d9",
+    coat_side="#689693",
+    coat_trim="#aa8b71",
+    coat_yoke="#ca876f",
+    leather="#78523e",
+    satchel="#baa58e",
+    bow="#dc5642",
 )
 
 MALE = dict(
     COMMON,
-    coat="#ece4d4",
-    coat_side="#ece4d4",
-    coat_trim="#cf7f6a",
-    coat_yoke="#cf7f6a",
-    leather="#7b5440",
-    satchel="#b8a58f",
-    bow="#d8513f",
+    coat="#f0e8d9",
+    coat_side="#f0e8d9",
+    coat_trim="#cb7c66",
+    coat_yoke="#cb7c66",
+    leather="#78523e",
+    satchel="#baa58e",
+    bow="#dc5642",
 )
 
-# Shape parameters (metres). Feet at z=0, cap top ~1.55.
+# Shape parameters (metres). Feet at z=0, cap top ~1.48.
 SHAPE = {
     "female": dict(
-        hem_z=0.46, hem_rx=0.21, hem_ry=0.150, waist_rx=0.150, chest_rx=0.165, sleeve_r=0.060,
-        thigh_r=0.078, knee_r=0.064, ankle_r=0.050, coat_len_back=0.49, pockets=False, belt=True,
+        hem_z=0.50, hem_rx=0.206, hem_ry=0.148, waist_rx=0.144, chest_rx=0.158, sleeve_r=0.054,
+        thigh_r=0.076, knee_r=0.062, ankle_r=0.046, coat_len_back=0.50, pockets=True, belt=True,
         satchel=True, buns=True,
     ),
     "male": dict(
-        hem_z=0.56, hem_rx=0.205, hem_ry=0.150, waist_rx=0.165, chest_rx=0.172, sleeve_r=0.064,
-        thigh_r=0.090, knee_r=0.084, ankle_r=0.056, coat_len_back=0.59, pockets=True, belt=False,
+        hem_z=0.55, hem_rx=0.198, hem_ry=0.145, waist_rx=0.162, chest_rx=0.166, sleeve_r=0.058,
+        thigh_r=0.086, knee_r=0.078, ankle_r=0.049, coat_len_back=0.55, pockets=True, belt=False,
         satchel=False, buns=False,
     ),
 }

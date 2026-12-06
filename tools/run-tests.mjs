@@ -8,4 +8,4 @@ const files = [];
 const walk = (d) => { for (const e of fs.readdirSync(d, {withFileTypes: true})) { const p = path.posix.join(d, e.name); e.isDirectory() ? walk(p) : /\.test\.tsx?$/.test(e.name) && !skip.includes(p) && files.push(p); } };
 walk('src');
 if (skip.length) console.log('Skipped (known red):', skip.join(', '));
-process.exit(spawnSync('npx', ['tsx', '--test', ...files], {stdio: 'inherit'}).status ?? 1);
+process.exit(spawnSync('npx', ['tsx', '--test', ...files], {stdio: 'inherit', shell: process.platform === 'win32'}).status ?? 1);

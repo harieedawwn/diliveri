@@ -299,6 +299,7 @@ export class ScarfRibbon {
     mechOverheated = false,
     extWindX = 0,
     extWindZ = 0,
+    wingDeploy = 0,
   ): void {
     if (!this.initialized) {
       this.reset(anchorPos, backDir);
@@ -309,8 +310,10 @@ export class ScarfRibbon {
     this.windTime += clampedDt;
 
     // Diegetic scarf status: long & luminous at full energy; when mechHeat rises, keep scarf visible & taut so heat creep reads clearly!
+    // Retract scarf smoothly into collar as scarf transforms into bio-wings (wingDeploy 0 -> 0.55)
+    const wingFold = Math.max(0, Math.min(1, 1 - wingDeploy * 1.75));
     const energy = mechHeat > 0.01 ? 0.72 + 0.28 * Math.max(0, 1 - mechHeat * 0.45) : Math.max(0, Math.min(1, scarfEnergy));
-    const activeSegLen = SEG_LEN * (0.48 + 0.64 * energy);
+    const activeSegLen = SEG_LEN * (0.48 + 0.64 * energy) * (0.1 + 0.9 * wingFold);
     const speedFactor = Math.min(1.6, airSpeed / 16);
 
     this.curr[0].copy(anchorPos);
@@ -394,8 +397,8 @@ export class ScarfRibbon {
       }
     }
 
-    // Upsample thickened 3D cloth ribbon along Catmull-Rom spline
-    const widthBoost = (isAirborne ? 1.16 : 1.0) * (0.78 + 0.26 * energy);
+    // Upsample thickened 3D cloth ribbon along Catmull-Rom spline (tapers to 0 as wings unfold)
+    const widthBoost = (isAirborne ? 1.16 : 1.0) * (0.78 + 0.26 * energy) * wingFold;
     const posArr = this.positions;
 
     for (let i = 0; i < RIBBON_SAMPLES; i++) {

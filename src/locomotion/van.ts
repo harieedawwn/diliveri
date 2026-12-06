@@ -386,12 +386,14 @@ export class VanLocomotion implements LocomotionMode {
     const steerRate =
       TUNING.vanSteerLow +
       (TUNING.vanSteerHigh - TUNING.vanSteerLow) * Math.min(1, speedNorm * 0.9);
+    const handbrakeTurnBonus = input.sprint && s.grounded && absSpeed > 2.2 ? 1.48 : 1.0;
     const airSteerMult = s.grounded ? 1.0 : 0.15;
     const moveGate = absSpeed > 0.12 ? Math.min(1, 0.22 + absSpeed / 2.8) : 0;
     const reverseFlip = this.forwardSpeed < -0.1 ? -1 : 1;
 
     const prevYaw = s.yaw;
-    const yawDelta = this.steerSmoothed * steerRate * airSteerMult * moveGate * reverseFlip * dt;
+    const yawDelta =
+      this.steerSmoothed * steerRate * handbrakeTurnBonus * airSteerMult * moveGate * reverseFlip * dt;
     s.yaw = wrapAnglePi(s.yaw + yawDelta);
     const actualTurnRate = dt > 1e-4 ? wrapAnglePi(s.yaw - prevYaw) / dt : 0;
     s.turningRate = dampScalar(s.turningRate, actualTurnRate, 9, dt);

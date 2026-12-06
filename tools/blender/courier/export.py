@@ -10,7 +10,7 @@ GT = ["npx", "-y", "@gltf-transform/cli@4.5.1"]
 
 
 def _gt(*args):
-    subprocess.run(GT + list(args), check=True, stdout=subprocess.DEVNULL)
+    subprocess.run(GT + list(args), check=True, stdout=subprocess.DEVNULL, shell=(os.name == "nt"))
 
 
 def export(arm, body, wing, variant, clips, out_dir):
@@ -72,8 +72,16 @@ def previews(arm, wing, variant, samples, out, root):
         render.shot(name(view))
     wing.hide_render = False
     _pose(arm, "glide", 12)
+    # Scarf transforms into wings during glide: collapse scarf tail when wings are out!
+    sb = arm.pose.bones.get("scarf.01")
+    if sb:
+        sb.scale = (0.001, 0.001, 0.001)
+        bpy.context.view_layer.update()
     render.aim(cam, -22, dist=5.0, height=1.2, target=Vector((0, 0, 0.95)))
     render.shot(name("glide"))
+    if sb:
+        sb.scale = (1.0, 1.0, 1.0)
+        bpy.context.view_layer.update()
     wing.hide_render = True
     sc = bpy.context.scene
     sc.render.resolution_x, sc.render.resolution_y = 420, 560

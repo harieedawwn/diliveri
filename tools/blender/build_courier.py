@@ -74,7 +74,8 @@ def main():
     ap.add_argument("--no-render", action="store_true")
     ap.add_argument("--no-bake", action="store_true")
     ap.add_argument("--samples", type=int, default=48)
-    a = ap.parse_args()
+    argv = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else sys.argv[1:]
+    a = ap.parse_args(argv)
     t0 = time.time()
     bpy.ops.wm.read_factory_settings(use_empty=True)
     os.makedirs(OUT_DIR, exist_ok=True)

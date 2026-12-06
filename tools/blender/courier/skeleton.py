@@ -2,7 +2,7 @@
 import math
 from mathutils import Vector
 
-ARM_DOWN = math.radians(52)  # A-pose
+ARM_DOWN = math.radians(46)  # Clean A-pose with generous clearance outside flared coat
 
 
 def joints():
@@ -15,23 +15,23 @@ def joints():
         "head": (Vector((0, 0.006, 1.18)), Vector((0, 0.0, 1.45))),
     }
     for s, side in ((1, "L"), (-1, "R")):
-        sh = Vector((0.15 * s, 0.015, 1.065))
+        sh = Vector((0.156 * s, 0.014, 1.062))
         d1 = Vector((math.cos(ARM_DOWN) * s, 0.0, -math.sin(ARM_DOWN)))
-        el = sh + d1 * 0.215
-        d2 = Vector((0.58 * s, -0.13, -0.80)).normalized()
-        wr = el + d2 * 0.195
-        j[f"shoulder.{side}"] = (Vector((0.035 * s, 0.012, 1.085)), sh.copy())
+        el = sh + d1 * 0.205
+        d2 = Vector((0.62 * s, -0.14, -0.77)).normalized()
+        wr = el + d2 * 0.188
+        j[f"shoulder.{side}"] = (Vector((0.038 * s, 0.012, 1.082)), sh.copy())
         j[f"upper_arm.{side}"] = (sh.copy(), el.copy())
         j[f"forearm.{side}"] = (el.copy(), wr.copy())
-        j[f"hand.{side}"] = (wr.copy(), wr + d2 * 0.08)
-        hip = Vector((0.085 * s, 0.01, 0.715))
-        knee = Vector((0.088 * s, 0.0, 0.40))
-        ank = Vector((0.09 * s, 0.022, 0.088))
-        ball = Vector((0.09 * s, -0.072, 0.026))
+        j[f"hand.{side}"] = (wr.copy(), wr + d2 * 0.082)
+        hip = Vector((0.084 * s, 0.01, 0.715))
+        knee = Vector((0.086 * s, 0.0, 0.40))
+        ank = Vector((0.088 * s, 0.020, 0.088))
+        ball = Vector((0.088 * s, -0.072, 0.026))
         j[f"thigh.{side}"] = (hip, knee)
         j[f"shin.{side}"] = (knee.copy(), ank)
         j[f"foot.{side}"] = (ank.copy(), ball)
-        j[f"toe.{side}"] = (ball.copy(), Vector((0.09 * s, -0.125, 0.022)))
+        j[f"toe.{side}"] = (ball.copy(), Vector((0.088 * s, -0.125, 0.022)))
     return j
 
 
@@ -43,8 +43,8 @@ PARENT = {
     "thigh.R": "hips", "shin.R": "thigh.R", "foot.R": "shin.R", "toe.R": "foot.R",
 }
 
-# Scarf tail rest path (character's right side, behind the shoulder), used by scarf mesh + bones.
+# Scarf tail rest path (character's right side, cleanly behind shoulder & backpack lid).
 SCARF_TAIL = [
-    Vector((-0.06, 0.15, 1.13)), Vector((-0.08, 0.32, 1.02)), Vector((-0.10, 0.335, 0.88)),
-    Vector((-0.12, 0.325, 0.74)), Vector((-0.135, 0.29, 0.60)), Vector((-0.145, 0.26, 0.46)),
+    Vector((-0.075, 0.165, 1.11)), Vector((-0.105, 0.315, 1.03)), Vector((-0.115, 0.345, 0.89)),
+    Vector((-0.125, 0.335, 0.75)), Vector((-0.138, 0.30, 0.61)), Vector((-0.148, 0.265, 0.47)),
 ]

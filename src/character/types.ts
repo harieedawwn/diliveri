@@ -16,6 +16,11 @@ export interface CharacterMotionSnapshot {
   justLanded: boolean;
   landImpactSpeed: number;
   stopSettle: number;
+  /** Signed forward acceleration (m/s^2) for subtle lean into accel/decel */
+  forwardAccel?: number;
+  /** Optional world XZ waypoint for soft head look-at */
+  lookTargetX?: number;
+  lookTargetZ?: number;
   cargoShake: number; // 0..1 parcel jitter amplitude
   cargoTiltZ: number; // radians lateral parcel tilt
   cargoLiftY: number; // meters buoyant upward parcel tug

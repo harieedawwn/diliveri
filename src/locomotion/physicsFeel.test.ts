@@ -258,3 +258,41 @@ test('bio-flight auto-flares smoothly near city streets and deflects around glan
     `Expected bio-flight city landing auto-flare > 0.2, got ${sCity.flareBlend.toFixed(3)}`,
   );
 });
+
+test('on-foot locomotion hits realistic walk/jog/run speeds in ~0.35s with rate-limited reversal pivot', () => {
+  resetTuning();
+  const foot = new FootLocomotion();
+  const dt = 1 / 60;
+
+  // 1. Half-stick walks (~1.6 m/s), full-stick jogs (~3.2 m/s), sprint runs (~5.0 m/s)
+  const sWalk = makeState({ x: 0, y: 0, z: 0, grounded: true });
+  foot.enter(sWalk);
+  for (let i = 0; i < 60; i++) {
+    foot.update(dt, makeInput({ moveY: 0.55 }), { cameraYaw: Math.PI, state: sWalk });
+  }
+  assert.ok(
+    Math.abs(sWalk.speed - TUNING.walkSpeed) < 0.15,
+    `Expected half-stick walk speed ≈ ${TUNING.walkSpeed}, got ${sWalk.speed.toFixed(2)}`,
+  );
+
+  const sRun = makeState({ x: 0, y: 0, z: 0, grounded: true });
+  foot.enter(sRun);
+  // After 0.35s (21 frames), should reach >= 90% of runSpeed (5.0 m/s)
+  for (let i = 0; i < 21; i++) {
+    foot.update(dt, makeInput({ moveY: 1, sprint: true }), { cameraYaw: Math.PI, state: sRun });
+  }
+  assert.ok(
+    sRun.speed > TUNING.runSpeed * 0.88 && sRun.speed <= TUNING.runSpeed + 0.05,
+    `Expected ~0.35s acceleration near runSpeed (${TUNING.runSpeed}), got ${sRun.speed.toFixed(2)}`,
+  );
+
+  // 2. Reversal pivot is rate-limited (does not snap 180 deg in 1 frame) and builds stopSettle
+  const yawBefore = sRun.yaw;
+  foot.update(dt, makeInput({ moveY: -1, sprint: true }), { cameraYaw: Math.PI, state: sRun });
+  const oneFrameTurn = Math.abs(sRun.yaw - yawBefore);
+  assert.ok(
+    oneFrameTurn < 0.25,
+    `Expected rate-limited turn < 0.25 rad/frame on 180° reversal, got ${oneFrameTurn.toFixed(3)}`,
+  );
+  assert.ok(sRun.stopSettle > 0, 'Expected reversal pivot to trigger stopSettle');
+});

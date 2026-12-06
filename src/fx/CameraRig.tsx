@@ -471,6 +471,12 @@ export function CameraRig() {
         speedLineIntensity = THREE.MathUtils.clamp((speed - 13.5) / 8.5, 0, 0.62);
       } else if (isVehicle && speed > 13.5) {
         speedLineIntensity = THREE.MathUtils.clamp((speed - 13.5) / 8.5, 0, 0.55);
+      } else if (!isVehicle && !isGrav && !isMech && speed > TUNING.jogSpeed * 1.12) {
+        speedLineIntensity = THREE.MathUtils.clamp(
+          (speed - TUNING.jogSpeed * 1.12) / Math.max(0.5, TUNING.runSpeed - TUNING.jogSpeed * 1.12) * 0.24,
+          0,
+          0.26,
+        );
       }
     }
     speedLines.update(dt, persp, speedLineIntensity);

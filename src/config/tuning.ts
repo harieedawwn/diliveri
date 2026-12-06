@@ -35,8 +35,9 @@ export const VISUAL_PALETTE = {
 
 export interface TuningConfig {
   // Di chuyển đi bộ (tier_0_foot)
-  walkSpeed: number; // Tốc độ đi bộ tối đa (m/s)
-  runSpeed: number; // Tốc độ chạy tối đa khi giữ Shift/Chạy (m/s)
+  walkSpeed: number; // Tốc độ đi bộ chậm (m/s)
+  jogSpeed: number; // Tốc độ chạy nhẹ mặc định (m/s)
+  runSpeed: number; // Tốc độ chạy nhanh khi giữ Shift/Chạy (m/s)
   groundAccel: number; // Gia tốc tăng tốc trên mặt đất (m/s²)
   groundDecel: number; // Gia tốc hãm khi thả phím (m/s²)
   airControl: number; // Tỉ lệ điều khiển khi đang trên không (0..1)
@@ -247,13 +248,14 @@ export interface TuningConfig {
 }
 
 export const DEFAULT_TUNING: TuningConfig = {
-  walkSpeed: 4.1,
-  runSpeed: 7.4,
-  groundAccel: 26,
-  groundDecel: 22,
+  walkSpeed: 1.6,
+  jogSpeed: 3.2,
+  runSpeed: 5.0,
+  groundAccel: 18,
+  groundDecel: 20,
   airControl: 0.42,
-  turnSpeedSlow: 13.5,
-  turnSpeedFast: 8.5,
+  turnSpeedSlow: 9.5,
+  turnSpeedFast: 5.6,
   jumpVelocity: 6.4,
   gravity: 19.5,
   coyoteTime: 0.11,
@@ -267,14 +269,14 @@ export const DEFAULT_TUNING: TuningConfig = {
   wallDamageScale: 4.8,
   intactThreshold: 90,
 
-  cameraDistance: 5.8,
-  cameraHeight: 1.55,
-  cameraPitchDefault: 0.28,
-  cameraFollowLambda: 9.5,
-  cameraLookAhead: 1.15,
-  cameraRecenterRate: 1.45,
+  cameraDistance: 5.0,
+  cameraHeight: 1.48,
+  cameraPitchDefault: 0.26,
+  cameraFollowLambda: 10.2,
+  cameraLookAhead: 0.95,
+  cameraRecenterRate: 1.55,
   cameraBaseFov: 52,
-  cameraRunFovBoost: 7.5,
+  cameraRunFovBoost: 8.0,
   cameraTraumaDecay: 1.85,
 
   leanFactor: 0.18,
@@ -458,8 +460,9 @@ export interface TuningSliderDef {
 }
 
 export const TUNING_SLIDERS: TuningSliderDef[] = [
-  { key: 'walkSpeed', label: 'Tốc độ đi bộ', min: 2, max: 8, step: 0.1 },
-  { key: 'runSpeed', label: 'Tốc độ chạy', min: 4, max: 12, step: 0.1 },
+  { key: 'walkSpeed', label: 'Tốc độ đi bộ', min: 1.0, max: 4.0, step: 0.1 },
+  { key: 'jogSpeed', label: 'Tốc độ chạy nhẹ', min: 2.0, max: 5.5, step: 0.1 },
+  { key: 'runSpeed', label: 'Tốc độ chạy nhanh', min: 3.5, max: 8.5, step: 0.1 },
   { key: 'bikeMaxSpeed', label: 'Xe đạp: tốc độ đạp', min: 7, max: 18, step: 0.5 },
   { key: 'bikeDownhillBoost', label: 'Xe đạp: lực đổ dốc', min: 15, max: 60, step: 1 },
   { key: 'motoMaxSpeed', label: 'Xe máy: tốc độ tối đa', min: 14, max: 28, step: 0.5 },

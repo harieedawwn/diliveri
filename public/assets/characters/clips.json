@@ -33,8 +33,8 @@
       "fps": 30,
       "frames": 24,
       "loop": true,
-      "speed_mps": 1.75,
-      "stride_m": 1.3999
+      "speed_mps": 1.752,
+      "stride_m": 1.4016
     },
     "jump_start": {
       "duration": 0.4,
@@ -57,8 +57,8 @@
       "fps": 30,
       "frames": 18,
       "loop": true,
-      "speed_mps": 2.648,
-      "stride_m": 1.5886
+      "speed_mps": 2.653,
+      "stride_m": 1.5918
     },
     "turn_lean": {
       "contact_frames": {
@@ -69,8 +69,8 @@
       "fps": 30,
       "frames": 18,
       "loop": true,
-      "speed_mps": 2.648,
-      "stride_m": 1.5886
+      "speed_mps": 2.653,
+      "stride_m": 1.5918
     },
     "walk": {
       "contact_frames": {
@@ -82,22 +82,22 @@
       "frames": 32,
       "loop": true,
       "speed_mps": 1.043,
-      "stride_m": 1.1123
+      "stride_m": 1.1124
     }
   },
   "note": "In-place loops, 30 fps. stride_m = metres travelled per full cycle (two steps); speed_mps = stride_m / duration. turn_lean leans to the character's left; mirror for right turns.",
   "variants": {
     "female": {
-      "bytes": 1811748,
+      "bytes": 1871188,
       "file": "courier_female.glb",
-      "tris": 29834,
-      "wing_tris": 3584
+      "tris": 37786,
+      "wing_tris": 4800
     },
     "male": {
-      "bytes": 1742864,
+      "bytes": 1768888,
       "file": "courier_male.glb",
-      "tris": 27194,
-      "wing_tris": 3584
+      "tris": 33084,
+      "wing_tris": 4800
     }
   },
   "version": 1

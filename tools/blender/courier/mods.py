@@ -6,7 +6,7 @@ def solidify(obj, thick, offset=0.0):
     m = obj.modifiers.new("solid", "SOLIDIFY")
     m.thickness = thick
     m.offset = offset
-    m.use_even_offset = True
+    m.use_even_offset = False
     return m
 
 

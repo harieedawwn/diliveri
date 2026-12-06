@@ -18,6 +18,7 @@ export class FootLocomotion implements LocomotionMode {
   readonly id = 'tier_0_foot' as const;
   readonly tuningKeys = [
     'walkSpeed',
+    'jogSpeed',
     'runSpeed',
     'groundAccel',
     'groundDecel',
@@ -89,26 +90,33 @@ export class FootLocomotion implements LocomotionMode {
       wishZ = 0;
     }
 
-    const maxSpeed = input.sprint ? TUNING.runSpeed : TUNING.walkSpeed;
-    const targetVx = wishX * maxSpeed * wishMag;
-    const targetVz = wishZ * maxSpeed * wishMag;
+    // Map analog magnitude smoothly: half-stick -> walkSpeed (1.6), full-stick -> jogSpeed (3.2), sprint -> runSpeed (5.0)
+    const desiredSpeed = !hasInput
+      ? 0
+      : input.sprint
+        ? TUNING.runSpeed * wishMag
+        : wishMag <= 0.55
+          ? TUNING.walkSpeed * (wishMag / 0.55)
+          : TUNING.walkSpeed + (TUNING.jogSpeed - TUNING.walkSpeed) * ((wishMag - 0.55) / 0.45);
+    const targetVx = wishX * desiredSpeed;
+    const targetVz = wishZ * desiredSpeed;
 
-    // 2. Weighted exponential acceleration, turnaround pivot & deceleration (never linear/binary!)
+    // 2. Weighted exponential acceleration (~0.35s to top speed), reversal pivot & deceleration
     const grip = (cargo ? cargo.gripMultiplier : 1) * (ctx.gripBonus ?? 1);
     const controlMult = (s.grounded ? 1 : TUNING.airControl) * grip;
     const prevSpeed = Math.hypot(s.vx, s.vz);
 
     let turningAround = false;
-    if (hasInput && prevSpeed > 1.6) {
+    if (hasInput && prevSpeed > 1.2) {
       const dot = (s.vx * wishX + s.vz * wishZ) / prevSpeed;
-      turningAround = dot < -0.25;
+      turningAround = dot < -0.3;
     }
 
     const baseLambda = hasInput
       ? turningAround
-        ? TUNING.groundAccel / 2.25
-        : TUNING.groundAccel / 2.95
-      : TUNING.groundDecel / 2.1;
+        ? TUNING.groundAccel / 2.65
+        : TUNING.groundAccel / 2.15
+      : TUNING.groundDecel / 1.9;
     const blend = 1 - Math.exp(-Math.max(0.5, baseLambda * controlMult) * dt);
     s.vx += (targetVx - s.vx) * blend;
     s.vz += (targetVz - s.vz) * blend;
@@ -175,10 +183,13 @@ export class FootLocomotion implements LocomotionMode {
       s.wallSlamImpactSpeed = slide.wallImpactSpeed;
     }
 
-    // 5. Vertical physics & smooth curb auto-step (buoyancy scales gravity & lifts in air)
+    // 5. Vertical physics with crisp apex hang-time & weightier descent
     const prevGrounded = s.grounded;
     const preLandVy = s.vy;
-    const gravityScale = cargo ? cargo.gravityScale : 1;
+    const baseGravScale = cargo ? cargo.gravityScale : 1;
+    const apexHang = !s.grounded && input.jumpHeld && Math.abs(s.vy) < 1.65 ? 0.72 : 1.0;
+    const fallWeight = !s.grounded && s.vy < -0.4 ? 1.28 : 1.0;
+    const gravityScale = baseGravScale * apexHang * fallWeight;
     const extraLiftY = cargo && !s.grounded ? cargo.forceY : 0;
     s.vy += (-TUNING.gravity * gravityScale + extraLiftY) * dt;
     s.y += s.vy * dt;
@@ -204,29 +215,38 @@ export class FootLocomotion implements LocomotionMode {
       s.grounded = false;
     }
 
-    // 6. Shortest-arc speed-dependent character yaw turning
+    // 6. Rate-limited shortest-arc turning with small pivot on reversals
     const finalSpeed = Math.hypot(s.vx, s.vz);
     s.speed = finalSpeed;
-    s.running = finalSpeed > TUNING.walkSpeed * 1.15;
+    s.running = finalSpeed > TUNING.jogSpeed * 1.12;
 
     let targetTurnRate = 0;
-    if (finalSpeed > 0.15) {
-      const targetYaw = Math.atan2(s.vx, s.vz);
+    if (finalSpeed > 0.12 || hasInput) {
+      const targetYaw =
+        turningAround && hasInput
+          ? Math.atan2(wishX, wishZ)
+          : finalSpeed > 0.12
+            ? Math.atan2(s.vx, s.vz)
+            : Math.atan2(wishX, wishZ);
       const speedFrac = Math.min(1, finalSpeed / Math.max(0.1, TUNING.runSpeed));
       const turnLambda =
         TUNING.turnSpeedSlow + (TUNING.turnSpeedFast - TUNING.turnSpeedSlow) * speedFrac;
+      const maxTurnRate = turningAround ? 7.2 : 9.6 - 3.6 * speedFrac;
       const prevYaw = s.yaw;
-      s.yaw = dampAngle(s.yaw, targetYaw, turnLambda, dt);
-      targetTurnRate = wrapAnglePi(s.yaw - prevYaw) / Math.max(dt, 1e-4);
+      const dampedYaw = dampAngle(s.yaw, targetYaw, turnLambda, dt);
+      const maxStep = maxTurnRate * dt;
+      const step = Math.max(-maxStep, Math.min(maxStep, wrapAnglePi(dampedYaw - prevYaw)));
+      s.yaw = wrapAnglePi(prevYaw + step);
+      targetTurnRate = step / Math.max(dt, 1e-4);
     }
     s.turningRate = dampScalar(s.turningRate, targetTurnRate, 10, dt);
 
-    // 7. Footstep cadence synced to actual distance traveled
-    if (s.grounded && finalSpeed > 0.35) {
+    // 7. Footstep cadence synced to GLB clip half-strides (walk 1.11m, jog 1.40m, run 1.59m per 2 steps)
+    if (s.grounded && finalSpeed > 0.25) {
       s.stepDistanceAccum += finalSpeed * dt;
-      const stride = s.running ? 1.55 : 1.15;
-      if (s.stepDistanceAccum >= stride) {
-        s.stepDistanceAccum -= stride;
+      const stepStride = s.running ? 0.794 : finalSpeed > TUNING.walkSpeed * 1.2 ? 0.7 : 0.556;
+      if (s.stepDistanceAccum >= stepStride) {
+        s.stepDistanceAccum -= stepStride;
         s.steppedThisFrame = true;
       }
     } else if (!s.grounded) {

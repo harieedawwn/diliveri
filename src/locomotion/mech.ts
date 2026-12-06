@@ -308,6 +308,14 @@ export class MechFlightLocomotion implements LocomotionMode {
       }
       this.wasBursting = bursting;
 
+      // 2b. Aerodynamic airbrake when pulling opposite to travel direction while gliding
+      const preAirSpeed = Math.hypot(s.vx, s.vz);
+      const airbraking =
+        !bursting &&
+        hasWish &&
+        preAirSpeed > 3.5 &&
+        (wishX * s.vx + wishZ * s.vz) / preAirSpeed < -0.35;
+
       if (bursting) {
         // Hard straight-line thrust along mech nose heading
         const accel = TUNING.mechBurstAccel * (0.94 + 0.06 * gripBonus);
@@ -336,8 +344,9 @@ export class MechFlightLocomotion implements LocomotionMode {
           s.vy = dampScalar(s.vy, targetSink, 2.8, dt);
         }
 
-        // Gentle aerodynamic drag when coasting
-        const dragFactor = Math.exp(-TUNING.mechAirDrag * dt);
+        // Aerodynamic drag when coasting (much stronger flare drag when actively airbraking)
+        const dragRate = airbraking ? 3.8 : TUNING.mechAirDrag;
+        const dragFactor = Math.exp(-dragRate * dt);
         s.vx *= dragFactor;
         s.vz *= dragFactor;
 
@@ -427,8 +436,9 @@ export class MechFlightLocomotion implements LocomotionMode {
         s.mechBurstActive = false;
         this.wasBursting = false;
         s.justLanded = true;
-        // Hydraulic shock struts absorb a share of landing impact for cargo
-        s.landImpactSpeed = impact * 0.65;
+        // Hydraulic shock struts absorb landing impact (extra cushion when player braces with Space)
+        const braceScale = input.jumpHeld ? 0.42 : 0.65;
+        s.landImpactSpeed = impact * braceScale;
         if (impact > 2.2) {
           s.mechHeavyLand = true;
         }
@@ -447,9 +457,11 @@ export class MechFlightLocomotion implements LocomotionMode {
         ? input.jumpHeld
           ? 0.22
           : -0.28
-        : overheated
-          ? -0.2
-          : -0.08;
+        : airbraking
+          ? 0.28
+          : overheated
+            ? -0.2
+            : -0.08;
       const targetRoll = Math.max(
         -TUNING.mechBankMax,
         Math.min(TUNING.mechBankMax, -(s.mechTurnLag ?? 0) * 0.55),

@@ -1,4 +1,4 @@
-"""Gloved hands, trousers, ankle wraps, boots."""
+"""Sculpted gloved hands (broad back facing outward, curved thumb), trousers, shin wraps, Grav-Ready boots."""
 import math
 from mathutils import Vector
 from .loft import Loft, path_loft, TAU
@@ -9,85 +9,163 @@ from .parts_head import tag
 
 def build_hands(pal):
     J = joints()
-    skin = flat("skin", pal["skin"], 0.6)
+    skin = flat("skin", pal["skin"], rough=0.80, spec=0.2)
     out = []
     for s, side in ((1, "L"), (-1, "R")):
         wr, tip = J[f"hand.{side}"]
         d = (tip - wr).normalized()
-        L = 0.105
-        pts = [wr - d * 0.035, wr + d * 0.01, wr + d * 0.045, wr + d * 0.07, wr + d * 0.095, wr + d * L]
-        rad = [(0.022, 0.026), (0.019, 0.032), (0.018, 0.038), (0.016, 0.037), (0.013, 0.03), (0.006, 0.014)]
+        # Orient glove palm inward toward thigh (-X * s) and slightly forward (-Y),
+        # so from the front view we see a sculpted 3D gloved hand with curled fingers + thumb!
+        inward = Vector((-0.82 * s, -0.57, 0.0)).normalized()
+        fwd = d.cross(inward).normalized() * s
 
-        def fingers(th, t):
-            if t < 0.55:
-                return 1.0, 0.0
-            k = min(1.0, (t - 0.55) / 0.12)
-            c = math.cos(th)
-            dip = sum(math.exp(-(((c - g) / 0.09) ** 2)) for g in (-0.45, 0.05, 0.5))
-            return 1.0 - 0.22 * k * dip * abs(math.sin(th)), 0.0
+        # Sculpted glove palm pad
+        p_pts = [
+            wr - d * 0.024,
+            wr + d * 0.010,
+            wr + d * 0.032 + inward * 0.002,
+            wr + d * 0.050 + inward * 0.005,
+        ]
+        p_rad = [(0.023, 0.020), (0.029, 0.020), (0.031, 0.019), (0.026, 0.015)]
+        palm = path_loft(p_pts, p_rad, rings=5, seg=10, front=inward).build(f"hand_{side}", [skin], cap1=True)
+        out.append(tag(palm, f"hand.{side},forearm.{side}*0.25"))
 
-        front = Vector((0, -1, 0))
-        lf = path_loft(pts, rad, rings=7, seg=8, front=front, mod=fingers)
-        out.append(tag(lf.build(f"hand_{side}", [skin], cap1=True), f"hand.{side},forearm.{side}*0.3"))
-        # thumb from the front edge of the palm, angled forward and down
-        b = wr + d * 0.025 + Vector((0, -0.028, 0))
-        tp = [b, b + d * 0.02 + Vector((0, -0.016, 0)), b + d * 0.045 + Vector((0, -0.02, 0))]
-        th = path_loft(tp, [(0.012, 0.012), (0.011, 0.011), (0.006, 0.006)], rings=5, seg=6, front=(-s, 0, 0))
-        out.append(tag(th.build(f"thumb_{side}", [skin], cap1=True), f"hand.{side}"))
+        # Four gently curled rounded fingers (crisp silhouette without melting together)
+        f_specs = (
+            ("idx", 0.019, 0.039, 0.0085),
+            ("mid", 0.006, 0.044, 0.0090),
+            ("rng", -0.007, 0.040, 0.0085),
+            ("pnk", -0.019, 0.032, 0.0075),
+        )
+        for fname, f_off, flen, fr in f_specs:
+            fb = wr + d * 0.044 + fwd * f_off + inward * 0.005
+            fpts = [
+                fb - d * 0.005,
+                fb + d * (flen * 0.48) + inward * 0.006,
+                fb + d * flen + inward * 0.016,
+            ]
+            frad = [(fr * 1.05, fr), (fr * 0.96, fr * 0.92), (fr * 0.72, fr * 0.70)]
+            fo = path_loft(fpts, frad, rings=4, seg=7, front=inward).build(f"finger_{fname}_{side}", [skin], cap1=True)
+            fo["nosub"] = True
+            out.append(tag(fo, f"hand.{side}"))
+
+        # Distinct sculpted opposable thumb on front-inner edge of the glove
+        b = wr + d * 0.016 + fwd * 0.023 + inward * 0.009
+        tp = [
+            b,
+            b + d * 0.022 + fwd * 0.012 + inward * 0.006,
+            b + d * 0.043 + fwd * 0.008 + inward * 0.013,
+        ]
+        th = path_loft(tp, [(0.012, 0.011), (0.011, 0.010), (0.008, 0.008)], rings=4, seg=7, front=inward)
+        to = th.build(f"thumb_{side}", [skin], cap1=True)
+        to["nosub"] = True
+        out.append(tag(to, f"hand.{side}"))
     return out
 
 
 def build_legs(pal, shape, variant):
     J = joints()
     pants = flat("pants", pal["pants"], 0.85, fabric=0.45)
-    wrap = flat("wrap", pal["wrap"], 0.9, fabric=0.6)
-    boot = flat("boot", pal["boot"], 0.55)
-    sole = flat("sole", pal["sole"], 0.7)
+    wrap = flat("wrap", pal["wrap"], 0.88, fabric=0.55)
+    dark_ank = flat("skin", pal["skin"], 0.82, spec=0.2)
+    boot = flat("boot", pal["boot"], 0.62)
+    sole = flat("sole", pal["sole"], 0.72)
     out = []
-    pel = [dict(c=Vector((0, 0.01, z)), rx=rx, ry=ry, n=2.3) for z, rx, ry in
-           ((0.64, 0.10, 0.085), (0.69, 0.145, 0.105), (0.76, 0.152, 0.112), (0.88, 0.148, 0.11))]
+
+    # Slimmer internal pelvis so it never pokes through coat waist in any pose
+    pel = [
+        dict(c=Vector((0, 0.01, z)), rx=rx, ry=ry, n=2.3)
+        for z, rx, ry in ((0.66, 0.092, 0.076), (0.72, 0.118, 0.088), (0.78, 0.118, 0.088), (0.84, 0.114, 0.084))
+    ]
     o = Loft(pel, rings=4, seg=12).build("pelvis", [pants], cap0=0.02)
     o["nosub"] = True
     out.append(tag(o, "hips,thigh.L*0.4,thigh.R*0.4"))
+
     th, kn, an = shape["thigh_r"], shape["knee_r"], shape["ankle_r"]
     baggy = variant == "male"
     for s, side in ((1, "L"), (-1, "R")):
         hip, knee = J[f"thigh.{side}"]
         _, ank = J[f"shin.{side}"]
         top = hip + Vector((-0.012 * s, 0, 0.05))
-        pts = [top, hip, hip.lerp(knee, 0.5), knee, knee.lerp(ank, 0.45), ank + Vector((0, 0, 0.16)), ank + Vector((0, 0, 0.1))]
-        calf = kn * (1.0 if baggy else 1.04)
-        rad = [(th * 1.05, th), (th, th * 0.98), (th * 0.92, th * 0.9), (kn, kn), (calf, calf * 1.02),
-               (an * (1.25 if baggy else 1.05), an * (1.25 if baggy else 1.05)), (an, an)]
 
-        def folds(thh, t):
-            e = math.exp(-(((t - 0.5) / 0.07) ** 2))
-            g = math.exp(-(((t - 0.85) / 0.08) ** 2)) * (1.6 if baggy else 0.8)
-            return 1.0 + 0.035 * e * math.sin(thh * 3 + 1) + 0.05 * g * math.sin(thh * 5 + t * 50), 0.0
+        if baggy:
+            # Male: relaxed tapered trousers gathered smoothly into a clean cuff at z~0.24
+            cuff_z = ank + Vector((0, -0.004, 0.155))
+            pts = [top, hip, hip.lerp(knee, 0.5), knee, knee.lerp(ank, 0.42), cuff_z + Vector((0, 0, 0.04)), cuff_z]
+            rad = [
+                (th * 1.04, th),
+                (th, th * 0.98),
+                (th * 0.96, th * 0.95),
+                (kn * 1.04, kn * 1.02),
+                (kn * 1.06, kn * 1.06),
+                (an * 1.28, an * 1.28),
+                (an * 0.94, an * 0.94),
+            ]
+            lf = path_loft(pts, rad, rings=11, seg=12)
+            out.append(tag(lf.build(f"leg_{side}", [pants], cap1=True), f"hips*0.45,thigh.{side},shin.{side}"))
 
-        lf = path_loft(pts, rad, rings=11, seg=10, mod=folds)
-        bones = f"hips*0.5,thigh.{side},shin.{side}"
-        out.append(tag(lf.build(f"leg_{side}", [pants]), bones))
-        # ankle wraps: diagonal bands
-        a = ank + Vector((0, 0, 0.0))
+            # Clean slim dark ankle shaft connecting trouser cuff down into boot collar
+            ak_pts = [ank + Vector((0, -0.004, 0.05)), ank + Vector((0, -0.004, 0.185))]
+            ak = path_loft(ak_pts, [(an * 0.86, an * 0.86), (an * 0.86, an * 0.86)], rings=4, seg=12)
+            ao = ak.build(f"ankle_{side}", [dark_ank])
+            ao["nosub"] = True
+            out.append(tag(ao, f"shin.{side}"))
+        else:
+            # Female: tapered trousers gathered below knee + seamless tucked overlap into slim shin wraps
+            cuff_top = ank + Vector((0, -0.003, 0.235))
+            tuck_end = ank + Vector((0, -0.003, 0.195))
+            pts = [top, hip, hip.lerp(knee, 0.52), knee, cuff_top + Vector((0, 0, 0.03)), cuff_top, tuck_end]
+            rad = [
+                (th * 1.04, th),
+                (th, th * 0.98),
+                (th * 0.94, th * 0.92),
+                (kn * 1.02, kn * 1.00),
+                (kn * 0.96, kn * 0.95),
+                (an * 1.12, an * 1.12),
+                (an * 0.88, an * 0.88),
+            ]
+            lf = path_loft(pts, rad, rings=11, seg=12)
+            out.append(tag(lf.build(f"leg_{side}", [pants], cap1=True), f"hips*0.45,thigh.{side},shin.{side}"))
 
-        def spiral(thh, t):
-            return 1.0 + 0.09 * max(0.0, math.sin(thh - t * TAU * 3.2)) ** 3, 0.0
+            def wrap_bands(thh, t):
+                return 1.0 + 0.062 * abs(math.sin(t * math.pi * 5.0 + 0.28 * math.sin(thh))), 0.0
 
-        wk = [dict(c=a + Vector((0, 0, z)), rx=r, ry=r) for z, r in
-              ((0.07, an * 1.02), (0.12, an * 1.05), (0.17, an * 1.06), (0.205, an * 1.0))]
-        o = Loft(wk, rings=11, seg=14, mod=spiral).build(f"wrap_{side}", [wrap])
-        o["nosub"] = True
-        out.append(tag(o, f"shin.{side}"))
-        # boot: vertical loft with forward toe
-        bx = Vector((0.09 * s, 0.022, 0.0))
-        K = [(0.205, 0.0, 0.058, 0.058), (0.19, 0.0, 0.065, 0.066), (0.172, 0.0, 0.058, 0.060), (0.12, -0.004, 0.056, 0.062),
-             (0.08, -0.024, 0.058, 0.08), (0.054, -0.05, 0.06, 0.098), (0.036, -0.056, 0.061, 0.104), (0.024, -0.056, 0.058, 0.1)]
+            wk = [
+                dict(c=ank + Vector((0, -0.004, z)), rx=r, ry=r)
+                for z, r in ((0.065, an * 0.94), (0.125, an * 0.98), (0.185, an * 1.02), (0.238, an * 1.05))
+            ]
+            wo = Loft(wk, rings=16, seg=14, mod=wrap_bands).build(f"wrap_{side}", [wrap], cap1=True)
+            wo["nosub"] = True
+            out.append(tag(wo, f"shin.{side}"))
+
+        # Sculpted Grav-Ready Boot: trim ankle shaft, plush top collar cuff & rounded toe box
+        bx = Vector((0.088 * s, 0.020, 0.0))
+        K = [
+            (0.172, -0.004, 0.052, 0.054),
+            (0.145, -0.005, 0.053, 0.057),
+            (0.095, -0.016, 0.054, 0.072),
+            (0.058, -0.048, 0.058, 0.096),
+            (0.036, -0.055, 0.060, 0.102),
+            (0.022, -0.055, 0.057, 0.098),
+        ]
         bk = [dict(c=bx + Vector((0, y, z)), rx=rx, ry=ry, n=2.2) for z, y, rx, ry in K]
-        out.append(tag(Loft(bk, rings=8, seg=10).build(f"boot_{side}", [boot], cap1=False, cap0=0.004),
-                       f"shin.{side}*0.6,foot.{side},toe.{side}"))
-        SK = [(0.0, 0.058, 0.098), (0.004, 0.065, 0.106), (0.022, 0.066, 0.108), (0.032, 0.062, 0.104), (0.036, 0.055, 0.096)]
-        sk = [dict(c=bx + Vector((0, -0.056, z)), rx=rx, ry=ry, n=2.4) for z, rx, ry in SK]
-        o = Loft(sk, rings=3, seg=12).build(f"sole_{side}", [sole], cap0=True)
-        out.append(tag(o, f"foot.{side},toe.{side}"))
+        out.append(tag(Loft(bk, rings=8, seg=12).build(f"boot_{side}", [boot], cap1=False, cap0=0.004), f"shin.{side}*0.50,foot.{side},toe.{side}"))
+
+        # Distinct top collar cuff around boot opening
+        CK = [
+            (0.190, -0.004, 0.058, 0.060),
+            (0.184, -0.004, 0.065, 0.066),
+            (0.156, -0.004, 0.064, 0.065),
+            (0.148, -0.004, 0.055, 0.058),
+        ]
+        ck = [dict(c=bx + Vector((0, y, z)), rx=rx, ry=ry, n=2.3) for z, y, rx, ry in CK]
+        co = Loft(ck, rings=5, seg=14).build(f"boot_cuff_{side}", [boot], cap0=True, cap1=True)
+        co["nosub"] = True
+        out.append(tag(co, f"shin.{side}*0.75,foot.{side}*0.25"))
+
+        SK = [(0.0, 0.058, 0.098), (0.004, 0.065, 0.106), (0.022, 0.066, 0.108), (0.030, 0.062, 0.104), (0.034, 0.055, 0.096)]
+        sk = [dict(c=bx + Vector((0, -0.055, z)), rx=rx, ry=ry, n=2.4) for z, rx, ry in SK]
+        so = Loft(sk, rings=5, seg=14).build(f"sole_{side}", [sole], cap0=True, cap1=True)
+        so["nosub"] = True
+        out.append(tag(so, f"foot.{side},toe.{side}"))
     return out
