@@ -221,6 +221,204 @@ function createWindowTexture(): THREE.CanvasTexture {
   return tex;
 }
 
+/** Subtle neutral micro-grain texture that multiplies cleanly with vertex-colored sculpted terrain */
+function createTerrainGrainTexture(repeat = 26): THREE.CanvasTexture {
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+
+  ctx.fillStyle = '#f6f3ee';
+  ctx.fillRect(0, 0, size, size);
+
+  let seed = 6109;
+  const rnd = () => {
+    seed = (seed * 16807) % 2147483647;
+    return (seed - 1) / 2147483646;
+  };
+  // Subtle fine painterly surface grain (low contrast so roads & plazas read silky up close)
+  for (let i = 0; i < 240; i++) {
+    const x = rnd() * size;
+    const y = rnd() * size;
+    const w = 6 + rnd() * 18;
+    const h = 2 + rnd() * 5;
+    ctx.fillStyle = rnd() > 0.5 ? 'rgba(255,253,248,0.055)' : 'rgba(128,110,92,0.04)';
+    ctx.fillRect(x, y, w, h);
+  }
+  for (let i = 0; i < 520; i++) {
+    const x = rnd() * size;
+    const y = rnd() * size;
+    const r = 0.7 + rnd() * 1.8;
+    ctx.fillStyle = rnd() > 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(90,78,68,0.045)';
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(repeat, repeat);
+  return tex;
+}
+
+/** Stylized weathered architectural concrete with subtle panel joints and warm plaster dust */
+function createConcreteTexture(repeat = 4): THREE.CanvasTexture {
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+
+  ctx.fillStyle = '#f5f0e8';
+  ctx.fillRect(0, 0, size, size);
+
+  let seed = 8821;
+  const rnd = () => {
+    seed = (seed * 16807) % 2147483647;
+    return (seed - 1) / 2147483646;
+  };
+  for (let i = 0; i < 280; i++) {
+    const x = rnd() * size;
+    const y = rnd() * size;
+    const w = 8 + rnd() * 26;
+    const h = 4 + rnd() * 14;
+    ctx.fillStyle = rnd() > 0.45 ? 'rgba(255,252,246,0.08)' : 'rgba(122,108,94,0.065)';
+    ctx.fillRect(x, y, w, h);
+  }
+
+  // Subtle architectural formwork seams
+  ctx.strokeStyle = 'rgba(104,92,80,0.16)';
+  ctx.lineWidth = 2;
+  for (const p of [0, 128]) {
+    ctx.beginPath();
+    ctx.moveTo(0, p);
+    ctx.lineTo(size, p);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(p, 0);
+    ctx.lineTo(p, size);
+    ctx.stroke();
+  }
+
+  // Tiny formwork tie-rod dimples
+  ctx.fillStyle = 'rgba(92,80,68,0.18)';
+  for (const x of [32, 96, 160, 224]) {
+    for (const y of [32, 96, 160, 224]) {
+      ctx.beginPath();
+      ctx.arc(x, y, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(repeat, repeat);
+  return tex;
+}
+
+/** Stylized horizontal sedimentary sandstone/slate strata texture for cliffs & mountain mesas */
+function createStrataRockTexture(repeatX = 3, repeatY = 2): THREE.CanvasTexture {
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+
+  ctx.fillStyle = '#f2ebe3';
+  ctx.fillRect(0, 0, size, size);
+
+  let seed = 3191;
+  const rnd = () => {
+    seed = (seed * 16807) % 2147483647;
+    return (seed - 1) / 2147483646;
+  };
+
+  // Horizontal sedimentary rock strata bands
+  const bands = 14;
+  for (let b = 0; b < bands; b++) {
+    const y = (b / bands) * size;
+    const h = size / bands;
+    const shade = rnd();
+    ctx.fillStyle =
+      shade > 0.55
+        ? 'rgba(255,248,238,0.12)'
+        : shade > 0.25
+          ? 'rgba(130,104,84,0.11)'
+          : 'rgba(96,76,62,0.17)';
+    ctx.fillRect(0, y, size, h);
+
+    // Wavy crevice seam between rock strata
+    ctx.strokeStyle = 'rgba(84,65,54,0.18)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    for (let x = 0; x <= size; x += 32) {
+      const wave = Math.sin((x / size) * Math.PI * 2 + b * 1.3) * 3.5;
+      ctx.lineTo(x, y + wave);
+    }
+    ctx.stroke();
+  }
+
+  // Subtle mineral speckles
+  for (let i = 0; i < 320; i++) {
+    const x = rnd() * size;
+    const y = rnd() * size;
+    const r = 1 + rnd() * 3.2;
+    ctx.fillStyle = rnd() > 0.5 ? 'rgba(255,250,242,0.08)' : 'rgba(82,66,56,0.08)';
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(repeatX, repeatY);
+  return tex;
+}
+
+/** Ribbed corrugated steel panel texture for shipping containers & industrial sheds */
+function createCorrugatedMetalTexture(repeatX = 2, repeatY = 1): THREE.CanvasTexture {
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+
+  const ribs = 16;
+  const rw = size / ribs;
+  for (let i = 0; i < ribs; i++) {
+    const x = i * rw;
+    const g = ctx.createLinearGradient(x, 0, x + rw, 0);
+    g.addColorStop(0, '#c8c3bc');
+    g.addColorStop(0.28, '#fbf8f3');
+    g.addColorStop(0.55, '#ece6de');
+    g.addColorStop(0.85, '#bdb7b0');
+    g.addColorStop(1, '#cfcac3');
+    ctx.fillStyle = g;
+    ctx.fillRect(x, 0, rw + 1, size);
+  }
+  // Subtle horizontal structural framing ribs top & bottom
+  ctx.fillStyle = 'rgba(72,68,64,0.22)';
+  ctx.fillRect(0, 0, size, 12);
+  ctx.fillRect(0, size - 14, size, 14);
+  ctx.fillStyle = 'rgba(255,252,246,0.16)';
+  ctx.fillRect(0, 12, size, 4);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(repeatX, repeatY);
+  return tex;
+}
+
 export interface WorldMaterialLibrary {
   groundApron: THREE.MeshStandardMaterial;
   distantHill: THREE.MeshStandardMaterial;
@@ -254,6 +452,10 @@ export interface WorldMaterialLibrary {
   parcelCardboard: THREE.MeshStandardMaterial;
   waterTank: THREE.MeshStandardMaterial;
   acUnit: THREE.MeshStandardMaterial;
+  terrainVertex: THREE.MeshStandardMaterial;
+  concrete: THREE.MeshStandardMaterial;
+  rockStrata: THREE.MeshStandardMaterial;
+  corrugatedMetal: THREE.MeshStandardMaterial;
   dispose: () => void;
 }
 
@@ -266,6 +468,10 @@ export function createWorldMaterials(maxAnisotropy: number): WorldMaterialLibrar
   const roofTex = createRoofTileTexture();
   const awningTex = createAwningStripeTexture();
   const windowTex = createWindowTexture();
+  const terrainGrainTex = createTerrainGrainTexture(26);
+  const concreteTex = createConcreteTexture(4);
+  const rockStrataTex = createStrataRockTexture(3, 2);
+  const corrugatedTex = createCorrugatedMetalTexture(2, 1);
 
   // Soft warm-charcoal radial texture for grounded contact AO pads under buildings & props
   const aoCanvas = document.createElement('canvas');
@@ -290,6 +496,10 @@ export function createWorldMaterials(maxAnisotropy: number): WorldMaterialLibrar
     roofTex,
     awningTex,
     windowTex,
+    terrainGrainTex,
+    concreteTex,
+    rockStrataTex,
+    corrugatedTex,
     aoTex,
   ];
   for (const t of textures) {
@@ -514,9 +724,54 @@ export function createWorldMaterials(maxAnisotropy: number): WorldMaterialLibrar
     acUnit: track(
       new THREE.MeshStandardMaterial({ color: '#e6e1d8', roughness: 0.68, metalness: 0.12 }),
     ),
+    terrainVertex: track(
+      new THREE.MeshStandardMaterial({
+        color: '#ffffff',
+        map: terrainGrainTex,
+        vertexColors: true,
+        roughness: 0.91,
+        metalness: 0.01,
+      }),
+    ),
+    concrete: track(
+      new THREE.MeshStandardMaterial({
+        color: '#ffffff',
+        map: concreteTex,
+        vertexColors: true,
+        roughness: 0.86,
+        metalness: 0.03,
+      }),
+    ),
+    rockStrata: track(
+      new THREE.MeshStandardMaterial({
+        color: '#ffffff',
+        map: rockStrataTex,
+        vertexColors: true,
+        roughness: 0.93,
+        metalness: 0.01,
+      }),
+    ),
+    corrugatedMetal: track(
+      new THREE.MeshStandardMaterial({
+        color: '#ffffff',
+        map: corrugatedTex,
+        roughness: 0.72,
+        metalness: 0.22,
+      }),
+    ),
     dispose: () => {
       for (const t of textures) t.dispose();
       for (const m of materials) m.dispose();
     },
   };
 }
+
+export {
+  createConcreteTexture,
+  createCorrugatedMetalTexture,
+  createStrataRockTexture,
+  createTerrainGrainTexture,
+  createTiledCanvasTexture,
+  createWindowTexture,
+};
+

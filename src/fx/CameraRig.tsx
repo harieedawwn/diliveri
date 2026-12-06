@@ -106,7 +106,7 @@ export function CameraRig() {
     if (prevZoneRef.current !== store.activeZone) {
       prevZoneRef.current = store.activeZone;
       initializedRef.current = false;
-      const targetFar = isFlightZone ? 370 : 250;
+      const targetFar = isFlightZone ? 400 : 360;
       if (persp.far !== targetFar) {
         persp.far = targetFar;
         persp.updateProjectionMatrix();
@@ -382,7 +382,8 @@ export function CameraRig() {
 
     _targetLook.set(_anchor.x + lookAheadX, _anchor.y + lookAheadY, _anchor.z + lookAheadZ);
 
-    if (!initializedRef.current) {
+    const teleportJump = _smoothPos.distanceToSquared(_desiredCam) > 40 * 40;
+    if (!initializedRef.current || teleportJump) {
       _smoothPos.copy(_desiredCam);
       _smoothLook.copy(_targetLook);
       initializedRef.current = true;

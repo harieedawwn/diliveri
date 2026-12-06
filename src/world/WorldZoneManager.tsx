@@ -14,6 +14,7 @@ import { Neighbourhood } from './Neighbourhood';
 import { RiversideDistrict } from './RiversideDistrict';
 import { sampleElevatedTopHeight } from './skateZoneData';
 import { VanZones } from './VanZones';
+import { WorldBackdrop } from './WorldBackdrop';
 
 /**
  * Diegetic destination ring + sunlit beam kept at the WorldZoneManager root so
@@ -122,11 +123,8 @@ export function isWorldZoneUnlocked(
 /**
  * Streams city zones smoothly by player position with generous hysteresis beyond
  * the afternoon fog horizon so there is zero pop-in at vehicle speed while keeping
- * draw calls comfortably below 150 on mid-range phones:
- * - Each world layer declares its requiredTier in WORLD_ZONES (physical terrain barriers gate access, never text walls).
- * - Neighbourhood (x in [-48..48.4]): active when playerX < 142 (re-enables < 130)
- * - RiversideDistrict + East Canal (x in [48.2..188]): active when playerX > 2 (re-enables > 10)
- * Keeping both mounted and toggling `visible` avoids runtime shader compile hitches.
+ * draw calls comfortably below 150 on mid-range phones.
+ * WorldBackdrop remains mounted permanently so Sông Chiều & sunset hills never vanish.
  */
 export function WorldZoneManager() {
   const [showNeighbourhood, setShowNeighbourhood] = useState(true);
@@ -150,14 +148,22 @@ export function WorldZoneManager() {
     const px = runtimeState.playerX;
     const pz = runtimeState.playerZ;
 
-    // Hysteresis prevents rapid toggling at zone boundaries while keeping draw calls < 150
-    const nextHood = hoodRef.current ? px < 138 && pz < 62 && pz > -78 : px < 126 && pz < 52 && pz > -68;
+    // Generous hysteresis keeps neighboring vistas & skylines visible across zone transitions while staying <150 draw calls
+    const nextHood = hoodRef.current
+      ? px < 156 && pz < 76 && pz > -126
+      : px < 142 && pz < 66 && pz > -114;
     const nextRiver = riverRef.current
-      ? px > 2 && !(px > 224 && pz < 85) && pz > -85
-      : px > 10 && !(px > 234 && pz < 75) && pz > -75;
-    const nextVan = vanRef.current ? (px > 105 || pz > 18) && pz > -56 : (px > 118 || pz > 26) && pz > -48;
-    const nextElev = elevRef.current ? px > -12 && pz < 26 : px > -4 && pz < 16;
-    const nextMtn = mtnRef.current ? px < 88 && pz < -16 : px < 74 && pz < -24;
+      ? px > -4 && pz > -122 && pz < 138 && !(px > 268 && pz < 62)
+      : px > 6 && pz > -110 && pz < 126 && !(px > 276 && pz < 52);
+    const nextVan = vanRef.current
+      ? (px > 102 || pz > 12) && pz > -58
+      : (px > 114 || pz > 22) && pz > -48;
+    const nextElev = elevRef.current
+      ? px > -46 && pz < 32
+      : px > -36 && pz < 22;
+    const nextMtn = mtnRef.current
+      ? px < 132 && pz < 6
+      : px < 118 && pz < -4;
 
     if (nextHood !== hoodRef.current) {
       hoodRef.current = nextHood;
@@ -183,6 +189,7 @@ export function WorldZoneManager() {
 
   return (
     <group name="WorldZoneManager">
+      <WorldBackdrop />
       <group visible={showNeighbourhood}>
         <Neighbourhood />
         {showNeighbourhood && <AmbientLife />}

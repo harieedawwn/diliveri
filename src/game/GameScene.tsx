@@ -1825,7 +1825,7 @@ export function GameScene() {
         shadows={!isSoftwareGl && effectiveQuality !== 'low'}
         dpr={dpr}
         frameloop={isSoftwareGl ? 'demand' : 'always'}
-        camera={{ fov: TUNING.cameraBaseFov, near: 0.15, far: 250, position: [-2.7, 2.3, 12] }}
+        camera={{ fov: TUNING.cameraBaseFov, near: 0.15, far: 360, position: [-2.7, 2.3, 12] }}
         gl={{
           antialias: !isSoftwareGl && !enablePost,
           powerPreference: 'high-performance',

@@ -334,7 +334,7 @@ export const DISTRICT_TREES: PropPoint[] = [
   { x: 96, z: -20, scale: 1.1 },
   { x: 130, z: -20, scale: 1.05 },
   { x: 102, z: -36, scale: 1.15 },
-  { x: 126, z: -36, scale: 1.1 },
+  { x: 134.5, z: -39.5, scale: 1.1 },
   { x: 98, z: 20.5, scale: 1.0 },
   { x: 128, z: 20.5, scale: 1.05 },
   // Slope flanks

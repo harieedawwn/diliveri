@@ -254,13 +254,14 @@ export function SkyAndLights({ isSoftwareGl }: SkyAndLightsProps) {
     const elevation = isFlight ? Math.min(1.05, TUNING.sunElevation + 0.16) : TUNING.sunElevation;
     computeSunDir(TUNING.sunAzimuth, elevation, _sunDir);
 
-    // Sync live ?debug tuning sliders to sky, lights, fog, and exposure
+    // Sync live ?debug tuning sliders to sky, lights, fog, and exposure (expand vista smoothly at high altitude!)
+    const altBoost = isFlight ? 0 : Math.max(0, runtimeState.playerY - 6);
     skyMaterial.uniforms.uSunDir.value.copy(_sunDir);
     gl.toneMappingExposure = TUNING.toneMappingExposure * (isFlight ? 1.06 : 1.0);
     scene.environmentIntensity = TUNING.envIntensity * (isFlight ? 1.15 : 1.0);
     if (scene.fog instanceof THREE.Fog) {
-      scene.fog.near = isFlight ? 84 : TUNING.fogNear;
-      scene.fog.far = isFlight ? 305 : TUNING.fogFar;
+      scene.fog.near = isFlight ? 84 : TUNING.fogNear + altBoost * 0.6;
+      scene.fog.far = isFlight ? 305 : TUNING.fogFar + altBoost * 1.9;
     }
 
     if (hemiRef.current) {
@@ -283,7 +284,7 @@ export function SkyAndLights({ isSoftwareGl }: SkyAndLightsProps) {
       _sunUp.crossVectors(_sunDir, _sunRight).normalize();
 
       const px = runtimeState.playerX;
-      const py = isFlight ? runtimeState.playerY : 0;
+      const py = isFlight ? runtimeState.playerY : Math.max(0, runtimeState.playerY);
       const pz = runtimeState.playerZ;
       const projR = Math.round((px * _sunRight.x + py * _sunRight.y + pz * _sunRight.z) / texelSize) * texelSize;
       const projU = Math.round((px * _sunUp.x + py * _sunUp.y + pz * _sunUp.z) / texelSize) * texelSize;
@@ -322,23 +323,25 @@ export function SkyAndLights({ isSoftwareGl }: SkyAndLightsProps) {
     if (skyDomeRef.current) {
       skyDomeRef.current.position.set(
         runtimeState.playerX,
-        isFlight ? runtimeState.playerY * 0.5 : 0,
+        isFlight ? runtimeState.playerY * 0.5 : Math.max(0, runtimeState.playerY * 0.35),
         runtimeState.playerZ,
       );
+      const targetScale = isFlight ? 2.4 : 1.55 + Math.min(0.45, altBoost * 0.01);
+      skyDomeRef.current.scale.setScalar(targetScale);
     }
 
     // Slow stylized afternoon cloud drift (1 single draw call)
     const clouds = cloudsRef.current;
     if (clouds && visibleCloudCount > 0) {
       cloudDriftRef.current += dt;
-      const altitudeBoost = isFlight ? 42 : 0;
+      const altitudeBoost = isFlight ? 42 : Math.max(0, runtimeState.playerY * 0.55);
       for (let i = 0; i < visibleCloudCount; i++) {
         const c = CLOUD_SPECS[i];
         const wrappedX = ((c.x + cloudDriftRef.current * c.speed + 100) % 200) - 100;
         _cloudDummy.position.set(
-          wrappedX + runtimeState.playerX * 0.25,
+          wrappedX + runtimeState.playerX * 0.45,
           c.y + altitudeBoost,
-          c.z + runtimeState.playerZ * 0.25,
+          c.z + runtimeState.playerZ * 0.45,
         );
         _cloudDummy.rotation.set(0, c.rotY, 0);
         _cloudDummy.scale.set(c.sx, c.sy, c.sz);
