@@ -4,6 +4,7 @@ import fs from 'fs';
 import path from 'path';
 import {defineConfig} from 'vite';
 
+// patch-test comment
 export default defineConfig(() => {
   return {
     // GitHub Pages serves at /diliveri/; CI sets BASE_PATH. Local dev stays at '/'.

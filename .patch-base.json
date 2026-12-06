@@ -1,5 +1,5 @@
 {
- "created": "2026-12-06T03:53:51.593Z",
+ "created": "2026-12-06T03:53:53.526Z",
  "files": {
   ".agent/rules/diliveri.md": "fb53bd72d30ff325047490a5a17b6ff9ac954bb9",
   ".env.example": "71811c41478cb59ceb8212553597e85eceeda2d1",
@@ -12,7 +12,6 @@
   "README.md": "c1dbafbeb827bd4bea1338b38be375a37647cbbe",
   "docs/STATE.md": "7039ba4586a3046562d0283a52777e4e5d150a0b",
   "docs/bible.md": "cfdc837aaa7130ce2b51924251aad3446c2ac77e",
-  "docs/dummy-delete-me.txt": "f161ebd29699d93411cec0915c5133c0f3229a28",
   "docs/phases/P01.md": "85da3de8ad5515a98734681530e3c9f16a01b9bc",
   "docs/phases/P02.md": "95415e8b082edc40c2dbf7aa78219227f0ee2b07",
   "docs/phases/P03.md": "471a3060d505ebefab8bba629762e46a926dc010",
@@ -148,6 +147,6 @@
   "tools/run-tests.mjs": "6ad00fc4c60b0f5decee1a9fbb3e135c80196f72",
   "tools/test-skip.txt": "4f89db10e0bfe316ef8b6b2f2c13258a7f14076b",
   "tsconfig.json": "1ec21a63e2e370fa4d42033db756072a858f44b4",
-  "vite.config.ts": "d5005ea044b05094e337cd851b486d5e3c855af4"
+  "vite.config.ts": "4bbbe8c5473e9cc2d7a06c38cc05b402f943016a"
  }
 }
