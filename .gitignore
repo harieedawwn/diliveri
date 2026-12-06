@@ -6,3 +6,5 @@ coverage/
 *.log
 .env*
 !.env.example
+patches-out/
+PATCH_NOTES.md
