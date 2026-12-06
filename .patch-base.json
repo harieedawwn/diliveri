@@ -1,5 +1,5 @@
 {
- "created": "2026-12-06T03:52:44.001Z",
+ "created": "2026-12-06T03:52:54.271Z",
  "files": {
   ".agent/rules/diliveri.md": "fb53bd72d30ff325047490a5a17b6ff9ac954bb9",
   ".env.example": "71811c41478cb59ceb8212553597e85eceeda2d1",
@@ -33,7 +33,6 @@
   "docs/ref/ui-dev-mode-panel.png": "89e4bc7fe25d7c661bff40871b0a5ff4d9a09f3f",
   "docs/ref/ui-icons-style-sheet.png": "fa77d6d27a7a935bbbdef0229c797eddd6977b75",
   "docs/ref/ui-main-menu-male.png": "a18b27d8d205ea24ace5fac99501c06531cb9ffe",
-  "docs/ref/ui-main-menu.png": "ea70c119a69920d612998220059e09b2e6f490e4",
   "docs/ref/ui-map-upgrade.png": "9088e8b99ad4fbece1b1d68f13da8464488b2bb3",
   "docs/ref/ui-order-board.png": "e699df50a1deef131f2f10e10ea60281095bde17",
   "docs/ref/ui-packing.png": "c98910d71a99f82d430e58b00d3d8627eeb0f70b",
