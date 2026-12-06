@@ -6,6 +6,8 @@ import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
   return {
+    // GitHub Pages serves at /diliveri/; CI sets BASE_PATH. Local dev stays at '/'.
+    base: process.env.BASE_PATH || '/',
     plugins: [
       react(),
       tailwindcss(),
