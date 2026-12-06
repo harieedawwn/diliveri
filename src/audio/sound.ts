@@ -73,22 +73,58 @@ class SoundEngine {
   private mechFilter: BiquadFilterNode | null = null;
   private mechGain: GainNode | null = null;
 
-  unlock(): void {
-    if (typeof window === 'undefined') return;
-    if (!this.ctx) {
-      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-      if (AudioCtx) {
-        this.ctx = new AudioCtx();
-      }
-    }
-    if (this.ctx && this.ctx.state === 'suspended') {
-      this.ctx.resume().catch(() => {});
-    }
-    this.unlocked = true;
+  private gestureHooked = false;
+
+  private hookFirstGesture(): void {
+    if (this.gestureHooked || typeof window === 'undefined') return;
+    this.gestureHooked = true;
+    const onGesture = () => {
+      window.removeEventListener('pointerdown', onGesture, true);
+      window.removeEventListener('keydown', onGesture, true);
+      this.gestureHooked = false;
+      this.unlock();
+    };
+    window.addEventListener('pointerdown', onGesture, { capture: true, passive: true });
+    window.addEventListener('keydown', onGesture, { capture: true, passive: true });
+  }
+
+  private initContinuousNodes(): void {
+    if (!this.ctx || this.ctx.state !== 'running') return;
     this.ensureWindNodes();
     this.ensureEngineNodes();
     this.ensureGravNodes();
     this.ensureMechNodes();
+  }
+
+  unlock(): void {
+    if (typeof window === 'undefined') return;
+    const nav = navigator as Navigator & {
+      userActivation?: { isActive: boolean; hasBeenActive: boolean };
+    };
+    if (nav.userActivation && !nav.userActivation.hasBeenActive && !nav.userActivation.isActive) {
+      this.hookFirstGesture();
+      return;
+    }
+    if (!this.ctx) {
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      if (AudioCtx) {
+        this.ctx = new AudioCtx();
+      }
+    }
+    if (!this.ctx) return;
+    this.unlocked = true;
+    if (this.ctx.state === 'running') {
+      this.initContinuousNodes();
+    } else if (this.ctx.state === 'suspended') {
+      this.ctx
+        .resume()
+        .then(() => {
+          this.initContinuousNodes();
+        })
+        .catch(() => {});
+    }
   }
 
   private ensureMechNodes(): void {

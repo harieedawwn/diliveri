@@ -573,39 +573,40 @@ export class CourierRig implements CharacterRig {
     this.bakeStaticGroup(packGroup);
     this.backpackPivot.add(packGroup);
 
-    // Active carried cardboard parcel stack snapped onto the Magnetic Parcel Pack (1–4 parcels)
-    const parcelBoxGeo = this.trackGeo(new RoundedBoxGeometry(0.32, 0.22, 0.24, 2, 0.018));
+    // Active carried cardboard parcel stack snapped magnetically onto the back of the Magnetic Parcel Pack (1–4 parcels)
+    const parcelBoxGeo = this.trackGeo(new RoundedBoxGeometry(0.3, 0.2, 0.21, 2, 0.018));
     const baseBox = this.makeMesh(parcelBoxGeo, matParcel);
     this.parcelGroup.add(baseBox);
 
-    const tapeGeo = this.trackGeo(new RoundedBoxGeometry(0.33, 0.022, 0.068, 1, 0.005));
+    const tapeGeo = this.trackGeo(new RoundedBoxGeometry(0.31, 0.02, 0.062, 1, 0.005));
     const tape = new THREE.Mesh(tapeGeo, matTape);
-    tape.position.set(0, 0.106, 0);
+    tape.position.set(0, 0.098, 0);
     this.parcelGroup.add(tape);
 
-    const tagGeo = this.trackGeo(new RoundedBoxGeometry(0.1, 0.068, 0.012, 1, 0.004));
+    const tagGeo = this.trackGeo(new RoundedBoxGeometry(0.095, 0.064, 0.012, 1, 0.004));
     const tag = new THREE.Mesh(tagGeo, matCoral);
-    tag.position.set(0.06, 0.01, -0.122);
+    tag.position.set(0.055, 0.01, -0.108);
     this.parcelGroup.add(tag);
 
     // Extra stacked boxes toggled visible cleanly for 2..4 multi-order runs (zero mount/unmount)
-    const midBoxGeo = this.trackGeo(new RoundedBoxGeometry(0.25, 0.17, 0.2, 2, 0.016));
+    const midBoxGeo = this.trackGeo(new RoundedBoxGeometry(0.24, 0.155, 0.18, 2, 0.016));
     const midBox = this.makeMesh(midBoxGeo, matParcel);
-    midBox.position.set(0.015, 0.19, 0.01);
+    midBox.position.set(0.014, 0.168, -0.008);
     midBox.rotation.y = 0.09;
     midBox.visible = false;
     this.parcelGroup.add(midBox);
 
-    const topBoxGeo = this.trackGeo(new RoundedBoxGeometry(0.2, 0.14, 0.17, 2, 0.014));
+    const topBoxGeo = this.trackGeo(new RoundedBoxGeometry(0.19, 0.13, 0.155, 2, 0.014));
     const topBox = this.makeMesh(topBoxGeo, matSatchelFlap);
-    topBox.position.set(-0.02, 0.335, 0.0);
-    topBox.rotation.y = -0.14;
+    topBox.position.set(-0.018, 0.3, -0.014);
+    topBox.rotation.y = -0.13;
     topBox.visible = false;
     this.parcelGroup.add(topBox);
 
     this.parcelStackBoxes = [baseBox, midBox, topBox];
 
-    this.parcelGroup.position.set(0, 0.275, -0.055);
+    // Mounted neatly on the outer rear face of the ivory pack (clear of coral scarf cowl, hair buns & cap)
+    this.parcelGroup.position.set(0, 0.02, -0.215);
     this.parcelGroup.visible = false;
     this.backpackPivot.add(this.parcelGroup);
 

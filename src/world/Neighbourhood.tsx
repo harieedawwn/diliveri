@@ -170,6 +170,27 @@ export function Neighbourhood() {
       0.8,
     );
     const roundedClean = new RoundedBoxGeometry(1, 1, 1, 1, 0.08);
+    // Open wrought-iron balcony balustrade in normalized unit [-0.5..0.5] space (1 instanced draw call!)
+    const railParts: THREE.BufferGeometry[] = [];
+    const topBar = new THREE.BoxGeometry(1, 0.08, 0.9);
+    topBar.translate(0, 0.46, 0);
+    railParts.push(topBar);
+    const botBar = new THREE.BoxGeometry(1, 0.06, 0.72);
+    botBar.translate(0, -0.44, 0);
+    railParts.push(botBar);
+    const midBar = new THREE.BoxGeometry(1, 0.035, 0.55);
+    midBar.translate(0, 0.08, 0);
+    railParts.push(midBar);
+    const balusterCount = 11;
+    for (let k = 0; k < balusterCount; k++) {
+      const u = k / (balusterCount - 1) - 0.5;
+      const isEnd = k === 0 || k === balusterCount - 1;
+      const post = new THREE.BoxGeometry(isEnd ? 0.022 : 0.011, 0.92, isEnd ? 0.85 : 0.52);
+      post.translate(u * 0.975, 0, 0);
+      railParts.push(post);
+    }
+    const balconyRail = mergeGeometries(railParts, false) ?? new THREE.BoxGeometry(1, 1, 1);
+    for (const rp of railParts) rp.dispose();
     const pitchedRoof = applyVerticalGradient(
       new THREE.ConeGeometry(1, 1, 4),
       '#d8c3b2',
@@ -241,6 +262,7 @@ export function Neighbourhood() {
       roundedTrim,
       roundedProp,
       roundedClean,
+      balconyRail,
       pitchedRoof,
       treeTrunk,
       treeFoliage,
@@ -963,6 +985,7 @@ export function Neighbourhood() {
       sharedGeos.roundedTrim.dispose();
       sharedGeos.roundedProp.dispose();
       sharedGeos.roundedClean.dispose();
+      sharedGeos.balconyRail.dispose();
       sharedGeos.pitchedRoof.dispose();
       sharedGeos.treeTrunk.dispose();
       sharedGeos.treeFoliage.dispose();
@@ -1084,7 +1107,7 @@ export function Neighbourhood() {
 
       <instancedMesh
         ref={balconyRailRef}
-        args={[sharedGeos.roundedClean, materials.metalDark, balconyBuildings.length]}
+        args={[sharedGeos.balconyRail, materials.metalDark, balconyBuildings.length]}
       />
 
       <instancedMesh
