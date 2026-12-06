@@ -1,0 +1,104 @@
+{
+  "clips": {
+    "air": {
+      "duration": 0.8,
+      "fps": 30,
+      "frames": 24,
+      "loop": true
+    },
+    "carry_idle": {
+      "duration": 2.4,
+      "fps": 30,
+      "frames": 72,
+      "loop": true
+    },
+    "glide": {
+      "duration": 1.6,
+      "fps": 30,
+      "frames": 48,
+      "loop": true
+    },
+    "idle": {
+      "duration": 2.4,
+      "fps": 30,
+      "frames": 72,
+      "loop": true
+    },
+    "jog": {
+      "contact_frames": {
+        "L": 0,
+        "R": 12
+      },
+      "duration": 0.8,
+      "fps": 30,
+      "frames": 24,
+      "loop": true,
+      "speed_mps": 1.75,
+      "stride_m": 1.3999
+    },
+    "jump_start": {
+      "duration": 0.4,
+      "fps": 30,
+      "frames": 12,
+      "loop": false
+    },
+    "land": {
+      "duration": 0.5333,
+      "fps": 30,
+      "frames": 16,
+      "loop": false
+    },
+    "run": {
+      "contact_frames": {
+        "L": 0,
+        "R": 9
+      },
+      "duration": 0.6,
+      "fps": 30,
+      "frames": 18,
+      "loop": true,
+      "speed_mps": 2.648,
+      "stride_m": 1.5886
+    },
+    "turn_lean": {
+      "contact_frames": {
+        "L": 0,
+        "R": 9
+      },
+      "duration": 0.6,
+      "fps": 30,
+      "frames": 18,
+      "loop": true,
+      "speed_mps": 2.648,
+      "stride_m": 1.5886
+    },
+    "walk": {
+      "contact_frames": {
+        "L": 0,
+        "R": 16
+      },
+      "duration": 1.0667,
+      "fps": 30,
+      "frames": 32,
+      "loop": true,
+      "speed_mps": 1.043,
+      "stride_m": 1.1123
+    }
+  },
+  "note": "In-place loops, 30 fps. stride_m = metres travelled per full cycle (two steps); speed_mps = stride_m / duration. turn_lean leans to the character's left; mirror for right turns.",
+  "variants": {
+    "female": {
+      "bytes": 1811748,
+      "file": "courier_female.glb",
+      "tris": 29834,
+      "wing_tris": 3584
+    },
+    "male": {
+      "bytes": 1742864,
+      "file": "courier_male.glb",
+      "tris": 27194,
+      "wing_tris": 3584
+    }
+  },
+  "version": 1
+}

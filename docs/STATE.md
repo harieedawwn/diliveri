@@ -33,6 +33,11 @@
   - Kiểm thử đơn vị: **58/58** bài test đạt (`devMode`, `mech`, `gravboots`, `van`, `twoWheeler`, `flight`, `cargo`, `progression`, `rules`, `collision`).
   - Hiệu năng & ổn định: `43–94` lệnh vẽ qua các khu vực (Quận Ven Sông `81`, Đèo Đông `43`, Khu công nghiệp `62`, Tầng mái `78`, Dãy núi cao `94` — toàn bộ dưới ngưỡng `150` trên điện thoại) và `0` lỗi console qua kiểm thử trình duyệt thực.
 
+## Pipeline nhân vật 3D (P02 — xong)
+- `tools/blender/build_courier.py --variant female|male` (bpy headless) dựng từ code → `public/assets/characters/courier_{female,male}.glb` (< 2 MB, meshopt + WebP, 1 atlas 2048) + `clips.json` (10 clip, stride cho khóa chân).
+- Mesh `Courier` + mesh cánh riêng `Wings` (ẩn, bật khi lướt). Spec: `docs/spec/character.md`; preview: `docs/preview/char-*.png`.
+- Game **vẫn dùng `CourierRig` cũ** cho tới P04.
+
 ## Bảng cân bằng Tiến trình & Kinh tế (`src/config/progression.ts`)
 
 ### Quy tắc cộng Uy tín
