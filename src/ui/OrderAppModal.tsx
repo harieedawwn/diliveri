@@ -9,17 +9,14 @@ import type { CargoTagId } from '../game/types';
 function tagToneClass(tag: CargoTagId): string {
   switch (tag) {
     case 'temp_spike':
-      return 'bg-[#f4dfd4] text-[#8d3c26] border-[#dfb5a0]';
     case 'restless':
-      return 'bg-[#f2e2ce] text-[#7a4b21] border-[#d8be9e]';
-    case 'float_leak':
-      return 'bg-[#dde8ee] text-[#335464] border-[#b7ccd7]';
     case 'fragile':
-      return 'bg-[#ece4d8] text-[#594b40] border-[#d5c5b2]';
+      return '';
+    case 'float_leak':
     case 'keep_moving':
-      return 'bg-[#e7e6dc] text-[#4c4d39] border-[#cbc9b6]';
+      return 'dl-stamp-ok';
     case 'weight_shift':
-      return 'bg-[#e4dfd9] text-[#454140] border-[#c8c0b8]';
+      return 'dl-stamp-ink';
   }
 }
 
@@ -47,7 +44,7 @@ export function OrderAppModal() {
       initial={{ opacity: 0 }}
       animate={{ opacity: 1, transition: { duration: 0.2, ease: [0.23, 1, 0.32, 1] } }}
       exit={{ opacity: 0, transition: { duration: 0.15, ease: [0.23, 1, 0.32, 1] } }}
-      className="fixed inset-0 z-30 flex items-center justify-center p-2 sm:p-5 bg-[#241e1b]/50"
+      className="fixed inset-0 z-30 flex items-center justify-center p-2 sm:p-5 dl-scrim"
       onClick={closeOrderApp}
     >
       <motion.div
@@ -55,28 +52,18 @@ export function OrderAppModal() {
         aria-modal="true"
         aria-label={VI.hud.orderAppTitle}
         initial={{ opacity: 0, scale: 0.96, y: 10 }}
-        animate={{
-          opacity: 1,
-          scale: 1,
-          y: 0,
-          transition: { duration: 0.22, ease: [0.23, 1, 0.32, 1] },
-        }}
-        exit={{
-          opacity: 0,
-          scale: 0.96,
-          y: 6,
-          transition: { duration: 0.17, ease: [0.23, 1, 0.32, 1] },
-        }}
+        animate={{ opacity: 1, scale: 1, y: 0, transition: { duration: 0.22, ease: [0.23, 1, 0.32, 1] } }}
+        exit={{ opacity: 0, scale: 0.96, y: 6, transition: { duration: 0.17, ease: [0.23, 1, 0.32, 1] } }}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-[740px] max-h-[94dvh] flex flex-col rounded-2xl bg-[#f7f1e6] border-2 border-[#d6c8b6] shadow-xl overflow-hidden"
+        className="relative w-full max-w-[780px] max-h-[calc(100dvh-12px)] flex flex-col dl-metal border-[6px] border-kraft-dk"
       >
-        {/* Top bar */}
-        <div className="flex items-center justify-between px-4 py-2.5 sm:py-3 bg-[#ece2d2] border-b border-[#d6c8b6] shrink-0">
-          <div>
-            <h2 className="text-sm sm:text-base font-bold text-[#2c2a2e] leading-tight">
+        {/* Header plate */}
+        <div className="relative flex items-center justify-center px-14 pt-2.5 pb-1 shrink-0">
+          <div className="text-center min-w-0">
+            <h2 className="dl-head text-paper text-[clamp(20px,4.4vh,30px)]">
               {VI.brand} · {VI.hud.orderAppTitle}
             </h2>
-            <p className="text-[11px] sm:text-xs text-[#635b55] mt-0.5">
+            <p className="text-[12px] text-paper/70 mt-0.5 truncate">
               {activeRun ? VI.hud.activeOrderLocked : VI.hud.orderAppSub}
             </p>
           </div>
@@ -84,14 +71,14 @@ export function OrderAppModal() {
             type="button"
             onClick={closeOrderApp}
             aria-label={VI.buttons.close}
-            className="w-[44px] h-[44px] rounded-xl bg-[#f7f1e6] hover:bg-[#fdf9f2] active:scale-[0.97] border border-[#d6c8b6] flex items-center justify-center text-[#2c2a2e] cursor-pointer transition-transform duration-150"
+            className="dl-btn dl-metal-key absolute right-2 top-2 w-[44px] flex items-center justify-center"
           >
             <X className="w-5 h-5" aria-hidden="true" />
           </button>
         </div>
 
-        {/* Order cards (2-column grid for fast scanning on both 800x360 landscape and desktop) */}
-        <div className="p-2.5 sm:p-3.5 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        {/* Pinned tickets */}
+        <div className="px-3 pt-3 pb-2 sm:px-5 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-4">
           {offeredOrders.map((order) => {
             const selected = selectedOrderIds.includes(order.id);
             const atCap = !selected && selectedCount >= maxSlots;
@@ -105,57 +92,46 @@ export function OrderAppModal() {
                 disabled={disabled}
                 onClick={() => toggleSelectOrder(order.id)}
                 data-special={order.isSpecial ? '1' : undefined}
-                className={`text-left flex flex-col justify-between rounded-xl p-3 border-2 transition-transform duration-150 active:scale-[0.98] cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${
-                  selected
-                    ? 'bg-[#fdf9f2] border-[#2c2a2e] shadow-sm'
-                    : order.isSpecial
-                      ? 'bg-[#fcf4ea] border-[#d98a64] hover:border-[#c96f4a]'
-                      : 'bg-[#fdf9f2] border-[#dfd2c0] hover:border-[#b9a996]'
+                className={`dl-ticket ${order.isSpecial ? 'dl-ticket-note' : ''} text-left flex flex-col justify-between px-3.5 pt-5 pb-2.5 dl-press cursor-pointer disabled:opacity-55 disabled:cursor-not-allowed ${
+                  selected ? 'shadow-[inset_0_0_0_3px_var(--color-stamp)] -rotate-[0.6deg]' : 'hover:-translate-y-0.5'
                 }`}
               >
                 <div>
                   {(order.isSpecial || order.mechOnly) && (
-                    <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-wide mb-0.5">
-                      {order.isSpecial && (
-                        <span className="text-[#9a462b]">{VI.hud.specialBadge}</span>
-                      )}
-                      {order.mechOnly && (
-                        <span className="text-[#4c5b63]">{VI.hud.mechOnlyBadge}</span>
-                      )}
+                    <div className="flex items-center gap-2 -mx-1.5 mb-1.5 px-1.5 py-0.5 bg-stamp text-paper-hi font-display font-bold uppercase tracking-[0.08em] text-[13px] justify-center">
+                      {order.isSpecial && <span>{VI.hud.specialBadge}</span>}
+                      {order.mechOnly && <span className={order.isSpecial ? 'opacity-80' : ''}>{VI.hud.mechOnlyBadge}</span>}
                     </div>
                   )}
                   <div className="flex items-start justify-between gap-2">
-                    <h3 className="text-sm font-bold text-[#2c2a2e] leading-snug">
-                      {order.itemName}
-                    </h3>
+                    <h3 className="dl-head text-[clamp(19px,3.6vh,24px)] leading-tight">{order.itemName}</h3>
                     <span
-                      className={`w-5 h-5 rounded-md border flex items-center justify-center shrink-0 mt-0.5 ${
-                        selected
-                          ? 'bg-[#2c2a2e] border-[#2c2a2e] text-[#fdf9f2]'
-                          : 'bg-[#f7f1e6] border-[#c8b9a5] text-transparent'
+                      className={`w-6 h-6 rounded-xs border-2 flex items-center justify-center shrink-0 ${
+                        selected ? 'bg-stamp border-stamp text-paper-hi' : 'border-ink-3 text-transparent'
                       }`}
                       aria-hidden="true"
                     >
-                      <Check className="w-3.5 h-3.5" />
+                      <Check className="w-4 h-4" strokeWidth={3} />
                     </span>
                   </div>
 
-                  <div className="flex items-center justify-between gap-2 text-[11px] text-[#635b55] mt-0.5">
+                  <div className="flex items-center justify-between gap-2 text-[11px] text-ink-2 mt-0.5">
                     <span className="truncate">
                       {order.destinationName} · {order.destinationAddress}
                     </span>
-                    <span className="tabular-nums shrink-0 font-medium">
+                    <span className="font-mono tabular-nums shrink-0">
                       {order.weightKg.toFixed(1)} {VI.hud.weightUnit}
                     </span>
                   </div>
 
                   {order.tags.length > 0 && (
-                    <div className="flex flex-wrap gap-1.5 mt-2">
-                      {order.tags.map((tagId) => (
+                    <div className="flex flex-wrap gap-2 mt-2 pl-0.5">
+                      {order.tags.map((tagId, i) => (
                         <span
                           key={tagId}
                           title={VI.cargoTags[tagId].note}
-                          className={`inline-block px-2 py-0.5 rounded-md border text-[11px] font-semibold leading-tight ${tagToneClass(tagId)}`}
+                          className={`dl-stamp text-[14px] ${tagToneClass(tagId)}`}
+                          style={{ transform: `rotate(${i % 2 ? 3 : -4}deg)` }}
                         >
                           {VI.cargoTags[tagId].label}
                         </span>
@@ -163,18 +139,13 @@ export function OrderAppModal() {
                     </div>
                   )}
 
-                  <p className="text-xs text-[#3f3a38] leading-snug mt-2">
-                    “{order.customerNote}”
-                  </p>
+                  <p className="text-[12px] text-ink-2 leading-snug mt-2 italic">“{order.customerNote}”</p>
                 </div>
 
-                <div className="mt-2.5 pt-2 border-t border-[#e7dccb] flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 text-xs tabular-nums">
-                  <span className="font-bold text-[#2c2a2e] text-sm">
-                    {formatMoney(order.basePay)}
-                  </span>
-                  <div className="flex flex-wrap items-center gap-x-2 text-[11px] font-medium text-[#635b55]">
+                <div className="mt-2 pt-1.5 dl-dash flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 tabular-nums">
+                  <div className="flex flex-wrap items-center gap-x-2 text-[11px] text-ink-2">
                     {typeof order.timeLimitSec === 'number' && typeof order.timeBonus === 'number' && (
-                      <span className="text-[#8d3c26] font-semibold">
+                      <span className="text-stamp-ink font-semibold">
                         {order.timeLimitSec}s · +{formatMoney(order.timeBonus)}
                       </span>
                     )}
@@ -182,24 +153,27 @@ export function OrderAppModal() {
                       {VI.result.intactBonus}: +{formatMoney(order.intactBonus)}
                     </span>
                   </div>
+                  <span className="font-mono font-bold text-ink text-[clamp(16px,3.2vh,20px)] underline decoration-2 underline-offset-4">
+                    {formatMoney(order.basePay)}
+                  </span>
                 </div>
               </button>
             );
           })}
         </div>
 
-        {/* Sticky action bar: selection counter + combo bonus preview + coral "Xếp lên khoang" */}
-        <div className="px-4 py-2.5 bg-[#ece2d2] border-t border-[#d6c8b6] flex items-center justify-between gap-3 shrink-0">
-          <div className="text-xs text-[#2c2a2e] flex flex-wrap items-center gap-x-3 gap-y-0.5 tabular-nums">
-            <span className="font-semibold">
-              {VI.hud.selectedCount}: {selectedCount}/{maxSlots}
+        {/* Footer: tape label counter + stamped "Xếp lên khoang" */}
+        <div className="px-3 sm:px-5 pt-1 pb-3 flex items-center justify-between gap-3 shrink-0">
+          <div className="dl-paper -rotate-1 px-3 py-1.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 tabular-nums">
+            <span className="font-display font-bold uppercase tracking-[0.06em] text-[15px]">
+              {VI.hud.selectedCount} {selectedCount}/{maxSlots}
             </span>
             {comboPreview > 0 ? (
-              <span className="font-semibold text-[#8d3c26]">
+              <span className="text-[12px] font-semibold text-stamp-ink">
                 {VI.result.comboBonus}: +{formatMoney(comboPreview)}
               </span>
             ) : (
-              <span className="text-[#635b55]">
+              <span className="text-[12px] text-ink-2">
                 {VI.hud.maxSlotsPrefix} {maxSlots} {VI.hud.maxSlotsSuffix}
               </span>
             )}
@@ -209,7 +183,7 @@ export function OrderAppModal() {
             type="button"
             disabled={Boolean(activeRun) || selectedCount === 0}
             onClick={openPacking}
-            className="min-h-[44px] px-4 sm:px-5 rounded-xl bg-[#df6b4e] hover:bg-[#ce5a3e] disabled:bg-[#d2c7b7] disabled:text-[#756c64] active:scale-[0.97] text-[#fdf9f2] text-xs sm:text-sm font-semibold transition-transform duration-150 cursor-pointer disabled:cursor-not-allowed whitespace-nowrap shrink-0"
+            className="dl-btn dl-btn-primary min-h-[48px] px-5 sm:px-7 text-[clamp(17px,3.6vh,24px)] whitespace-nowrap shrink-0"
           >
             {VI.buttons.loadCargo}
           </button>

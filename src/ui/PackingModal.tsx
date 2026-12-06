@@ -256,7 +256,7 @@ export function PackingModal() {
       initial={{ opacity: 0 }}
       animate={{ opacity: 1, transition: { duration: 0.18, ease: [0.23, 1, 0.32, 1] } }}
       exit={{ opacity: 0, transition: { duration: 0.14, ease: [0.23, 1, 0.32, 1] } }}
-      className="fixed inset-0 z-30 flex items-center justify-center p-1.5 sm:p-3 bg-[#241e1b]/55"
+      className="fixed inset-0 z-30 flex items-center justify-center p-1.5 sm:p-3 dl-scrim"
       onClick={closePacking}
     >
       <motion.div
@@ -277,41 +277,41 @@ export function PackingModal() {
           transition: { duration: 0.15, ease: [0.23, 1, 0.32, 1] },
         }}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-[760px] max-h-[97dvh] flex flex-col rounded-2xl bg-[#f7f1e6] border-2 border-[#d6c8b6] shadow-xl overflow-hidden text-[#2c2a2e]"
+        className="w-full max-w-[860px] max-h-[calc(100dvh-8px)] flex flex-col dl-kraft overflow-hidden text-ink"
       >
         {/* Compact Header (fits 800x360 cleanly) */}
-        <div className="flex items-center justify-between px-3 py-1.5 sm:py-2 bg-[#ece2d2] border-b border-[#d6c8b6] shrink-0">
+        <div className="flex items-center justify-between px-2.5 pt-2 pb-1 shrink-0">
           <div className="flex items-center gap-2 min-w-0">
             <button
               type="button"
               onClick={closePackingToOrders}
               aria-label={VI.buttons.back}
-              className="w-[44px] h-[44px] rounded-xl bg-[#f7f1e6] hover:bg-[#fdf9f2] active:scale-[0.97] border border-[#d6c8b6] flex items-center justify-center text-[#2c2a2e] cursor-pointer shrink-0"
+              className="dl-btn dl-metal-key w-[44px] h-[44px] flex items-center justify-center shrink-0"
             >
               <ArrowLeft className="w-4 h-4" aria-hidden="true" />
             </button>
-            <div className="min-w-0">
-              <h2 className="text-sm sm:text-base font-bold leading-tight truncate">
+            <div className="min-w-0 dl-paper -rotate-1 px-3 py-1">
+              <h2 className="dl-head text-[clamp(20px,4.6vh,30px)] truncate">
                 {VI.packing.title}
               </h2>
-              <p className="text-[11px] text-[#635b55] truncate">{VI.packing.subtitle}</p>
+              <p className="text-[11px] text-ink-2 truncate hidden sm:block">{VI.packing.subtitle}</p>
             </div>
           </div>
           <button
             type="button"
             onClick={closePacking}
             aria-label={VI.buttons.close}
-            className="w-[44px] h-[44px] rounded-xl bg-[#f7f1e6] hover:bg-[#fdf9f2] active:scale-[0.97] border border-[#d6c8b6] flex items-center justify-center text-[#2c2a2e] cursor-pointer shrink-0"
+            className="dl-btn dl-metal-key w-[44px] h-[44px] flex items-center justify-center shrink-0"
           >
             <X className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
 
         {/* Main 2-column Packing Body — zero vertical clipping at 800x360 */}
-        <div className="px-2.5 py-2 sm:p-3 overflow-y-auto grid grid-cols-12 gap-2.5 items-start">
+        <div className="px-2.5 py-1.5 sm:px-3 overflow-y-auto grid grid-cols-12 gap-3 items-start">
           {/* Left: Dynamic 4-8 Slot Carrying Grid (wider for 4x2 van cargo bay) */}
-          <div className={`${gridCols === 4 ? 'col-span-7' : 'col-span-6'} flex flex-col gap-1.5`}>
-            <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-[#635b55]">
+          <div className={`${gridCols === 4 ? 'col-span-7' : 'col-span-6'} order-2 flex flex-col gap-1.5 dl-metal p-2.5 sm:p-3`}>
+            <div className="flex items-center justify-between gap-2 font-display font-semibold uppercase tracking-[0.06em] text-[13px] text-paper/85">
               <span className="truncate">
                 {hasVan ? VI.packing.vanBayTitle : VI.packing.gridTitlePrefix} ({slotCount} ô)
               </span>
@@ -322,10 +322,10 @@ export function PackingModal() {
                     data-testid="van-latch-toggle"
                     onClick={toggleVanLatch}
                     title={VI.packing.latchHint}
-                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[10px] font-semibold cursor-pointer active:scale-[0.97] transition-colors ${
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-xs border text-[10px] font-semibold cursor-pointer dl-press transition-colors ${
                       vanLatchLocked
-                        ? 'bg-[#e7f0e6] border-[#adc4ae] text-[#2e5238]'
-                        : 'bg-[#faece4] border-[#dfb5a0] text-[#8d3c26]'
+                        ? 'bg-ok-tint border-ok-rule text-metal-2'
+                        : 'bg-stamp-tint border-stamp-rule text-stamp-ink'
                     }`}
                   >
                     {vanLatchLocked ? (
@@ -363,15 +363,15 @@ export function PackingModal() {
                 const order = slot?.kind === 'order' ? ordersById[slot.orderId] : null;
                 const gear = slot?.kind === 'gear' ? getGearDef(slot.gearId) : null;
 
-                let borderClass = 'border-[#d6c8b6] bg-[#fdf9f2]';
+                let borderClass = 'border-transparent';
                 if (isHovered) {
-                  borderClass = 'border-[#df6b4e] bg-[#f9ebe3]';
+                  borderClass = 'border-stamp bg-stamp-tint';
                 } else if (isSelectedSlot) {
-                  borderClass = 'border-[#2c2a2e] bg-[#fdf9f2]';
+                  borderClass = 'border-ink';
                 } else if (isHeated && order) {
-                  borderClass = 'border-[#c95c3c] bg-[#faece4]';
+                  borderClass = 'border-stamp bg-stamp-tint';
                 } else if (isShielded && slot) {
-                  borderClass = 'border-[#7c9984] bg-[#f3f7f2]';
+                  borderClass = 'border-ok';
                 }
 
                 if (!slot) {
@@ -384,18 +384,18 @@ export function PackingModal() {
                       onClick={() => handleEmptySlotTap(index)}
                       className={`${
                         gridCols === 4 ? 'h-[72px] md:h-[88px]' : 'h-[78px] md:h-[96px]'
-                      } rounded-xl border-2 border-dashed p-1.5 flex flex-col items-center justify-center text-center transition-colors cursor-pointer ${
+                      } rounded-tag border-2 border-dashed p-1.5 flex flex-col items-center justify-center text-center transition-colors cursor-pointer ${
                         isHovered
-                          ? 'border-[#df6b4e] bg-[#f9ebe3]'
+                          ? 'border-stamp bg-stamp/25'
                           : selectedSource
-                            ? 'border-[#2c2a2e] bg-[#fdf9f2]'
-                            : 'border-[#cbbca8] bg-[#f2e9da]'
-                      }`}
+                            ? 'border-paper/70 bg-metal-2'
+                            : 'border-metal-3 bg-metal-2'
+                      } shadow-[inset_0_3px_8px_rgb(0_0_0/0.55)]`}
                     >
-                      <span className="text-[10px] font-semibold text-[#756b63]">
+                      <span className="font-mono text-[10px] text-metal-hi">
                         {slotLabel}
                       </span>
-                      <span className="text-[10px] sm:text-[11px] text-[#8a7f74] mt-0.5">
+                      <span className="text-[10px] sm:text-[11px] text-paper/60 mt-0.5">
                         {selectedSource ? VI.packing.tapToPlace : VI.packing.emptySlot}
                       </span>
                     </button>
@@ -419,28 +419,28 @@ export function PackingModal() {
                     onPointerCancel={endPointerDrag}
                     className={`relative ${
                       gridCols === 4 ? 'h-[72px] md:h-[88px]' : 'h-[78px] md:h-[96px]'
-                    } rounded-xl border-2 px-1.5 sm:px-2 py-1.5 flex flex-col justify-between select-none cursor-grab active:cursor-grabbing ${borderClass}`}
+                    } dl-paper border-2 px-1.5 sm:px-2 py-1.5 flex flex-col justify-between select-none cursor-grab active:cursor-grabbing ${borderClass}`}
                   >
                     <div className="flex items-center justify-between gap-1">
-                      <span className="text-[10px] font-semibold text-[#756b63] leading-none">
+                      <span className="font-mono text-[10px] text-ink-3 leading-none">
                         {slotLabel}
                       </span>
                       <div className="flex items-center gap-1">
                         {isHeated && order && (
                           <Flame
-                            className="w-3.5 h-3.5 text-[#c95c3c]"
+                            className="w-3.5 h-3.5 text-stamp"
                             aria-label={VI.packing.heatWarning}
                           />
                         )}
                         {isShielded && (
                           <Shield
-                            className="w-3.5 h-3.5 text-[#4e7a5b]"
+                            className="w-3.5 h-3.5 text-ok"
                             aria-label={VI.packing.heatShielded}
                           />
                         )}
                         {order?.tags.includes('float_leak') && !gridAnalysis.hasAnchorStrap && (
                           <Wind
-                            className="w-3.5 h-3.5 text-[#3b6a7c]"
+                            className="w-3.5 h-3.5 text-ok"
                             aria-label={VI.cargoTags.float_leak.label}
                           />
                         )}
@@ -452,7 +452,7 @@ export function PackingModal() {
                             removeFromSlot(index);
                           }}
                           aria-label={`${VI.buttons.clearSlot} ${dragLabel}`}
-                          className="w-5 h-5 rounded-md bg-[#ece2d2] hover:bg-[#dfd2c0] flex items-center justify-center text-[#594e46] cursor-pointer"
+                          className="w-5 h-5 rounded-xs bg-paper-lo hover:bg-rule flex items-center justify-center text-ink-2 cursor-pointer"
                         >
                           <Trash2 className="w-3 h-3" aria-hidden="true" />
                         </button>
@@ -461,14 +461,14 @@ export function PackingModal() {
 
                     {order ? (
                       <div>
-                        <div className="text-[11px] sm:text-xs font-bold text-[#2c2a2e] leading-tight truncate">
+                        <div className="font-display font-bold uppercase text-[13px] sm:text-[15px] text-ink leading-tight truncate">
                           {order.itemName}
                         </div>
                         <div className="flex flex-wrap gap-1 mt-1">
                           {order.tags.map((t) => (
                             <span
                               key={t}
-                              className="px-1.5 py-0.5 rounded bg-[#ece2d2] text-[#453e3a] text-[9px] sm:text-[10px] font-semibold leading-none"
+                              className="dl-stamp text-[10px] sm:text-[11px] border-[1.5px]"
                             >
                               {VI.cargoTags[t].label}
                             </span>
@@ -477,10 +477,10 @@ export function PackingModal() {
                       </div>
                     ) : gear ? (
                       <div>
-                        <div className="text-[11px] sm:text-xs font-bold text-[#2c2a2e] leading-tight truncate">
+                        <div className="font-display font-bold uppercase text-[13px] sm:text-[15px] text-ink leading-tight truncate">
                           {gear.name}
                         </div>
-                        <div className="text-[9px] sm:text-[10px] text-[#635b55] leading-snug line-clamp-2 mt-0.5">
+                        <div className="text-[9px] sm:text-[10px] text-ink-2 leading-snug line-clamp-2 mt-0.5">
                           {gear.effect}
                         </div>
                       </div>
@@ -492,10 +492,10 @@ export function PackingModal() {
           </div>
 
           {/* Right: Unpacked Parcels + Gear Bench */}
-          <div className={`${gridCols === 4 ? 'col-span-5' : 'col-span-6'} flex flex-col gap-1.5`}>
+          <div className={`${gridCols === 4 ? 'col-span-5' : 'col-span-6'} order-1 flex flex-col gap-2 dl-paper p-2.5 pt-3 border-l-[10px] border-dotted border-paper-lo`}>
             {unpackedOrders.length > 0 && (
               <div>
-                <div className="text-[11px] font-semibold text-[#8d3c26] mb-1">
+                <div className="dl-label text-stamp-ink mb-1">
                   {VI.packing.trayTitle} ({unpackedOrders.length})
                 </div>
                 <div className="grid grid-cols-2 gap-1.5">
@@ -518,20 +518,20 @@ export function PackingModal() {
                         onPointerMove={movePointerDrag}
                         onPointerUp={endPointerDrag}
                         onPointerCancel={endPointerDrag}
-                        className={`text-left px-2 py-1.5 rounded-xl border-2 cursor-grab active:cursor-grabbing ${
+                        className={`dl-ticket text-left px-2 pt-4 pb-1.5 border-2 cursor-grab active:cursor-grabbing ${
                           isSel
-                            ? 'bg-[#fdf9f2] border-[#2c2a2e]'
-                            : 'bg-[#fdf9f2] border-[#dfd2c0] hover:border-[#b9a996]'
+                            ? 'border-stamp'
+                            : 'border-transparent hover:border-rule-dk'
                         }`}
                       >
-                        <div className="text-[11px] font-bold text-[#2c2a2e] truncate">
+                        <div className="font-display font-bold uppercase text-[15px] text-ink truncate">
                           {order.itemName}
                         </div>
                         <div className="flex flex-wrap gap-1 mt-0.5">
                           {order.tags.map((t) => (
                             <span
                               key={t}
-                              className="px-1 py-0.5 rounded bg-[#ece2d2] text-[#453e3a] text-[9px] font-semibold leading-none"
+                              className="dl-stamp text-[10px] border-[1.5px]"
                             >
                               {VI.cargoTags[t].label}
                             </span>
@@ -545,7 +545,7 @@ export function PackingModal() {
             )}
 
             <div>
-              <div className="text-[11px] font-semibold text-[#635b55] mb-1">
+              <div className="dl-label mb-1 pt-2 dl-dash">
                 {VI.packing.gearTitle}
               </div>
               <div className="grid grid-cols-2 gap-1.5">
@@ -569,16 +569,16 @@ export function PackingModal() {
                       onPointerMove={movePointerDrag}
                       onPointerUp={endPointerDrag}
                       onPointerCancel={endPointerDrag}
-                      className={`text-left h-[78px] md:h-[96px] px-2 py-1.5 rounded-xl border-2 flex flex-col justify-between cursor-grab active:cursor-grabbing transition-colors ${
+                      className={`dl-ticket text-left h-[78px] md:h-[96px] px-2 pt-4 pb-1.5 border-2 flex flex-col justify-between cursor-grab active:cursor-grabbing transition-colors ${
                         isSel
-                          ? 'bg-[#fdf9f2] border-[#2c2a2e]'
-                          : 'bg-[#fdf9f2] border-[#dfd2c0] hover:border-[#b9a996]'
+                          ? 'border-stamp'
+                          : 'border-transparent hover:border-rule-dk'
                       }`}
                     >
-                      <span className="text-[11px] sm:text-xs font-bold text-[#2c2a2e] leading-tight">
+                      <span className="font-display font-bold uppercase text-[13px] sm:text-[15px] text-ink leading-tight">
                         {gear.name}
                       </span>
-                      <span className="text-[9px] sm:text-[10px] text-[#635b55] leading-snug line-clamp-2">
+                      <span className="text-[9px] sm:text-[10px] text-ink-2 leading-snug line-clamp-2">
                         {gear.effect}
                       </span>
                     </button>
@@ -590,9 +590,9 @@ export function PackingModal() {
         </div>
 
         {/* Sticky Footer: Live Adjacency Status + Coral Primary "Xuất phát" */}
-        <div className="px-3 py-1.5 sm:py-2 bg-[#ece2d2] border-t border-[#d6c8b6] flex items-center justify-between gap-2 shrink-0">
+        <div className="px-3 py-2 flex items-center justify-between gap-2 shrink-0">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="text-[11px] font-semibold text-[#2c2a2e] shrink-0">
+            <span className="dl-paper px-2 py-1 font-display font-semibold uppercase tracking-[0.05em] text-[13px] shrink-0">
               {allOrdersPacked
                 ? `${selectedOrderIds.length} ${VI.result.stopsCompleted}`
                 : VI.packing.allPackedHint}
@@ -600,10 +600,10 @@ export function PackingModal() {
             {primaryNote && (
               <span
                 data-testid="packing-interaction-note"
-                className={`px-2 py-0.5 rounded-md text-[11px] font-medium border truncate ${
+                className={`px-2 py-0.5 rounded-xs text-[11px] font-medium border truncate ${
                   primaryNote.tone === 'warn'
-                    ? 'bg-[#faece4] border-[#dfb5a0] text-[#8d3c26]'
-                    : 'bg-[#edf3ec] border-[#bfd3c2] text-[#355a41]'
+                    ? 'bg-stamp-tint border-stamp-rule text-stamp-ink'
+                    : 'bg-paper-hi border-ok-rule text-ok'
                 }`}
               >
                 {primaryNote.text}
@@ -614,7 +614,7 @@ export function PackingModal() {
             type="button"
             disabled={!allOrdersPacked}
             onClick={departWithRun}
-            className="min-h-[44px] px-5 rounded-xl bg-[#df6b4e] hover:bg-[#ce5a3e] disabled:bg-[#d2c7b7] disabled:text-[#756c64] active:scale-[0.97] text-[#fdf9f2] text-xs sm:text-sm font-semibold transition-transform duration-150 cursor-pointer disabled:cursor-not-allowed whitespace-nowrap shrink-0"
+            className="dl-btn dl-btn-primary min-h-[48px] px-6 text-[clamp(18px,4vh,26px)] -rotate-1 whitespace-nowrap shrink-0"
           >
             {VI.buttons.depart}
           </button>
@@ -627,7 +627,7 @@ export function PackingModal() {
           style={{
             transform: `translate3d(${drag.x - 56}px, ${drag.y - 24}px, 0)`,
           }}
-          className="fixed top-0 left-0 z-50 pointer-events-none px-3 py-1.5 rounded-xl bg-[#2c2a2e] text-[#fdf9f2] text-xs font-semibold shadow-lg"
+          className="fixed top-0 left-0 z-50 pointer-events-none px-3 py-1.5 dl-paper font-display font-bold uppercase text-[15px] shadow-lift rotate-2"
         >
           {drag.label}
         </div>

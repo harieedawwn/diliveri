@@ -25,7 +25,7 @@ export function ResultModal() {
       initial={{ opacity: 0 }}
       animate={{ opacity: 1, transition: { duration: 0.18, ease: [0.23, 1, 0.32, 1] } }}
       exit={{ opacity: 0, transition: { duration: 0.14, ease: [0.23, 1, 0.32, 1] } }}
-      className="fixed inset-0 z-30 flex items-center justify-center p-4 bg-[#241e1b]/50"
+      className="fixed inset-0 z-30 flex items-center justify-center p-2 dl-scrim"
     >
       <motion.div
         role="dialog"
@@ -44,107 +44,86 @@ export function ResultModal() {
           y: 6,
           transition: { duration: 0.17, ease: [0.23, 1, 0.32, 1] },
         }}
-        className="w-full max-w-[400px] max-h-[92dvh] overflow-y-auto rounded-2xl bg-[#f7f1e6] border-2 border-[#d6c8b6] shadow-xl p-5 text-[#2c2a2e]"
+        className="w-full max-w-[420px] [@media(max-height:430px)]:max-w-[560px] max-h-[calc(100dvh-16px)] overflow-y-auto dl-paper bg-paper-lo rounded-plate px-4 pt-2 pb-4"
       >
-        <div className="text-xs font-medium text-[#635b55]">
-          {isMulti ? VI.result.multiTitle : VI.result.title}
-        </div>
-        <h2 className="text-xl font-bold text-[#2c2a2e] mt-0.5">
-          {isMulti
-            ? `${result.items.length} ${VI.result.stopsCompleted}`
-            : result.order.itemName}
-        </h2>
-        <p className="text-xs text-[#635b55] mt-0.5">
-          {isMulti
-            ? result.wasIntact
-              ? VI.warnings.parcelIntact
-              : VI.warnings.parcelCracked
-            : `${result.order.destinationName} · ${
-                result.wasIntact ? VI.warnings.parcelIntact : VI.warnings.parcelCracked
-              }`}
-        </p>
-
-        {/* Compact per-parcel breakdown for multi-order runs */}
-        {isMulti && (
-          <div className="mt-3 space-y-1.5 rounded-xl bg-[#fdf9f2] border border-[#e3d7c6] p-2.5 text-xs">
-            {result.items.map((line) => (
-              <div
-                key={line.order.id}
-                className="flex items-center justify-between gap-2 tabular-nums"
-              >
-                <span className="truncate font-medium text-[#2c2a2e]">
-                  {line.order.itemName}
-                </span>
-                <span className="text-[#635b55] shrink-0">{line.integrity}%</span>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {/* Exact bible breakdown: Độ nguyên vẹn, Tiền công, Thưởng giữ nguyên, Thưởng ghép đơn, Uy tín */}
-        <div className="mt-4 space-y-2.5 text-sm border-y border-[#dfd2c0] py-3.5 tabular-nums">
-          <div className="flex items-center justify-between">
-            <span className="text-[#635b55]">{VI.result.integrity}</span>
-            <span className="font-semibold text-[#2c2a2e]">{result.integrity}%</span>
-          </div>
-          <div className="flex items-center justify-between">
-            <span className="text-[#635b55]">{VI.result.basePay}</span>
-            <span className="font-semibold text-[#2c2a2e]">{formatMoney(result.basePay)}</span>
-          </div>
-          <div className="flex items-center justify-between">
-            <span className="text-[#635b55]">{VI.result.intactBonus}</span>
-            <span className="font-semibold text-[#2c2a2e]">
-              {result.intactBonus > 0 ? `+${formatMoney(result.intactBonus)}` : formatMoney(0)}
+        <div className="font-display font-bold text-[22px] text-center text-ink-3/70 leading-tight [@media(max-height:430px)]:hidden">{VI.brand}</div>
+        <div className="dl-receipt px-5 pt-5 pb-5 mt-1 [@media(max-height:430px)]:pt-3 [@media(max-height:430px)]:pb-3 [@media(max-height:430px)]:mt-2">
+          <div className="flex items-start justify-between gap-3">
+            <span className="dl-stamp text-[clamp(16px,3.4vh,22px)] mt-1 shrink-0">
+              {isMulti ? VI.result.multiTitle : VI.result.title}
             </span>
+            <div className="text-right min-w-0">
+              <h2 className="dl-head text-[clamp(22px,5vh,30px)]">
+                {isMulti ? `${result.items.length} ${VI.result.stopsCompleted}` : result.order.itemName}
+              </h2>
+              <p className="font-display font-semibold uppercase tracking-[0.06em] text-[13px] text-ink-2 mt-1">
+                {(result.wasIntact ? VI.warnings.parcelIntact : VI.warnings.parcelCracked)} · {result.integrity}%
+              </p>
+            </div>
           </div>
-          {(result.timeBonus > 0 || result.items.some((i) => typeof i.order.timeLimitSec === 'number')) && (
-            <div className="flex items-center justify-between">
-              <span className="text-[#635b55]">{VI.result.timeBonus}</span>
-              <span className="font-semibold text-[#2c2a2e]">
-                {result.timeBonus > 0 ? `+${formatMoney(result.timeBonus)}` : formatMoney(0)}
-              </span>
+          {!isMulti && (
+            <p className="text-[12px] text-ink-3 text-right mt-0.5 truncate [@media(max-height:430px)]:hidden">{result.order.destinationName}</p>
+          )}
+
+          {isMulti && (
+            <div className="mt-3 space-y-1 text-[13px]">
+              {result.items.map((line) => (
+                <div key={line.order.id} className="dl-leader text-ink-2 tabular-nums">
+                  <span className="truncate font-body">{line.order.itemName}</span>
+                  <span aria-hidden="true" />
+                  <span>{line.integrity}%</span>
+                </div>
+              ))}
             </div>
           )}
-          <div className="flex items-center justify-between">
-            <span className="text-[#635b55]">{VI.result.comboBonus}</span>
-            <span className="font-semibold text-[#2c2a2e]">
-              {result.comboBonus > 0 ? `+${formatMoney(result.comboBonus)}` : formatMoney(0)}
-            </span>
+
+          <div className="mt-3 pt-3 [@media(max-height:430px)]:mt-2 [@media(max-height:430px)]:pt-2 dl-dash space-y-[clamp(4px,1.2vh,10px)] text-[clamp(13px,2.4vh,16px)] tabular-nums text-ink">
+            <Row label={VI.result.basePay} value={formatMoney(result.basePay)} />
+            <Row label={VI.result.intactBonus} value={bonus(result.intactBonus)} />
+            {(result.timeBonus > 0 || result.items.some((i) => typeof i.order.timeLimitSec === 'number')) && (
+              <Row label={VI.result.timeBonus} value={bonus(result.timeBonus)} />
+            )}
+            {(isMulti || result.comboBonus > 0) && <Row label={VI.result.comboBonus} value={bonus(result.comboBonus)} />}
+            <Row label={VI.result.reputationGain} value={`+${result.reputationGain}`} />
           </div>
-          <div className="flex items-center justify-between">
-            <span className="text-[#635b55]">{VI.result.reputationGain}</span>
-            <span className="font-semibold text-[#3f6f4c]">+{result.reputationGain}</span>
+          <div className="mt-3 pt-3 [@media(max-height:430px)]:mt-2 [@media(max-height:430px)]:pt-2 dl-dash">
+            <div className="dl-leader font-bold text-[clamp(16px,3.2vh,21px)] tabular-nums">
+              <span className="uppercase">{VI.result.total}</span>
+              <span aria-hidden="true" />
+              <span>{formatMoney(result.totalPay)}</span>
+            </div>
           </div>
         </div>
 
-        <div className="flex items-baseline justify-between mt-3.5 mb-5 tabular-nums">
-          <span className="text-sm font-medium text-[#635b55]">{VI.result.total}</span>
-          <span className="text-xl font-bold text-[#2c2a2e]">
-            {formatMoney(result.totalPay)}
-          </span>
-        </div>
-
-        <div className={`flex items-center gap-2 ${canUpgradeNow ? 'flex-row' : 'flex-col'}`}>
+        <div className={`flex items-center gap-3 mt-4 [@media(max-height:430px)]:mt-2 ${canUpgradeNow ? 'flex-row' : 'flex-col'}`}>
           {canUpgradeNow && (
-            <button
-              type="button"
-              onClick={openUpgradeModal}
-              className="flex-1 min-h-[46px] px-4 py-2.5 rounded-xl bg-[#ece2d2] hover:bg-[#e3d6c2] active:scale-[0.97] border border-[#d6c8b6] text-[#2c2a2e] font-semibold text-sm transition-transform duration-150 cursor-pointer"
-            >
+            <button type="button" onClick={openUpgradeModal} className="dl-btn dl-btn-ghost flex-1 min-h-[48px] px-4 text-[19px]">
               {VI.buttons.upgrade}
             </button>
           )}
           <button
             type="button"
             onClick={nextTrip}
-            className={`${
-              canUpgradeNow ? 'flex-1' : 'w-full'
-            } min-h-[46px] px-4 py-2.5 rounded-xl bg-[#df6b4e] hover:bg-[#ce5a3e] active:scale-[0.97] text-[#fdf9f2] font-semibold text-sm transition-transform duration-150 cursor-pointer`}
+            className={`${canUpgradeNow ? 'flex-1' : 'w-full'} dl-btn dl-btn-primary min-h-[48px] px-4 text-[21px]`}
           >
             {VI.buttons.nextTrip}
           </button>
         </div>
       </motion.div>
     </motion.div>
+  );
+}
+
+function bonus(n: number) {
+  return n > 0 ? `+${formatMoney(n)}` : formatMoney(0);
+}
+
+function Row({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="dl-leader">
+      <span className="uppercase">{label}</span>
+      <span aria-hidden="true" />
+      <span>{value}</span>
+    </div>
   );
 }

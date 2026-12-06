@@ -65,9 +65,9 @@ export function DevModePanel() {
             e.currentTarget.blur();
             setExpanded(true);
           }}
-          className="min-h-[40px] px-3 rounded-xl bg-[#2c2a2e] hover:bg-[#3d3a40] active:scale-[0.97] border border-[#524b47] text-[#fdf9f2] text-xs font-bold shadow-md flex items-center gap-1.5 transition-transform duration-150 cursor-pointer"
+          className="dl-btn dl-metal min-h-[44px] px-3 text-[15px] flex items-center gap-1.5"
         >
-          <Wrench className="w-3.5 h-3.5 text-[#f09b7f]" aria-hidden="true" />
+          <Wrench className="w-3.5 h-3.5 text-stamp-tint" aria-hidden="true" />
           <span>{VI.devMode.shortBadge}</span>
           <ChevronDown className="w-3.5 h-3.5 opacity-80" aria-hidden="true" />
         </button>
@@ -79,14 +79,14 @@ export function DevModePanel() {
     <aside
       data-testid="dev-mode-panel"
       aria-label={VI.devMode.title}
-      className="fixed right-3 top-[66px] z-20 w-[280px] sm:w-[296px] max-h-[calc(100dvh-84px)] flex flex-col rounded-2xl bg-[#f7f1e6] border-2 border-[#cbbba7] shadow-lg text-[#2c2a2e] pointer-events-auto overflow-hidden"
+      className="fixed right-3 top-[66px] z-20 w-[288px] sm:w-[312px] max-h-[calc(100dvh-76px)] flex flex-col dl-metal border-[5px] p-2 pointer-events-auto overflow-hidden"
     >
       {/* Panel Header */}
-      <div className="flex items-center justify-between gap-2 px-3 py-1.5 bg-[#2c2a2e] text-[#fdf9f2] shrink-0">
+      <div className="flex items-center justify-between gap-2 px-3 py-1 dl-paper border-b-[3px] border-stamp shrink-0">
         <div className="flex items-center gap-1.5 min-w-0">
-          <Wrench className="w-3.5 h-3.5 text-[#f09b7f] shrink-0" aria-hidden="true" />
-          <span className="text-xs font-bold tracking-tight truncate">{VI.devMode.title}</span>
-          <span className="text-[10px] text-[#c8beb5] shrink-0">· F9</span>
+          <Wrench className="w-4 h-4 text-stamp shrink-0" aria-hidden="true" />
+          <span className="dl-head text-[22px] truncate">{VI.devMode.title}</span>
+          <span className="dl-key shrink-0">F9</span>
         </div>
         <div className="flex items-center gap-1 shrink-0">
           <button
@@ -98,7 +98,7 @@ export function DevModePanel() {
               e.currentTarget.blur();
               setExpanded(false);
             }}
-            className="w-7 h-7 rounded-lg bg-[#3e3b41] hover:bg-[#4e4a52] active:scale-[0.97] flex items-center justify-center text-[#fdf9f2] cursor-pointer"
+            className="dl-btn dl-metal-key w-[44px] h-[44px] flex items-center justify-center"
           >
             <ChevronUp className="w-4 h-4" aria-hidden="true" />
           </button>
@@ -106,10 +106,10 @@ export function DevModePanel() {
       </div>
 
       {/* Scrollable Body */}
-      <div className="p-2.5 space-y-2 overflow-y-auto text-[11px]">
+      <div className="mt-2 p-2.5 space-y-3 overflow-y-auto text-[11px] rounded-tag bg-metal border border-metal-3 shadow-[inset_0_2px_6px_rgb(0_0_0/0.6)]">
         {/* Section 1: Instant Switch Any Movement Tier */}
         <section>
-          <div className="text-[10px] font-bold uppercase tracking-wide text-[#6b625a] mb-1">
+          <div className="dl-head text-paper text-[17px] pb-1 mb-1.5 border-b border-metal-3">
             {VI.devMode.sectionTiers}
           </div>
           <div className="grid grid-cols-4 gap-1">
@@ -125,11 +125,10 @@ export function DevModePanel() {
                     e.currentTarget.blur();
                     devSetTier(tierId);
                   }}
-                  className={`min-h-[32px] px-1 py-1 rounded-lg text-[11px] font-semibold transition-transform duration-150 active:scale-[0.97] cursor-pointer truncate ${
-                    active
-                      ? 'bg-[#df6b4e] text-[#fdf9f2] shadow-xs'
-                      : 'bg-[#fdf9f2] hover:bg-[#ece2d2] border border-[#d6c8b6] text-[#2c2a2e]'
+                  className={`dl-btn dl-metal-key min-h-[44px] px-1 text-[13px] truncate ${
+                    active ? '' : ''
                   }`}
+                  aria-pressed={active}
                 >
                   {VI.devMode.tierShort[tierId]}
                 </button>
@@ -140,7 +139,7 @@ export function DevModePanel() {
 
         {/* Section 2: Sandbox Cheats */}
         <section>
-          <div className="text-[10px] font-bold uppercase tracking-wide text-[#6b625a] mb-1.5">
+          <div className="dl-head text-paper text-[17px] pb-1 mb-1.5 border-b border-metal-3">
             {VI.devMode.sectionCheats}
           </div>
           <div className="grid grid-cols-2 gap-1">
@@ -157,23 +156,24 @@ export function DevModePanel() {
                     e.currentTarget.blur();
                     toggleDevCheat(key);
                   }}
-                  className={`min-h-[36px] px-2 py-1.5 rounded-lg text-[11px] font-semibold flex items-center gap-1.5 text-left leading-tight transition-transform duration-150 active:scale-[0.97] cursor-pointer ${
-                    on
-                      ? 'bg-[#2c2a2e] text-[#fdf9f2]'
-                      : 'bg-[#fdf9f2] hover:bg-[#ece2d2] border border-[#d6c8b6] text-[#453f3a]'
+                  className={`min-h-[44px] px-1 font-display font-semibold uppercase tracking-[0.04em] text-[13px] flex items-center gap-1.5 text-left leading-tight cursor-pointer ${
+                    on ? 'text-stamp' : 'text-paper/85'
                   }`}
                 >
                   <Icon
-                    className={`w-3.5 h-3.5 shrink-0 ${on ? 'text-[#f09b7f]' : 'text-[#7b7168]'}`}
+                    className={`w-3.5 h-3.5 shrink-0 ${on ? 'text-stamp' : 'text-metal-hi'}`}
                     aria-hidden="true"
                   />
-                  <span className="truncate">{label}</span>
+                  <span className="truncate flex-1">{label}</span>
+                  <span aria-hidden="true" className={`relative w-[30px] h-[16px] rounded-full border border-metal-hi shrink-0 ${on ? 'bg-stamp' : 'bg-metal-2'}`}>
+                    <span className={`absolute top-[2px] w-[10px] h-[10px] rounded-full bg-paper ${on ? 'left-[16px]' : 'left-[2px]'}`} />
+                  </span>
                 </button>
               );
             })}
           </div>
           {devCheats.freeFly && (
-            <p className="mt-1.5 px-2 py-1 rounded-lg bg-[#ece2d2] text-[10px] text-[#4c453f] leading-snug">
+            <p className="mt-1.5 px-2 py-1 dl-paper text-[10px] text-ink-2 leading-snug">
               {VI.devMode.freeFlyHint}
             </p>
           )}
@@ -181,7 +181,7 @@ export function DevModePanel() {
 
         {/* Section 3: Instant Teleports */}
         <section>
-          <div className="text-[10px] font-bold uppercase tracking-wide text-[#6b625a] mb-1.5">
+          <div className="dl-head text-paper text-[17px] pb-1 mb-1.5 border-b border-metal-3">
             {VI.devMode.sectionTeleports}
           </div>
           <div className="grid grid-cols-2 gap-1">
@@ -195,9 +195,9 @@ export function DevModePanel() {
                   e.currentTarget.blur();
                   devTeleport(spot.id);
                 }}
-                className="min-h-[34px] px-2 py-1 rounded-lg bg-[#fdf9f2] hover:bg-[#ece2d2] active:scale-[0.97] border border-[#d6c8b6] text-[#2c2a2e] text-[11px] font-medium flex items-center gap-1.5 text-left transition-transform duration-150 cursor-pointer"
+                className="dl-btn dl-metal-key min-h-[44px] px-2 normal-case tracking-normal text-ink text-[11px] font-medium flex items-center gap-1.5 text-left transition-transform duration-150 cursor-pointer"
               >
-                <Compass className="w-3 h-3 text-[#7a6f65] shrink-0" aria-hidden="true" />
+                <Compass className="w-3 h-3 text-ink-3 shrink-0" aria-hidden="true" />
                 <span className="truncate">{VI.devMode.teleports[spot.id]}</span>
               </button>
             ))}
@@ -211,9 +211,9 @@ export function DevModePanel() {
                 if (activeZone === 'flight_test') exitFlightTestZone();
                 else enterFlightTestZone();
               }}
-              className="min-h-[34px] px-2 py-1 rounded-lg bg-[#e6edf0] hover:bg-[#d8e3e8] active:scale-[0.97] border border-[#bcccd3] text-[#2c3a40] text-[11px] font-semibold flex items-center gap-1.5 text-left transition-transform duration-150 cursor-pointer"
+              className="dl-btn dl-metal-key min-h-[44px] px-2 normal-case tracking-normal text-ok text-[11px] font-semibold flex items-center gap-1.5 text-left transition-transform duration-150 cursor-pointer"
             >
-              <Wind className="w-3 h-3 text-[#4a6f7d] shrink-0" aria-hidden="true" />
+              <Wind className="w-3 h-3 text-ok shrink-0" aria-hidden="true" />
               <span className="truncate">
                 {activeZone === 'flight_test'
                   ? VI.devMode.teleports.back_city
@@ -230,10 +230,10 @@ export function DevModePanel() {
                 e.currentTarget.blur();
                 devTeleportToNextStop();
               }}
-              className={`min-h-[34px] px-2 py-1 rounded-lg text-[11px] font-semibold flex items-center gap-1.5 text-left transition-transform duration-150 ${
+              className={`min-h-[44px] px-2 rounded-tag text-[11px] font-semibold flex items-center gap-1.5 text-left transition-transform duration-150 ${
                 activeRun
-                  ? 'bg-[#faece4] hover:bg-[#f5dfd3] active:scale-[0.97] border border-[#e2b49e] text-[#8d3c26] cursor-pointer'
-                  : 'bg-[#ede5d8] border border-[#ddd1c0] text-[#9b9187] cursor-not-allowed'
+                  ? 'dl-metal-key dl-press text-stamp-ink cursor-pointer'
+                  : 'bg-metal-2 text-metal-hi cursor-not-allowed'
               }`}
             >
               <Navigation className="w-3 h-3 shrink-0" aria-hidden="true" />
@@ -244,7 +244,7 @@ export function DevModePanel() {
 
         {/* Section 4: Instant Actions */}
         <section>
-          <div className="text-[10px] font-bold uppercase tracking-wide text-[#6b625a] mb-1.5">
+          <div className="dl-head text-paper text-[17px] pb-1 mb-1.5 border-b border-metal-3">
             {VI.devMode.sectionActions}
           </div>
           <div className="grid grid-cols-2 gap-1">
@@ -257,7 +257,7 @@ export function DevModePanel() {
                   e.currentTarget.blur();
                   devInstantDeliverAll();
                 }}
-                className="col-span-2 min-h-[36px] px-2.5 py-1.5 rounded-lg bg-[#df6b4e] hover:bg-[#ce5a3e] active:scale-[0.97] text-[#fdf9f2] text-[11px] font-semibold flex items-center justify-center gap-1.5 transition-transform duration-150 cursor-pointer"
+                className="col-span-2 dl-btn dl-btn-primary min-h-[44px] px-2.5 text-[15px] flex items-center justify-center gap-1.5 transition-transform duration-150 cursor-pointer"
               >
                 <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>{VI.devMode.actions.instantDeliver}</span>
@@ -272,9 +272,9 @@ export function DevModePanel() {
                 e.currentTarget.blur();
                 devAddWealth();
               }}
-              className="min-h-[34px] px-2 py-1 rounded-lg bg-[#fdf9f2] hover:bg-[#ece2d2] active:scale-[0.97] border border-[#d6c8b6] text-[#2c2a2e] text-[11px] font-medium flex items-center gap-1.5 cursor-pointer"
+              className="dl-btn dl-metal-key min-h-[44px] px-2 normal-case tracking-normal text-ink text-[11px] font-medium flex items-center gap-1.5 cursor-pointer"
             >
-              <Coins className="w-3 h-3 text-[#b57a3c] shrink-0" aria-hidden="true" />
+              <Coins className="w-3 h-3 text-stamp shrink-0" aria-hidden="true" />
               <span className="truncate">{VI.devMode.actions.addWealth}</span>
             </button>
 
@@ -286,9 +286,9 @@ export function DevModePanel() {
                 e.currentTarget.blur();
                 devRerollOrders();
               }}
-              className="min-h-[34px] px-2 py-1 rounded-lg bg-[#fdf9f2] hover:bg-[#ece2d2] active:scale-[0.97] border border-[#d6c8b6] text-[#2c2a2e] text-[11px] font-medium flex items-center gap-1.5 cursor-pointer"
+              className="dl-btn dl-metal-key min-h-[44px] px-2 normal-case tracking-normal text-ink text-[11px] font-medium flex items-center gap-1.5 cursor-pointer"
             >
-              <RefreshCw className="w-3 h-3 text-[#635b55] shrink-0" aria-hidden="true" />
+              <RefreshCw className="w-3 h-3 text-ink-2 shrink-0" aria-hidden="true" />
               <span className="truncate">{VI.devMode.actions.rerollOrders}</span>
             </button>
 
@@ -300,9 +300,9 @@ export function DevModePanel() {
                 e.currentTarget.blur();
                 debugTriggerIncident();
               }}
-              className="min-h-[34px] px-2 py-1 rounded-lg bg-[#fdf9f2] hover:bg-[#ece2d2] active:scale-[0.97] border border-[#d6c8b6] text-[#6d3726] text-[11px] font-medium flex items-center gap-1.5 cursor-pointer"
+              className="dl-btn dl-metal-key min-h-[44px] px-2 normal-case tracking-normal text-stamp-ink text-[11px] font-medium flex items-center gap-1.5 cursor-pointer"
             >
-              <AlertTriangle className="w-3 h-3 text-[#b85a3a] shrink-0" aria-hidden="true" />
+              <AlertTriangle className="w-3 h-3 text-stamp shrink-0" aria-hidden="true" />
               <span className="truncate">{VI.devMode.actions.triggerIncident}</span>
             </button>
 
@@ -314,7 +314,7 @@ export function DevModePanel() {
                 e.currentTarget.blur();
                 disableDevMode();
               }}
-              className="min-h-[34px] px-2 py-1 rounded-lg bg-[#ede2d2] hover:bg-[#e2d3be] active:scale-[0.97] border border-[#d0bfaa] text-[#594b42] text-[11px] font-semibold flex items-center gap-1.5 cursor-pointer"
+              className="dl-btn dl-metal-key min-h-[44px] px-2 normal-case tracking-normal text-ink-2 text-[11px] font-semibold flex items-center gap-1.5 cursor-pointer"
             >
               <Power className="w-3 h-3 shrink-0" aria-hidden="true" />
               <span className="truncate">{VI.devMode.actions.disableDev}</span>

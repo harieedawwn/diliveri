@@ -11,6 +11,7 @@ import { MOUNTAIN_MAP_RECTS, sampleMountainTopHeight } from '../world/mountainZo
 import { DEPOT_POINT, DESTINATIONS, ROAD_RECTS } from '../world/neighbourhoodData';
 import { ELEVATED_MAP_RECTS, sampleElevatedTopHeight } from '../world/skateZoneData';
 import { VAN_ZONE_ROAD_RECTS } from '../world/vanZonesData';
+import { PAL } from './palette';
 
 const ZONE_TO_TELEPORT: Record<WorldZoneDecl['id'], DevTeleportId | 'flight_test'> = {
   old_neighbourhood: 'depot',
@@ -70,7 +71,7 @@ export function MapModal() {
     const scaleZ = (h - pad * 2) / (maxZ - minZ);
 
     // Warm parchment background
-    ctx.fillStyle = '#f2e9da';
+    ctx.fillStyle = PAL.paper;
     ctx.fillRect(0, 0, w, h);
 
     // Draw zone layers (unlocked = crisp warm ivory, locked = muted sand with dashed border)
@@ -82,8 +83,8 @@ export function MapModal() {
       const zh = (z.mapBounds.maxZ - z.mapBounds.minZ) * scaleZ;
 
       ctx.save();
-      ctx.fillStyle = unlocked ? '#fdf9f2' : '#e6dccb';
-      ctx.strokeStyle = unlocked ? '#cbbca8' : '#b8aa98';
+      ctx.fillStyle = unlocked ? PAL.paperHi : PAL.paper;
+      ctx.strokeStyle = unlocked ? PAL.land : PAL.rule;
       ctx.lineWidth = unlocked ? 2 : 1.5;
       if (!unlocked) ctx.setLineDash([6, 5]);
       ctx.beginPath();
@@ -94,7 +95,7 @@ export function MapModal() {
     }
 
     // East Canal water strip (physical barrier at x = 48.4..54.6)
-    ctx.fillStyle = '#97bcc6';
+    ctx.fillStyle = PAL.water;
     ctx.fillRect(
       toX(EAST_CANAL.minX),
       toY(-44),
@@ -103,12 +104,12 @@ export function MapModal() {
     );
 
     // Sông Chiều river strip (x = 186..198 running south under the elevated highway viaduct)
-    ctx.fillStyle = '#92b8c3';
+    ctx.fillStyle = PAL.water;
     ctx.fillRect(toX(186), toY(-54), 12 * scaleX, 198 * scaleZ);
 
     // Road network lines inside implemented zones
     const drawRoads = (rects: typeof ROAD_RECTS) => {
-      ctx.fillStyle = '#d3c5b3';
+      ctx.fillStyle = PAL.paperLo;
       for (const r of rects) {
         if (r.kind !== 'road') continue;
         const rx = toX(r.x - r.w * 0.5);
@@ -123,7 +124,7 @@ export function MapModal() {
     drawRoads(VAN_ZONE_ROAD_RECTS);
 
     // Elevated skate decks & overpass inside Tầng mái & Cầu vượt
-    ctx.fillStyle = '#dcb98d';
+    ctx.fillStyle = PAL.rule;
     for (const d of ELEVATED_MAP_RECTS) {
       const rx = toX(d.x - d.w * 0.5);
       const ry = toY(d.z - d.d * 0.5);
@@ -134,7 +135,7 @@ export function MapModal() {
 
     // Mountain mesas & high Wind Station tower inside Dãy núi cao & Trạm gió
     for (const m of MOUNTAIN_MAP_RECTS) {
-      ctx.fillStyle = m.kind === 'tower' ? '#df6b4e' : m.kind === 'pad' ? '#a6927f' : '#c0b09d';
+      ctx.fillStyle = m.kind === 'tower' ? PAL.stamp : m.kind === 'pad' ? PAL.ruleDk : PAL.rule;
       const rx = toX(m.x - m.w * 0.5);
       const ry = toY(m.z - m.d * 0.5);
       const rw = Math.max(4, m.w * scaleX);
@@ -145,11 +146,11 @@ export function MapModal() {
     }
 
     // Zone name tags drawn ABOVE roads & rivers with subtle parchment backing for crisp legibility
-    ctx.font = '700 12px "Be Vietnam Pro", sans-serif';
+    ctx.font = '700 15px "Barlow Condensed", "Be Vietnam Pro", sans-serif';
     ctx.textBaseline = 'middle';
     for (const z of WORLD_ZONES) {
       const unlocked = unlockedTiers.includes(z.requiredTier);
-      const label = VI.zones[z.id].name;
+      const label = VI.zones[z.id].name.toUpperCase();
       const x0 = toX(z.mapBounds.minX);
       const y0 = toY(z.mapBounds.minZ);
       const zw = (z.mapBounds.maxX - z.mapBounds.minX) * scaleX;
@@ -165,9 +166,9 @@ export function MapModal() {
       ctx.save();
       ctx.fillStyle = unlocked ? 'rgba(253, 249, 242, 0.94)' : 'rgba(235, 225, 210, 0.94)';
       ctx.beginPath();
-      ctx.roundRect(lx, ly, pillW, pillH, 6);
+      ctx.roundRect(lx, ly, pillW, pillH, 2);
       ctx.fill();
-      ctx.fillStyle = unlocked ? '#3b3531' : '#736a62';
+      ctx.fillStyle = unlocked ? PAL.ink : PAL.ink3;
       ctx.textAlign = 'left';
       ctx.fillText(label, lx + 6, ly + pillH * 0.5 + 0.5);
       ctx.restore();
@@ -176,7 +177,7 @@ export function MapModal() {
     // Depot marker
     const dx = toX(DEPOT_POINT.x);
     const dy = toY(DEPOT_POINT.z);
-    ctx.fillStyle = '#b87a4a';
+    ctx.fillStyle = PAL.ruleDk;
     ctx.fillRect(dx - 5, dy - 5, 10, 10);
 
     // Available order destination dots (offeredOrders)
@@ -190,12 +191,12 @@ export function MapModal() {
       if (!dest) continue;
       const ox = toX(dest.x);
       const oy = toY(dest.z);
-      ctx.fillStyle = o.isSpecial ? '#df6b4e' : '#5a7e8a';
+      ctx.fillStyle = o.isSpecial ? PAL.stamp : PAL.waterDk;
       ctx.beginPath();
       ctx.arc(ox, oy, o.isSpecial ? 6 : 4.5, 0, Math.PI * 2);
       ctx.fill();
       if (o.isSpecial) {
-        ctx.strokeStyle = '#fdf9f2';
+        ctx.strokeStyle = PAL.paperHi;
         ctx.lineWidth = 2;
         ctx.stroke();
       }
@@ -209,7 +210,7 @@ export function MapModal() {
       const remaining = activeRun.parcels.filter((p) => !p.delivered);
       if (remaining.length > 0) {
         ctx.save();
-        ctx.strokeStyle = '#df6b4e';
+        ctx.strokeStyle = PAL.stamp;
         ctx.lineWidth = 2.5;
         ctx.setLineDash([6, 4]);
         ctx.beginPath();
@@ -226,11 +227,11 @@ export function MapModal() {
           if (!dest) return;
           const tx = toX(dest.x);
           const ty = toY(dest.z);
-          ctx.fillStyle = '#df6b4e';
+          ctx.fillStyle = PAL.stamp;
           ctx.beginPath();
           ctx.arc(tx, ty, 8.5, 0, Math.PI * 2);
           ctx.fill();
-          ctx.fillStyle = '#fdf9f2';
+          ctx.fillStyle = PAL.paperHi;
           ctx.font = '700 11px "Be Vietnam Pro", sans-serif';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
@@ -250,9 +251,9 @@ export function MapModal() {
     ctx.lineTo(-7, 7);
     ctx.closePath();
     ctx.lineWidth = 3;
-    ctx.strokeStyle = '#fdf9f2';
+    ctx.strokeStyle = PAL.paperHi;
     ctx.stroke();
-    ctx.fillStyle = '#2c2a2e';
+    ctx.fillStyle = PAL.ink;
     ctx.fill();
     ctx.restore();
   }, [unlockedTiers, activeRun, offeredOrders]);
@@ -264,7 +265,7 @@ export function MapModal() {
       initial={{ opacity: 0 }}
       animate={{ opacity: 1, transition: { duration: 0.18, ease: [0.23, 1, 0.32, 1] } }}
       exit={{ opacity: 0, transition: { duration: 0.14, ease: [0.23, 1, 0.32, 1] } }}
-      className="fixed inset-0 z-30 flex items-center justify-center p-1.5 sm:p-4 bg-[#241e1b]/55"
+      className="fixed inset-0 z-30 flex items-center justify-center p-1.5 sm:p-4 dl-scrim"
       onClick={closeMapModal}
     >
       <motion.div
@@ -285,13 +286,13 @@ export function MapModal() {
           transition: { duration: 0.15, ease: [0.23, 1, 0.32, 1] },
         }}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-[820px] max-h-[95dvh] flex flex-col rounded-2xl bg-[#f7f1e6] border-2 border-[#d6c8b6] shadow-xl overflow-hidden text-[#2c2a2e]"
+        className="w-full max-w-[900px] max-h-[calc(100dvh-8px)] flex flex-col dl-kraft overflow-hidden text-ink"
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-4 py-2.5 bg-[#ece2d2] border-b border-[#d6c8b6] shrink-0">
+        <div className="flex items-center justify-between px-3 pt-2 pb-0.5 shrink-0">
           <div>
-            <h2 className="text-sm sm:text-base font-bold leading-tight">{VI.mapScreen.title}</h2>
-            <p className="text-[11px] text-[#635b55] mt-0.5">
+            <h2 className="dl-head text-[clamp(20px,4.4vh,28px)]">{VI.mapScreen.title}</h2>
+            <p className="text-[11px] text-ink-2 mt-0.5">
               {devMode ? VI.devMode.mapTeleportHint : VI.mapScreen.subtitle}
             </p>
           </div>
@@ -299,16 +300,16 @@ export function MapModal() {
             type="button"
             onClick={closeMapModal}
             aria-label={VI.buttons.close}
-            className="w-[44px] h-[44px] rounded-xl bg-[#f7f1e6] hover:bg-[#fdf9f2] active:scale-[0.97] border border-[#d6c8b6] flex items-center justify-center text-[#2c2a2e] cursor-pointer shrink-0"
+            className="dl-btn dl-btn-ghost w-[44px] h-[44px] flex items-center justify-center shrink-0"
           >
             <X className="w-5 h-5" aria-hidden="true" />
           </button>
         </div>
 
         {/* Body: Schematic Canvas + Zone / Destination Legend */}
-        <div className="p-2.5 sm:p-4 overflow-y-auto grid grid-cols-1 md:grid-cols-12 gap-3 items-start">
+        <div className="px-2.5 pb-3 pt-1.5 sm:px-4 overflow-y-auto grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
           <div className="md:col-span-7">
-            <div className="rounded-xl overflow-hidden border-2 border-[#d6c8b6] bg-[#f2e9da]">
+            <div className="dl-paper p-2 -rotate-[0.4deg] bg-[linear-gradient(90deg,transparent_49.6%,rgb(38_33_29/0.10)_50%,transparent_50.4%),linear-gradient(transparent_49.4%,rgb(38_33_29/0.10)_50%,transparent_50.6%)]"><div className="border-[1.5px] border-ink/70 overflow-hidden">
               <canvas
                 ref={canvasRef}
                 width={640}
@@ -318,12 +319,13 @@ export function MapModal() {
                 aria-label={VI.mapScreen.title}
               />
             </div>
+            </div>
           </div>
 
-          <div className="md:col-span-5 space-y-3">
+          <div className="md:col-span-5 space-y-3 dl-paper dl-paper-hi relative dl-clip p-3 pt-5">
             {/* Zones status list */}
             <div>
-              <h3 className="text-[11px] font-bold uppercase tracking-wide text-[#635b55] mb-1.5">
+              <h3 className="dl-head text-[18px] pb-1 mb-2 dl-rule">
                 {VI.mapScreen.zonesHeading}
               </h3>
               <div className="space-y-1.5">
@@ -346,28 +348,27 @@ export function MapModal() {
                           devTeleport(target);
                         }
                       }}
-                      className={`w-full text-left rounded-xl border px-2.5 py-2 flex items-start justify-between gap-2 transition-transform duration-150 ${
+                      className={`w-full text-left border-b border-dashed px-1 py-1.5 flex items-start justify-between gap-2 transition-transform duration-150 ${
                         unlocked
-                          ? 'bg-[#fdf9f2] border-[#d6c8b6]'
-                          : 'bg-[#ede4d6] border-[#d6c8b6] text-[#6d645d]'
-                      } ${devMode ? 'hover:bg-[#f5e7dc] hover:border-[#df6b4e] active:scale-[0.98] cursor-pointer' : 'cursor-default'}`}
+                          ? 'border-rule-dk'
+                          : 'border-rule-dk text-ink-3'
+                      } ${devMode ? 'hover:bg-paper-hi hover:border-stamp dl-press cursor-pointer' : 'cursor-default'}`}
                     >
                       <div className="min-w-0">
-                        <div className="text-xs font-bold leading-tight flex items-center gap-1.5">
+                        <div className="font-display font-bold uppercase text-[15px] tracking-[0.03em] leading-tight flex items-center gap-1.5">
                           <span>{copy.name}</span>
                           {devMode && (
-                            <Navigation className="w-3 h-3 text-[#df6b4e] shrink-0" aria-hidden="true" />
+                            <Navigation className="w-3 h-3 text-stamp shrink-0" aria-hidden="true" />
                           )}
                         </div>
-                        <div className="text-[11px] text-[#635b55] leading-snug mt-0.5">
+                        <div className="text-[11px] text-ink-2 leading-snug mt-0.5">
                           {copy.note}
                         </div>
                       </div>
                       <span
-                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold shrink-0 ${
-                          unlocked
-                            ? 'bg-[#e4eee2] text-[#355a41]'
-                            : 'bg-[#e0d4c3] text-[#6d645d]'
+                        style={{ transform: "rotate(-1.5deg)" }}
+                        className={`dl-stamp inline-flex items-center gap-1 text-[12px] shrink-0 ${
+                          unlocked ? 'dl-stamp-ok' : 'dl-stamp-ink'
                         }`}
                       >
                         {unlocked ? (
@@ -390,7 +391,7 @@ export function MapModal() {
 
             {/* Active or offered destinations */}
             <div>
-              <h3 className="text-[11px] font-bold uppercase tracking-wide text-[#635b55] mb-1.5">
+              <h3 className="dl-head text-[18px] pb-1 mb-2 dl-rule">
                 {activeStops.length > 0
                   ? VI.mapScreen.activeStopsHeading
                   : VI.mapScreen.availableStopsHeading}
@@ -407,23 +408,23 @@ export function MapModal() {
                             teleportToDestination(p.order.destinationId, p.order.destinationName);
                           }
                         }}
-                        className={`w-full text-left rounded-lg bg-[#fdf9f2] border border-[#dfd2c0] px-2.5 py-1.5 flex items-center gap-2 text-xs ${
+                        className={`w-full text-left border-b border-dashed border-rule-dk px-1 py-1.5 flex items-center gap-2 text-xs ${
                           devMode
-                            ? 'hover:bg-[#faece4] hover:border-[#df6b4e] active:scale-[0.98] cursor-pointer'
+                            ? 'hover:bg-stamp-tint hover:border-stamp dl-press cursor-pointer'
                             : 'cursor-default'
                         }`}
                       >
-                        <span className="w-5 h-5 rounded-full bg-[#df6b4e] text-[#fdf9f2] text-[10px] font-bold flex items-center justify-center shrink-0">
+                        <span className="w-5 h-5 rounded-full bg-stamp text-paper-hi text-[10px] font-bold flex items-center justify-center shrink-0">
                           {idx + 1}
                         </span>
                         <div className="min-w-0 flex-1">
                           <div className="font-semibold truncate">{p.order.destinationName}</div>
-                          <div className="text-[10px] text-[#635b55] truncate">
+                          <div className="text-[10px] text-ink-2 truncate">
                             {p.order.itemName}
                           </div>
                         </div>
                         {devMode && (
-                          <Navigation className="w-3.5 h-3.5 text-[#df6b4e] shrink-0" aria-hidden="true" />
+                          <Navigation className="w-3.5 h-3.5 text-stamp shrink-0" aria-hidden="true" />
                         )}
                       </button>
                     ))
@@ -437,24 +438,24 @@ export function MapModal() {
                             teleportToDestination(o.destinationId, o.destinationName);
                           }
                         }}
-                        className={`w-full text-left rounded-lg bg-[#fdf9f2] border border-[#dfd2c0] px-2.5 py-1.5 flex items-center gap-2 text-xs ${
+                        className={`w-full text-left border-b border-dashed border-rule-dk px-1 py-1.5 flex items-center gap-2 text-xs ${
                           devMode
-                            ? 'hover:bg-[#faece4] hover:border-[#df6b4e] active:scale-[0.98] cursor-pointer'
+                            ? 'hover:bg-stamp-tint hover:border-stamp dl-press cursor-pointer'
                             : 'cursor-default'
                         }`}
                       >
                         <MapPin
                           className={`w-3.5 h-3.5 shrink-0 ${
-                            o.isSpecial ? 'text-[#df6b4e]' : 'text-[#5a7e8a]'
+                            o.isSpecial ? 'text-stamp' : 'text-metal-hi'
                           }`}
                           aria-hidden="true"
                         />
                         <div className="min-w-0 flex-1">
                           <div className="font-semibold truncate">{o.destinationName}</div>
-                          <div className="text-[10px] text-[#635b55] truncate">{o.itemName}</div>
+                          <div className="text-[10px] text-ink-2 truncate">{o.itemName}</div>
                         </div>
                         {devMode && (
-                          <Navigation className="w-3.5 h-3.5 text-[#df6b4e] shrink-0" aria-hidden="true" />
+                          <Navigation className="w-3.5 h-3.5 text-stamp shrink-0" aria-hidden="true" />
                         )}
                       </button>
                     ))}

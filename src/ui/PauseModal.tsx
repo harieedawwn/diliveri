@@ -36,7 +36,7 @@ export function PauseModal() {
       initial={{ opacity: 0 }}
       animate={{ opacity: 1, transition: { duration: 0.18, ease: [0.23, 1, 0.32, 1] } }}
       exit={{ opacity: 0, transition: { duration: 0.14, ease: [0.23, 1, 0.32, 1] } }}
-      className="fixed inset-0 z-30 flex items-center justify-center p-4 bg-[#241e1b]/50"
+      className="fixed inset-0 z-30 flex items-center justify-center p-3 dl-scrim"
     >
       <motion.div
         role="dialog"
@@ -53,32 +53,33 @@ export function PauseModal() {
           scale: 0.96,
           transition: { duration: 0.16, ease: [0.23, 1, 0.32, 1] },
         }}
-        className="w-full max-w-[336px] rounded-2xl bg-[#f7f1e6] border-2 border-[#d6c8b6] shadow-xl p-5 text-[#2c2a2e]"
+        className="relative dl-clip w-full max-w-[340px] [@media(max-height:430px)]:max-w-[520px] max-h-[calc(100dvh-24px)] rounded-plate bg-metal p-2.5 pt-4 shadow-lift"
       >
-        <h2 className="text-lg font-bold text-[#2c2a2e] mb-4">{VI.hud.pauseTitle}</h2>
+        <div className="dl-paper overflow-y-auto max-h-[calc(100dvh-60px)] px-5 pt-6 pb-4 [@media(max-height:430px)]:pt-3 [@media(max-height:430px)]:pb-2">
+        <h2 className="dl-head text-[30px] text-center pb-2 mb-3 dl-rule [@media(max-height:430px)]:text-[22px] [@media(max-height:430px)]:pb-1 [@media(max-height:430px)]:mb-2">{VI.hud.pauseTitle}</h2>
 
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-3 [@media(max-height:430px)]:gap-1.5">
           {/* Primary action — coral reserved strictly here */}
           <button
             type="button"
             onClick={() => setPaused(false)}
-            className="w-full min-h-[46px] px-4 py-2.5 rounded-xl bg-[#df6b4e] hover:bg-[#ce5a3e] active:scale-[0.97] text-[#fdf9f2] font-semibold text-sm transition-transform duration-150 cursor-pointer"
+            className="dl-btn dl-btn-primary w-full min-h-[48px] px-4 text-[22px] [@media(max-height:430px)]:min-h-[44px] [@media(max-height:430px)]:text-[19px]"
           >
             {VI.buttons.resume}
           </button>
 
           {/* Quality tier selector (Auto / Low / Medium / High) */}
-          <div className="rounded-xl bg-[#fdf9f2] border border-[#dfd2c0] p-3">
+          <div>
             <div className="flex items-center justify-between text-xs mb-2">
-              <span className="font-semibold text-[#2c2a2e]">{VI.hud.qualityLabel}</span>
+              <span className="dl-label text-ink">{VI.hud.qualityLabel}</span>
               {qualitySetting === 'auto' && (
-                <span className="text-[11px] text-[#635b55]">{TIER_LABEL[effectiveQuality]}</span>
+                <span className="text-[11px] text-ink-2">{TIER_LABEL[effectiveQuality]}</span>
               )}
             </div>
             <div
               role="group"
               aria-label={VI.hud.qualityLabel}
-              className="grid grid-cols-4 gap-1 bg-[#ece2d2] p-1 rounded-xl"
+              className="dl-seg grid-cols-4"
             >
               {QUALITY_OPTIONS.map((opt) => {
                 const active = qualitySetting === opt.id;
@@ -88,11 +89,7 @@ export function PauseModal() {
                     type="button"
                     aria-pressed={active}
                     onClick={() => setQualitySetting(opt.id)}
-                    className={`min-h-[38px] px-1.5 rounded-lg text-[11px] font-semibold transition-transform duration-150 active:scale-[0.97] cursor-pointer whitespace-nowrap ${
-                      active
-                        ? 'bg-[#2c2a2e] text-[#fdf9f2]'
-                        : 'text-[#544d48] hover:bg-[#f7f1e6]'
-                    }`}
+                    className={`dl-btn min-h-[44px] px-1 text-[15px] whitespace-nowrap ${active ? '' : 'text-ink-3 hover:text-ink'}`}
                   >
                     {opt.label}
                   </button>
@@ -104,12 +101,12 @@ export function PauseModal() {
           <button
             type="button"
             onClick={toggleMute}
-            className="w-full min-h-[46px] px-4 py-2.5 rounded-xl bg-[#ece2d2] hover:bg-[#e3d6c2] active:scale-[0.97] text-[#2c2a2e] font-medium text-sm flex items-center justify-center gap-2 transition-transform duration-150 cursor-pointer"
+            className="dl-btn w-full px-4 text-[17px] text-ink flex items-center justify-center gap-2 border-y border-dashed border-rule-dk hover:bg-paper-lo"
           >
             {muted ? (
-              <VolumeX className="w-4 h-4 text-[#635b55]" aria-hidden="true" />
+              <VolumeX className="w-4 h-4 text-ink-2" aria-hidden="true" />
             ) : (
-              <Volume2 className="w-4 h-4 text-[#2c2a2e]" aria-hidden="true" />
+              <Volume2 className="w-4 h-4 text-ink" aria-hidden="true" />
             )}
             <span>{muted ? VI.buttons.soundOff : VI.buttons.soundOn}</span>
           </button>
@@ -123,28 +120,22 @@ export function PauseModal() {
               toggleDevMode();
               if (turningOn) setPaused(false);
             }}
-            className={`w-full min-h-[46px] px-4 py-2.5 rounded-xl active:scale-[0.97] font-semibold text-sm flex items-center justify-between gap-2 transition-transform duration-150 cursor-pointer ${
-              devMode
-                ? 'bg-[#2c2a2e] hover:bg-[#3d3a40] text-[#fdf9f2]'
-                : 'bg-[#fdf9f2] hover:bg-[#ece2d2] border border-[#d6c8b6] text-[#2c2a2e]'
-            }`}
+            className={`dl-btn w-full px-1 text-[17px] flex items-center justify-between gap-2 ${devMode ? 'text-stamp-ink' : 'text-ink'}`}
           >
             <span className="flex items-center gap-2">
               <Wrench
-                className={`w-4 h-4 ${devMode ? 'text-[#f09b7f]' : 'text-[#635b55]'}`}
+                className={`w-4 h-4 ${devMode ? 'text-stamp' : 'text-ink-2'}`}
                 aria-hidden="true"
               />
               <span>{devMode ? VI.devMode.toggleOn : VI.devMode.toggleOff}</span>
             </span>
-            <span className={`text-[11px] font-medium ${devMode ? 'text-[#c8beb5]' : 'text-[#7b7168]'}`}>
-              F9
-            </span>
+            <span className="flex items-center gap-2"><span className="dl-key">F9</span><span aria-hidden="true" className={`relative inline-block w-[46px] h-[24px] rounded-full border-2 border-ink ${devMode ? 'bg-stamp' : 'bg-paper-lo'}`}><span className={`absolute top-[2px] w-[16px] h-[16px] rounded-full bg-ink transition-[left] duration-150 ${devMode ? 'left-[24px]' : 'left-[2px]'}`} /></span></span>
           </button>
 
           <button
             type="button"
             onClick={endShift}
-            className="w-full min-h-[46px] px-4 py-2.5 rounded-xl bg-[#fdf9f2] hover:bg-[#ece2d2] active:scale-[0.97] border border-[#d6c8b6] text-[#4b4540] font-medium text-sm transition-transform duration-150 cursor-pointer"
+            className="dl-btn dl-btn-ghost w-full min-h-[48px] px-4 text-[22px] [@media(max-height:430px)]:min-h-[44px] [@media(max-height:430px)]:text-[19px]"
           >
             {VI.buttons.endShift}
           </button>
@@ -155,7 +146,7 @@ export function PauseModal() {
               type="button"
               onClick={() => setConfirmReset(true)}
               data-testid="reset-save-btn"
-              className="w-full min-h-[44px] px-3 py-2 rounded-xl text-[#8d3c26] hover:bg-[#f5e4dc] active:scale-[0.97] font-medium text-xs flex items-center justify-center gap-1.5 transition-transform duration-150 cursor-pointer"
+              className="dl-btn w-full px-3 text-stamp text-[14px] hover:text-stamp-ink flex items-center justify-center gap-1.5"
             >
               <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
               <span>{VI.buttons.resetSave}</span>
@@ -163,14 +154,14 @@ export function PauseModal() {
           ) : (
             <div
               data-testid="reset-confirm-box"
-              className="rounded-xl bg-[#faece4] border border-[#dfb5a0] p-3 space-y-2.5"
+              className="dl-ticket dl-ticket-note p-3 pt-5 space-y-2.5"
             >
-              <p className="text-xs text-[#6f2e1d] leading-snug">{VI.hud.resetConfirmText}</p>
+              <p className="text-xs text-stamp-ink leading-snug">{VI.hud.resetConfirmText}</p>
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
                   onClick={() => setConfirmReset(false)}
-                  className="min-h-[44px] px-3 py-2 rounded-lg bg-[#fdf9f2] hover:bg-[#ffffff] active:scale-[0.97] border border-[#d6c8b6] text-[#2c2a2e] text-xs font-semibold cursor-pointer"
+                  className="dl-btn dl-btn-ghost px-3 text-[15px]"
                 >
                   {VI.buttons.cancel}
                 </button>
@@ -181,13 +172,17 @@ export function PauseModal() {
                     setConfirmReset(false);
                     resetProgress();
                   }}
-                  className="min-h-[44px] px-3 py-2 rounded-lg bg-[#a8442a] hover:bg-[#8f3821] active:scale-[0.97] text-[#fdf9f2] text-xs font-semibold cursor-pointer"
+                  className="dl-btn dl-btn-primary px-3 text-[15px]"
                 >
                   {VI.buttons.confirmReset}
                 </button>
               </div>
             </div>
           )}
+        </div>
+        <div className="mt-3 flex justify-end [@media(max-height:430px)]:hidden">
+          <span className="dl-stamp dl-stamp-ink text-[13px]">{VI.brand}</span>
+        </div>
         </div>
       </motion.div>
     </motion.div>

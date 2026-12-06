@@ -1,5 +1,8 @@
 # DILIVERI — Trạng thái dự án (STATE)
 
+## Giao diện (P03)
+- Toàn bộ UI theo phong cách đồ nghề giao hàng: giấy kraft, vé xé lỗ, tem cao su, hóa đơn răng cưa, bảng kim loại, phím keycap, minimap la bàn giấy. Token khóa trong `src/styles/tokens.css` + lớp `dl-*` (`src/styles/components.css`), mô tả ở `docs/DESIGN.md`. Font: Barlow Condensed (tiêu đề), Be Vietnam Pro (thân), JetBrains Mono (số tiền, vé) — đều có subset tiếng Việt. Ảnh: `docs/preview/ui-*.png`.
+
 ## Hiện có (Chế độ Dev · `tier_5_mech` Khung cơ khí & Trạm gió · `tier_4_gravboots` · `tier_3_van` · Tiến trình · Phương tiện 1 · Nguyên mẫu bay)
 - **Chế độ Dev / Sandbox (`src/game/devMode.ts`, `src/ui/DevModePanel.tsx`, `src/game/store.ts`, `src/game/GameScene.tsx`, `src/ui/MapModal.tsx`, `src/ui/PauseModal.tsx`)**:
   - Bật/tắt bất kỳ lúc nào qua phím `F9` (hoặc phím `` ` ``), nút trong **Cài đặt** (`PauseModal`), hoặc tham số URL `?dev=1`. Mặc định tắt hoàn toàn khi chơi thường.

@@ -42,7 +42,7 @@ export function UpgradeModal() {
       initial={{ opacity: 0 }}
       animate={{ opacity: 1, transition: { duration: 0.18, ease: [0.23, 1, 0.32, 1] } }}
       exit={{ opacity: 0, transition: { duration: 0.14, ease: [0.23, 1, 0.32, 1] } }}
-      className="fixed inset-0 z-30 flex items-center justify-center p-1.5 sm:p-4 bg-[#241e1b]/55"
+      className="fixed inset-0 z-30 flex items-center justify-center p-1.5 sm:p-4 dl-scrim"
       onClick={closeUpgradeModal}
     >
       <motion.div
@@ -63,31 +63,31 @@ export function UpgradeModal() {
           transition: { duration: 0.15, ease: [0.23, 1, 0.32, 1] },
         }}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-[820px] max-h-[95dvh] flex flex-col rounded-2xl bg-[#f7f1e6] border-2 border-[#d6c8b6] shadow-xl overflow-hidden text-[#2c2a2e]"
+        className="w-full max-w-[900px] max-h-[calc(100dvh-8px)] flex flex-col rounded-plate bg-metal p-1.5 sm:p-2 shadow-lift text-ink"
       >
         {/* Header with current balance, Uy tín & rank */}
-        <div className="flex items-center justify-between px-4 py-2.5 bg-[#ece2d2] border-b border-[#d6c8b6] shrink-0 gap-3">
+        <div className="flex items-center justify-between px-4 py-1.5 dl-paper rounded-b-none border-b-2 border-ink shrink-0 gap-3">
           <div className="min-w-0">
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
-              <h2 className="text-sm sm:text-base font-bold leading-tight">
+              <h2 className="dl-head text-[clamp(18px,4vh,24px)] text-ink-2">
                 {VI.upgradesScreen.title}
               </h2>
-              <span className="text-xs font-medium text-[#635b55]">
+              <span className="text-xs font-medium text-ink-2">
                 {VI.ranks[rank.labelKey]}
               </span>
             </div>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] sm:text-xs text-[#544d48] mt-0.5 tabular-nums">
-              <span className="font-bold text-[#2c2a2e]" data-testid="upgrade-money">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] sm:text-xs text-ink-2 mt-0.5 tabular-nums">
+              <span className="font-mono font-bold text-stamp-dk" data-testid="upgrade-money">
                 {formatMoney(money)}
               </span>
               <span aria-hidden="true">·</span>
-              <span className="font-semibold text-[#2c2a2e]" data-testid="upgrade-reputation">
+              <span className="font-semibold text-ink" data-testid="upgrade-reputation">
                 {VI.hud.reputationLabel}: {reputation}
               </span>
               <span aria-hidden="true" className="hidden sm:inline">
                 ·
               </span>
-              <span className="hidden sm:inline text-[#635b55]">
+              <span className="hidden sm:inline text-ink-2">
                 {VI.upgradesScreen.currentSlots}: {bonuses.totalSlots}/{MAX_CARRY_SLOTS}
                 {' · '}
                 {VI.upgradesScreen.currentGrip}: +{Math.round((bonuses.gripMultiplier - 1) * 100)}%
@@ -102,17 +102,17 @@ export function UpgradeModal() {
             type="button"
             onClick={closeUpgradeModal}
             aria-label={VI.buttons.close}
-            className="w-[44px] h-[44px] rounded-xl bg-[#f7f1e6] hover:bg-[#fdf9f2] active:scale-[0.97] border border-[#d6c8b6] flex items-center justify-center text-[#2c2a2e] cursor-pointer shrink-0"
+            className="dl-btn dl-btn-ghost w-[44px] h-[44px] flex items-center justify-center shrink-0"
           >
             <X className="w-5 h-5" aria-hidden="true" />
           </button>
         </div>
 
         {/* Two-column scrollable body: Movement Tiers (left) + Per-Tier Small Upgrades (right) */}
-        <div className="p-2.5 sm:p-4 overflow-y-auto grid grid-cols-1 md:grid-cols-2 gap-3.5">
+        <div className="dl-paper rounded-t-none p-2.5 sm:p-4 overflow-y-auto grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-3 bg-[linear-gradient(90deg,transparent_calc(50%-1px),rgb(38_33_29/0.25)_50%,transparent_calc(50%+1px))] max-md:bg-none">
           {/* Column 1: Movement tiers in strict bible order */}
           <section aria-label={VI.upgradesScreen.tiersHeading} className="space-y-2">
-            <h3 className="text-xs font-bold uppercase tracking-wide text-[#635b55] px-0.5">
+            <h3 className="dl-head text-[clamp(18px,3.6vh,24px)] inline-block border-2 border-ink px-2.5 py-1 shadow-[inset_0_0_0_2px_var(--color-paper),inset_0_0_0_3px_var(--color-ink)]">
               {VI.upgradesScreen.tiersHeading}
             </h3>
 
@@ -136,26 +136,26 @@ export function UpgradeModal() {
                 <div
                   key={tier.id}
                   data-testid={`tier-card-${tier.id}`}
-                  className={`rounded-xl border p-3 flex flex-col gap-2 ${
+                  className={`rounded-xs border-[1.5px] px-3 py-2 flex flex-col gap-2 ${
                     owned
-                      ? 'bg-[#f4f7f2] border-[#c2d2c0]'
+                      ? 'bg-paper-hi/60 border-ink/40'
                       : check.ok
-                        ? 'bg-[#fdf9f2] border-[#df6b4e]'
-                        : 'bg-[#fdf9f2] border-[#dfd2c0]'
+                        ? 'bg-paper-hi border-stamp border-2'
+                        : 'bg-paper-hi/40 border-ink/25 bg-[repeating-linear-gradient(135deg,transparent_0_7px,rgb(38_33_29/0.05)_7px_9px)]'
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <div className="text-sm font-bold text-[#2c2a2e] leading-snug">
+                      <div className="font-display font-bold uppercase text-[17px] tracking-[0.03em] text-ink leading-tight">
                         {copy.name}
                       </div>
-                      <p className="text-[11px] text-[#5c554f] leading-snug mt-0.5">
+                      <p className="text-[11px] text-ink-2 leading-snug mt-0.5">
                         {copy.desc}
                       </p>
                     </div>
 
                     {owned ? (
-                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#e4eee2] text-[#355a41] text-[11px] font-semibold shrink-0">
+                      <span className="dl-stamp dl-stamp-ok text-[15px] inline-flex items-center gap-1 shrink-0">
                         <Check className="w-3.5 h-3.5" aria-hidden="true" />
                         {VI.buttons.owned}
                       </span>
@@ -163,12 +163,12 @@ export function UpgradeModal() {
                       <button
                         type="button"
                         onClick={() => buyTier(tier.id)}
-                        className="min-h-[44px] px-4 rounded-lg bg-[#df6b4e] hover:bg-[#ce5a3e] active:scale-[0.97] text-[#fdf9f2] text-xs font-semibold cursor-pointer transition-transform duration-150 shrink-0"
+                        className="dl-btn dl-btn-primary px-4 text-[17px] shrink-0"
                       >
                         {VI.buttons.buy}
                       </button>
                     ) : (
-                      <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#ece2d2] text-[#6d645d] text-[11px] font-medium shrink-0">
+                      <span className="inline-flex items-center gap-1 px-2 py-1 font-display font-semibold uppercase text-[13px] text-ink-2 shrink-0">
                         <Lock className="w-3 h-3" aria-hidden="true" />
                         {statusText}
                       </span>
@@ -176,8 +176,8 @@ export function UpgradeModal() {
                   </div>
 
                   {!owned && (
-                    <div className="flex items-center justify-between text-[11px] text-[#635b55] pt-1.5 border-t border-[#e8dece] tabular-nums">
-                      <span className="font-bold text-[#2c2a2e]">{formatMoney(tier.price)}</span>
+                    <div className="flex items-center justify-between text-[11px] text-ink-2 pt-1.5 dl-dash tabular-nums">
+                      <span className="font-mono font-bold text-stamp-dk">{formatMoney(tier.price)}</span>
                       <span>
                         {VI.hud.reputationLabel} {tier.minReputation}+
                       </span>
@@ -190,7 +190,7 @@ export function UpgradeModal() {
 
           {/* Column 2: Per-tier small upgrades (slots, grip, scarf energy) */}
           <section aria-label={VI.upgradesScreen.perksHeading} className="space-y-2">
-            <h3 className="text-xs font-bold uppercase tracking-wide text-[#635b55] px-0.5">
+            <h3 className="dl-head text-[clamp(18px,3.6vh,24px)] inline-block border-2 border-ink px-2.5 py-1 shadow-[inset_0_0_0_2px_var(--color-paper),inset_0_0_0_3px_var(--color-ink)]">
               {VI.upgradesScreen.perksHeading}
             </h3>
 
@@ -213,31 +213,31 @@ export function UpgradeModal() {
                 <div
                   key={upg.id}
                   data-testid={`upgrade-card-${upg.id}`}
-                  className={`rounded-xl border p-3 flex flex-col gap-1.5 ${
+                  className={`rounded-xs border-[1.5px] px-3 py-2 flex flex-col gap-1.5 ${
                     owned
-                      ? 'bg-[#f4f7f2] border-[#c2d2c0]'
+                      ? 'bg-paper-hi/60 border-ink/40'
                       : check.ok
-                        ? 'bg-[#fdf9f2] border-[#df6b4e]'
-                        : 'bg-[#fdf9f2] border-[#dfd2c0]'
+                        ? 'bg-paper-hi border-stamp border-2'
+                        : 'bg-paper-hi/40 border-ink/25 bg-[repeating-linear-gradient(135deg,transparent_0_7px,rgb(38_33_29/0.05)_7px_9px)]'
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="text-sm font-bold text-[#2c2a2e] leading-snug">
+                        <span className="font-display font-bold uppercase text-[17px] tracking-[0.03em] text-ink leading-tight">
                           {copy.name}
                         </span>
-                        <span className="px-1.5 py-0.5 rounded bg-[#ece2d2] text-[#4c453f] text-[10px] font-semibold tabular-nums">
+                        <span className="font-mono px-1.5 py-0.5 border border-ink-3 text-ink-2 text-[10px] tabular-nums">
                           {formatEffectLabel(upg.effectKind, upg.effectValue)}
                         </span>
                       </div>
-                      <p className="text-[11px] text-[#5c554f] leading-snug mt-0.5">
+                      <p className="text-[11px] text-ink-2 leading-snug mt-0.5">
                         {copy.desc}
                       </p>
                     </div>
 
                     {owned ? (
-                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#e4eee2] text-[#355a41] text-[11px] font-semibold shrink-0">
+                      <span className="dl-stamp dl-stamp-ok text-[15px] inline-flex items-center gap-1 shrink-0">
                         <Check className="w-3.5 h-3.5" aria-hidden="true" />
                         {VI.buttons.owned}
                       </span>
@@ -245,23 +245,23 @@ export function UpgradeModal() {
                       <button
                         type="button"
                         onClick={() => buyUpgrade(upg.id)}
-                        className="min-h-[44px] px-4 rounded-lg bg-[#df6b4e] hover:bg-[#ce5a3e] active:scale-[0.97] text-[#fdf9f2] text-xs font-semibold cursor-pointer transition-transform duration-150 shrink-0"
+                        className="dl-btn dl-btn-primary px-4 text-[17px] shrink-0"
                       >
                         {VI.buttons.buy}
                       </button>
                     ) : (
-                      <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#ece2d2] text-[#6d645d] text-[11px] font-medium shrink-0">
+                      <span className="inline-flex items-center gap-1 px-2 py-1 font-display font-semibold uppercase text-[13px] text-ink-2 shrink-0">
                         <Lock className="w-3 h-3" aria-hidden="true" />
                         {statusText}
                       </span>
                     )}
                   </div>
 
-                  <div className="flex items-center justify-between text-[11px] text-[#635b55] pt-1 border-t border-[#e8dece] tabular-nums">
+                  <div className="flex items-center justify-between text-[11px] text-ink-2 pt-1 dl-dash tabular-nums">
                     <span>{tierName}</span>
                     {!owned && (
                       <span className="flex items-center gap-2">
-                        <strong className="text-[#2c2a2e]">{formatMoney(upg.price)}</strong>
+                        <strong className="font-mono text-stamp-dk">{formatMoney(upg.price)}</strong>
                         <span>·</span>
                         <span>
                           {VI.hud.reputationLabel} {upg.minReputation}+

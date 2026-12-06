@@ -1,0 +1,67 @@
+/* Diliveri UI tokens — locked in P03. Docs: docs/DESIGN.md. Change here, nowhere else. */
+@import "@fontsource/barlow-condensed/vietnamese-500.css";
+@import "@fontsource/barlow-condensed/vietnamese-600.css";
+@import "@fontsource/barlow-condensed/vietnamese-700.css";
+@import "@fontsource/barlow-condensed/latin-500.css";
+@import "@fontsource/barlow-condensed/latin-600.css";
+@import "@fontsource/barlow-condensed/latin-700.css";
+@import "@fontsource/jetbrains-mono/vietnamese-500.css";
+@import "@fontsource/jetbrains-mono/vietnamese-700.css";
+@import "@fontsource/jetbrains-mono/latin-500.css";
+@import "@fontsource/jetbrains-mono/latin-700.css";
+
+@theme {
+  /* Paper (kraft + receipt stock) */
+  --color-paper-hi: #f8f1e2;
+  --color-paper: #efe4cd;
+  --color-paper-lo: #e2d2b3;
+  --color-kraft: #c49a6c;
+  --color-kraft-dk: #9c744b;
+  --color-rule: #c8b48f;
+  --color-rule-dk: #a08b68;
+  /* Ink */
+  --color-ink: #26211d;
+  --color-ink-2: #5a4e44;
+  --color-ink-3: #8a7a69;
+  /* Rubber stamp orange (the one accent) */
+  --color-stamp: #cf5a34;
+  --color-stamp-dk: #a9432a;
+  --color-stamp-ink: #8c3520;
+  --color-stamp-tint: #f2d6c2;
+  --color-stamp-rule: #dca88c;
+  /* Secondary stamp: faded teal-green (owned / ok) */
+  --color-ok: #3d6b5f;
+  --color-ok-tint: #dfe7dc;
+  --color-ok-rule: #a9c0b2;
+  /* Worn metal (crate grid, order board, dev device) */
+  --color-metal: #2a2724;
+  --color-metal-2: #3a3632;
+  --color-metal-3: #57514a;
+  --color-metal-hi: #8e857a;
+
+  --font-display: "Barlow Condensed", "Be Vietnam Pro", system-ui, sans-serif;
+  --font-body: "Be Vietnam Pro", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+
+  --radius-xs: 2px;
+  --radius-tag: 3px;
+  --radius-plate: 6px;
+
+  --shadow-paper: 0 1px 0 rgb(255 255 255 / 0.5) inset, 0 2px 0 rgb(38 33 29 / 0.18), 0 8px 18px -8px rgb(38 33 29 / 0.45);
+  --shadow-lift: 0 3px 0 rgb(38 33 29 / 0.28), 0 14px 28px -10px rgb(38 33 29 / 0.55);
+  --shadow-press: 0 1px 0 rgb(38 33 29 / 0.3);
+}
+
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --tap: 44px;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  /* Tiny SVG textures (no PNGs): paper fibre noise + perforation */
+  --tex-noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .3 0 0 0 0 .22 0 0 0 0 .14 0 0 0 .13 0'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");
+  --tex-fibre: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.012 .3' numOctaves='3'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .25 0 0 0 0 .15 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23f)'/%3E%3C/svg%3E");
+  --tex-scratch: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='s'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9 .04' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 .95 0 0 0 0 .85 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23s)'/%3E%3C/svg%3E");
+}

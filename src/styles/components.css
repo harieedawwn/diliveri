@@ -1,0 +1,210 @@
+/* Diegetic UI kit: kraft paper, tickets, rubber stamps, worn metal, keycaps. Uses tokens.css only. */
+@layer components {
+  .font-display { font-family: var(--font-display); letter-spacing: 0.02em; }
+  .font-mono { font-family: var(--font-mono); }
+
+  .dl-paper {
+    background-color: var(--color-paper);
+    background-image: var(--tex-noise), var(--tex-fibre);
+    color: var(--color-ink);
+    border-radius: var(--radius-tag);
+    box-shadow: var(--shadow-paper);
+  }
+  .dl-paper-hi { background-color: var(--color-paper-hi); }
+  .dl-kraft {
+    background-color: var(--color-kraft);
+    background-image: var(--tex-noise), var(--tex-fibre),
+      linear-gradient(160deg, rgb(255 240 210 / 0.18), rgb(70 40 15 / 0.16));
+    border-radius: var(--radius-plate);
+    box-shadow: var(--shadow-lift);
+  }
+  /* Receipt: zigzag torn top + bottom */
+  .dl-receipt {
+    --zz: 7px;
+    background-color: var(--color-paper-hi);
+    background-image: var(--tex-noise);
+    color: var(--color-ink);
+    -webkit-mask:
+      conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom/calc(2*var(--zz)) var(--zz) repeat-x,
+      conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) top/calc(2*var(--zz)) var(--zz) repeat-x,
+      linear-gradient(#000 0 0) center/100% calc(100% - 2*var(--zz)) no-repeat;
+    mask:
+      conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom/calc(2*var(--zz)) var(--zz) repeat-x,
+      conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) top/calc(2*var(--zz)) var(--zz) repeat-x,
+      linear-gradient(#000 0 0) center/100% calc(100% - 2*var(--zz)) no-repeat;
+    filter: drop-shadow(0 6px 10px rgb(38 33 29 / 0.35));
+  }
+  /* Ticket: row of punched holes along the top edge */
+  .dl-ticket {
+    position: relative;
+    background-color: var(--color-paper-hi);
+    background-image: var(--tex-noise), var(--tex-fibre);
+    color: var(--color-ink);
+    border-radius: var(--radius-xs);
+    box-shadow: var(--shadow-paper);
+    -webkit-mask: radial-gradient(circle 3.5px at 9px 9px, #0000 98%, #000) 0 0/18px 100% repeat-x;
+    mask: radial-gradient(circle 3.5px at 9px 9px, #0000 98%, #000) 0 0/18px 100% repeat-x;
+  }
+  .dl-ticket-note { background-color: var(--color-stamp-tint); }
+
+  /* Rubber stamp text: ink border, slight tilt, worn */
+  .dl-stamp {
+    display: inline-block;
+    font-family: var(--font-display);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    line-height: 1;
+    padding: 0.28em 0.5em 0.22em;
+    border: 2px solid currentColor;
+    border-radius: var(--radius-tag);
+    color: var(--color-stamp);
+    transform: rotate(-4deg);
+    opacity: 0.88;
+    mix-blend-mode: multiply;
+    background-image: var(--tex-scratch);
+  }
+  .dl-stamp-ok { color: var(--color-ok); }
+  .dl-stamp-ink { color: var(--color-ink-2); }
+
+  .dl-head {
+    font-family: var(--font-display);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    line-height: 1;
+    color: var(--color-ink);
+  }
+  .dl-label {
+    font-family: var(--font-display);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    font-size: 12px;
+    color: var(--color-ink-2);
+  }
+  .dl-rule { border-bottom: 2px solid var(--color-ink); }
+  .dl-dash { border-top: 1.5px dashed var(--color-rule-dk); }
+
+  /* Buttons */
+  .dl-btn {
+    min-height: var(--tap);
+    font-family: var(--font-display);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    cursor: pointer;
+    transition: transform 120ms var(--ease-out), background-color 120ms var(--ease-out);
+  }
+  .dl-btn:active { transform: translateY(1px) scale(0.985); }
+  .dl-press { transition: transform 120ms var(--ease-out); }
+  .dl-press:active { transform: scale(0.97); }
+  .dl-btn:focus-visible { outline: 2px solid var(--color-stamp); outline-offset: 2px; }
+  .dl-btn-primary {
+    color: var(--color-paper-hi);
+    background-color: var(--color-stamp);
+    background-image: var(--tex-noise);
+    border-radius: var(--radius-tag);
+    box-shadow: inset 0 0 0 3px var(--color-stamp), inset 0 0 0 4.5px rgb(255 236 220 / 0.55), var(--shadow-paper);
+  }
+  .dl-btn-primary:hover { background-color: var(--color-stamp-dk); box-shadow: inset 0 0 0 3px var(--color-stamp-dk), inset 0 0 0 4.5px rgb(255 236 220 / 0.55), var(--shadow-paper); }
+  .dl-btn-primary:disabled { filter: grayscale(0.8); opacity: 0.55; cursor: not-allowed; }
+  .dl-btn-ghost {
+    color: var(--color-ink);
+    background: transparent;
+    border: 2px solid var(--color-ink);
+    border-radius: var(--radius-xs);
+    box-shadow: inset 0 0 0 2px var(--color-paper), inset 0 0 0 3px rgb(38 33 29 / 0.5);
+  }
+  .dl-btn-ghost:hover { background-color: rgb(38 33 29 / 0.06); }
+
+  /* Keycap hint, e.g. [E] [Space] */
+  .dl-key {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.7em;
+    height: 1.7em;
+    padding: 0 0.4em;
+    font-family: var(--font-mono);
+    font-weight: 700;
+    font-size: 0.72em;
+    color: var(--color-ink);
+    background: linear-gradient(var(--color-paper-hi), var(--color-paper-lo));
+    border: 1px solid var(--color-rule-dk);
+    border-radius: var(--radius-tag);
+    box-shadow: 0 2px 0 var(--color-rule-dk);
+  }
+
+  /* Worn metal plate with corner rivets */
+  .dl-metal {
+    color: var(--color-paper);
+    background-color: var(--color-metal);
+    background-image:
+      radial-gradient(circle 3px at 10px 10px, var(--color-metal-hi), #0000 80%),
+      radial-gradient(circle 3px at calc(100% - 10px) 10px, var(--color-metal-hi), #0000 80%),
+      radial-gradient(circle 3px at 10px calc(100% - 10px), var(--color-metal-hi), #0000 80%),
+      radial-gradient(circle 3px at calc(100% - 10px) calc(100% - 10px), var(--color-metal-hi), #0000 80%),
+      var(--tex-scratch), var(--tex-noise),
+      linear-gradient(170deg, var(--color-metal-2), var(--color-metal));
+    border: 3px solid var(--color-metal-3);
+    border-radius: var(--radius-plate);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08), var(--shadow-lift);
+  }
+  .dl-metal-key {
+    color: var(--color-ink);
+    background: linear-gradient(var(--color-paper-hi), var(--color-paper-lo));
+    border-radius: var(--radius-tag);
+    box-shadow: 0 3px 0 #000a, inset 0 -2px 0 rgb(38 33 29 / 0.15);
+  }
+  .dl-metal-key[aria-pressed="true"] {
+    color: var(--color-paper-hi);
+    background: linear-gradient(var(--color-stamp), var(--color-stamp-dk));
+    box-shadow: 0 1px 0 #000a, inset 0 2px 3px rgb(0 0 0 / 0.3);
+    transform: translateY(2px);
+  }
+
+  /* Binder clip ornament: place on a relative parent */
+  .dl-clip::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: -14px;
+    width: 64px;
+    height: 26px;
+    transform: translateX(-50%);
+    background:
+      radial-gradient(circle 4px at 50% 8px, var(--color-metal) 90%, #0000),
+      linear-gradient(180deg, #b9b4ab, #6f6a63);
+    border-radius: 6px 6px 3px 3px;
+    box-shadow: 0 3px 4px rgb(0 0 0 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.5);
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  .dl-scrim { background: linear-gradient(90deg, rgb(26 20 16 / 0.72), rgb(26 20 16 / 0.5)); }
+
+  /* Receipt leader row: label .... value */
+  .dl-leader { display: flex; align-items: baseline; gap: 6px; font-family: var(--font-mono); }
+  .dl-leader > :nth-child(2) { flex: 1; border-bottom: 2px dotted var(--color-ink-3); transform: translateY(-4px); }
+
+  /* Segmented control (paper strip with ink-filled active cell) */
+  .dl-seg { display: grid; border: 1.5px solid var(--color-ink); border-radius: var(--radius-tag); overflow: hidden; background: var(--color-paper-hi); }
+  .dl-seg > button { border-left: 1px solid var(--color-rule-dk); }
+  .dl-seg > button:first-child { border-left: 0; }
+  .dl-seg > button[aria-pressed="true"] { background: var(--color-ink); color: var(--color-paper-hi); }
+
+  /* HUD paper tag (luggage-tag strip) */
+  .dl-tag {
+    background-color: var(--color-paper-hi);
+    background-image: var(--tex-noise);
+    color: var(--color-ink);
+    border-radius: var(--radius-xs);
+    border-left: 4px solid var(--color-stamp);
+    box-shadow: var(--shadow-paper);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dl-btn:active, .dl-press:active, .dl-metal-key[aria-pressed="true"] { transform: none; }
+}

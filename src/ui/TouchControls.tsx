@@ -127,12 +127,12 @@ export function TouchControls() {
         }}
         onPointerCancel={resetStick}
         style={{ touchAction: 'none' }}
-        className="pointer-events-auto relative w-[112px] h-[112px] rounded-full bg-[#2c2a2e]/26 border-2 border-[#f7f1e6] flex items-center justify-center"
+        className="pointer-events-auto relative w-[112px] h-[112px] rounded-full bg-ink/30 border-[3px] border-dashed border-paper/80 flex items-center justify-center"
       >
         <div
           ref={knobRef}
           style={{ transform: 'translate3d(0px, 0px, 0) scale(1)' }}
-          className="w-[46px] h-[46px] rounded-full bg-[#f7f1e6] border border-[#d6c8b6] shadow-md will-change-transform"
+          className="w-[46px] h-[46px] rounded-full bg-paper-hi border-2 border-ink shadow-paper will-change-transform"
         />
       </div>
 
@@ -156,10 +156,10 @@ export function TouchControls() {
             setSprinting(false);
             inputManager.setTouchSprint(false);
           }}
-          className={`min-w-[58px] h-[54px] px-3 rounded-full font-semibold text-xs border shadow-md transition-transform duration-100 select-none whitespace-nowrap ${
+          className={`min-w-[58px] h-[54px] px-3 rounded-plate font-display font-bold uppercase tracking-[0.04em] text-[15px] border-2 shadow-[0_4px_0_rgb(38_33_29/0.6)] transition-transform duration-100 select-none whitespace-nowrap ${
             sprinting
-              ? 'bg-[#2c2a2e] text-[#fdf9f2] border-[#2c2a2e] scale-[0.97]'
-              : 'bg-[#f7f1e6] text-[#2c2a2e] border-[#d6c8b6]'
+              ? 'bg-ink text-paper-hi border-ink translate-y-[3px] shadow-none'
+              : 'bg-paper-hi text-ink border-ink/70'
           }`}
         >
           {isBioFlight
@@ -189,10 +189,10 @@ export function TouchControls() {
             setJumping(false);
             inputManager.setTouchJump(false);
           }}
-          className={`min-w-[60px] h-[56px] px-3 rounded-full font-semibold text-xs border shadow-md transition-transform duration-100 select-none whitespace-nowrap ${
+          className={`min-w-[60px] h-[56px] px-3 rounded-plate font-display font-bold uppercase tracking-[0.04em] text-[15px] border-2 shadow-[0_4px_0_rgb(38_33_29/0.6)] transition-transform duration-100 select-none whitespace-nowrap ${
             jumping
-              ? 'bg-[#2c2a2e] text-[#fdf9f2] border-[#2c2a2e] scale-[0.97]'
-              : 'bg-[#f7f1e6] text-[#2c2a2e] border-[#d6c8b6]'
+              ? 'bg-ink text-paper-hi border-ink translate-y-[3px] shadow-none'
+              : 'bg-paper-hi text-ink border-ink/70'
           }`}
         >
           {isBioFlight ? VI.buttons.flap : VI.buttons.jump}
@@ -205,10 +205,10 @@ export function TouchControls() {
             e.stopPropagation();
             handleActionPress();
           }}
-          className={`min-w-[64px] h-[64px] px-3 rounded-full font-semibold text-xs border shadow-md active:scale-[0.97] transition-transform duration-100 select-none ${
+          className={`min-w-[64px] h-[64px] px-3 rounded-plate font-display font-bold uppercase tracking-[0.04em] text-[15px] border-2 shadow-[0_4px_0_rgb(38_33_29/0.6)] dl-press transition-transform duration-100 select-none ${
             prompt
-              ? 'bg-[#df6b4e] text-[#fdf9f2] border-[#ce5a3e]'
-              : 'bg-[#2c2a2e] text-[#fdf9f2] border-[#4b4540]'
+              ? 'bg-stamp text-paper-hi border-stamp-dk'
+              : 'bg-metal text-paper-hi border-metal-3'
           }`}
         >
           {actionLabel}

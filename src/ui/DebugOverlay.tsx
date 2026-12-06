@@ -49,18 +49,18 @@ export default function DebugOverlay() {
 
   return (
     <div
-      className="fixed top-[68px] right-3 z-40 pointer-events-auto text-xs text-[#2c2a2e] select-none"
+      className="fixed top-[68px] right-3 z-40 pointer-events-auto text-xs text-ink select-none"
       data-testid="debug-overlay"
     >
-      <div className="rounded-xl bg-[#f7f1e6] border border-[#d6c8b6] shadow-lg overflow-hidden min-w-[276px]">
-        <div className="flex items-center justify-between px-3 py-2 gap-2 tabular-nums bg-[#ece2d2]">
+      <div className="rounded-tag bg-paper border border-rule shadow-lift overflow-hidden min-w-[276px]">
+        <div className="flex items-center justify-between px-3 py-2 gap-2 tabular-nums bg-paper-lo">
           <div className="flex items-center gap-2.5 font-mono text-[11px] whitespace-nowrap">
             <span>
-              {VI.debug.fps}: <strong className="text-[#2c2a2e]">{stats.fps}</strong>
+              {VI.debug.fps}: <strong className="text-ink">{stats.fps}</strong>
             </span>
             <span>
               {VI.debug.drawCalls}:{' '}
-              <strong className={stats.drawCalls <= 150 ? 'text-[#396b45]' : 'text-[#c24b32]'}>
+              <strong className={stats.drawCalls <= 150 ? 'text-ok' : 'text-stamp'}>
                 {stats.drawCalls}
               </strong>
             </span>
@@ -68,13 +68,13 @@ export default function DebugOverlay() {
           <button
             type="button"
             onClick={() => setOpen((v) => !v)}
-            className="px-2.5 py-1 rounded-lg bg-[#fdf9f2] hover:bg-[#ffffff] border border-[#d6c8b6] text-[11px] font-semibold cursor-pointer whitespace-nowrap shrink-0"
+            className="px-2.5 py-1 rounded-tag bg-paper-hi hover:bg-paper-hi border border-rule text-[11px] font-semibold cursor-pointer whitespace-nowrap shrink-0"
           >
             {VI.debug.title}
           </button>
         </div>
 
-        <div className="px-3 py-1.5 text-[11px] text-[#5c554f] font-mono tabular-nums flex items-center justify-between">
+        <div className="px-3 py-1.5 text-[11px] text-ink-2 font-mono tabular-nums flex items-center justify-between">
           <span>
             {VI.debug.triangles}: {stats.triangles.toLocaleString('vi-VN')}
           </span>
@@ -94,7 +94,7 @@ export default function DebugOverlay() {
                     e.currentTarget.blur();
                     enterFlightTestZone();
                   }}
-                  className="flex-1 py-1.5 px-2.5 rounded-lg bg-[#df6b4e] hover:bg-[#ce5a3e] active:scale-[0.97] text-[#fdf9f2] text-[11px] font-semibold cursor-pointer transition-transform duration-150"
+                  className="flex-1 py-1.5 px-2.5 rounded-tag dl-btn-primary dl-press text-paper-hi text-[11px] font-semibold cursor-pointer transition-transform duration-150"
                 >
                   {VI.debug.flightZoneBtn}
                 </button>
@@ -105,7 +105,7 @@ export default function DebugOverlay() {
                     e.currentTarget.blur();
                     debugGrantProgress();
                   }}
-                  className="py-1.5 px-2.5 rounded-lg bg-[#fdf9f2] hover:bg-[#ffffff] active:scale-[0.97] border border-[#d6c8b6] text-[#2c2a2e] text-[11px] font-semibold cursor-pointer transition-transform duration-150 whitespace-nowrap"
+                  className="py-1.5 px-2.5 rounded-tag bg-paper-hi hover:bg-paper-hi dl-press border border-rule text-ink text-[11px] font-semibold cursor-pointer transition-transform duration-150 whitespace-nowrap"
                 >
                   {VI.debug.grantProgressBtn}
                 </button>
@@ -118,7 +118,7 @@ export default function DebugOverlay() {
                     e.currentTarget.blur();
                     debugUnlockVan();
                   }}
-                  className="flex-1 py-1.5 px-2.5 rounded-lg bg-[#2c2a2e] hover:bg-[#3f3c42] active:scale-[0.97] text-[#fdf9f2] text-[11px] font-semibold cursor-pointer transition-transform duration-150 whitespace-nowrap"
+                  className="flex-1 py-1.5 px-2.5 rounded-tag bg-ink hover:bg-metal-2 dl-press text-paper-hi text-[11px] font-semibold cursor-pointer transition-transform duration-150 whitespace-nowrap"
                 >
                   {VI.debug.unlockVanBtn}
                 </button>
@@ -129,7 +129,7 @@ export default function DebugOverlay() {
                     e.currentTarget.blur();
                     debugTriggerIncident();
                   }}
-                  className="flex-1 py-1.5 px-2.5 rounded-lg bg-[#fdf9f2] hover:bg-[#ffffff] active:scale-[0.97] border border-[#d6c8b6] text-[#2c2a2e] text-[11px] font-semibold cursor-pointer transition-transform duration-150 whitespace-nowrap"
+                  className="flex-1 py-1.5 px-2.5 rounded-tag bg-paper-hi hover:bg-paper-hi dl-press border border-rule text-ink text-[11px] font-semibold cursor-pointer transition-transform duration-150 whitespace-nowrap"
                 >
                   {VI.debug.triggerIncidentBtn}
                 </button>
@@ -142,7 +142,7 @@ export default function DebugOverlay() {
                     e.currentTarget.blur();
                     debugUnlockGravBoots();
                   }}
-                  className="flex-1 py-1.5 px-2.5 rounded-lg bg-[#2c2a2e] hover:bg-[#3f3c42] active:scale-[0.97] text-[#fdf9f2] text-[11px] font-semibold cursor-pointer transition-transform duration-150 whitespace-nowrap"
+                  className="flex-1 py-1.5 px-2.5 rounded-tag bg-ink hover:bg-metal-2 dl-press text-paper-hi text-[11px] font-semibold cursor-pointer transition-transform duration-150 whitespace-nowrap"
                 >
                   {VI.debug.unlockGravBtn}
                 </button>
@@ -153,7 +153,7 @@ export default function DebugOverlay() {
                     e.currentTarget.blur();
                     debugWarpRooftops();
                   }}
-                  className="flex-1 py-1.5 px-2.5 rounded-lg bg-[#df6b4e] hover:bg-[#ce5a3e] active:scale-[0.97] text-[#fdf9f2] text-[11px] font-semibold cursor-pointer transition-transform duration-150 whitespace-nowrap"
+                  className="flex-1 py-1.5 px-2.5 rounded-tag dl-btn-primary dl-press text-paper-hi text-[11px] font-semibold cursor-pointer transition-transform duration-150 whitespace-nowrap"
                 >
                   {VI.debug.warpRooftopsBtn}
                 </button>
@@ -166,7 +166,7 @@ export default function DebugOverlay() {
                     e.currentTarget.blur();
                     debugUnlockMech();
                   }}
-                  className="flex-1 py-1.5 px-2.5 rounded-lg bg-[#2c2a2e] hover:bg-[#3f3c42] active:scale-[0.97] text-[#fdf9f2] text-[11px] font-semibold cursor-pointer transition-transform duration-150 whitespace-nowrap"
+                  className="flex-1 py-1.5 px-2.5 rounded-tag bg-ink hover:bg-metal-2 dl-press text-paper-hi text-[11px] font-semibold cursor-pointer transition-transform duration-150 whitespace-nowrap"
                 >
                   {VI.debug.unlockMechBtn}
                 </button>
@@ -177,7 +177,7 @@ export default function DebugOverlay() {
                     e.currentTarget.blur();
                     debugWarpMountains();
                   }}
-                  className="flex-1 py-1.5 px-2.5 rounded-lg bg-[#df6b4e] hover:bg-[#ce5a3e] active:scale-[0.97] text-[#fdf9f2] text-[11px] font-semibold cursor-pointer transition-transform duration-150 whitespace-nowrap"
+                  className="flex-1 py-1.5 px-2.5 rounded-tag dl-btn-primary dl-press text-paper-hi text-[11px] font-semibold cursor-pointer transition-transform duration-150 whitespace-nowrap"
                 >
                   {VI.debug.warpMountainsBtn}
                 </button>
@@ -191,7 +191,7 @@ export default function DebugOverlay() {
                   e.currentTarget.blur();
                   exitFlightTestZone();
                 }}
-                className="flex-1 py-1.5 px-2.5 rounded-lg bg-[#2c2a2e] hover:bg-[#3f3c42] active:scale-[0.97] text-[#fdf9f2] text-[11px] font-semibold cursor-pointer transition-transform duration-150"
+                className="flex-1 py-1.5 px-2.5 rounded-tag bg-ink hover:bg-metal-2 dl-press text-paper-hi text-[11px] font-semibold cursor-pointer transition-transform duration-150"
               >
                 {VI.debug.cityZoneBtn}
               </button>
@@ -201,7 +201,7 @@ export default function DebugOverlay() {
                   e.currentTarget.blur();
                   enterFlightTestZone();
                 }}
-                className="py-1.5 px-2.5 rounded-lg bg-[#fdf9f2] hover:bg-[#ffffff] active:scale-[0.97] border border-[#d6c8b6] text-[#2c2a2e] text-[11px] font-semibold cursor-pointer transition-transform duration-150"
+                className="py-1.5 px-2.5 rounded-tag bg-paper-hi hover:bg-paper-hi dl-press border border-rule text-ink text-[11px] font-semibold cursor-pointer transition-transform duration-150"
               >
                 {VI.flightTest.resetRun}
               </button>
@@ -210,12 +210,12 @@ export default function DebugOverlay() {
         </div>
 
         {open && (
-          <div className="border-t border-[#dfd2c0] px-3 py-2.5 max-h-[44dvh] overflow-y-auto space-y-2">
+          <div className="border-t border-rule px-3 py-2.5 max-h-[44dvh] overflow-y-auto space-y-2">
             {TUNING_SLIDERS.map((slider) => (
               <label key={slider.key} className="block">
                 <div className="flex items-center justify-between text-[11px] mb-0.5 tabular-nums">
-                  <span className="text-[#2c2a2e] font-medium">{slider.label}</span>
-                  <span className="font-mono text-[#635b55]">
+                  <span className="text-ink font-medium">{slider.label}</span>
+                  <span className="font-mono text-ink-2">
                     {Number(values[slider.key]).toFixed(2)}
                   </span>
                 </div>
@@ -226,7 +226,7 @@ export default function DebugOverlay() {
                   step={slider.step}
                   value={values[slider.key]}
                   onChange={(e) => handleChange(slider.key, parseFloat(e.target.value))}
-                  className="w-full accent-[#df6b4e]"
+                  className="w-full accent-stamp"
                 />
               </label>
             ))}
@@ -234,7 +234,7 @@ export default function DebugOverlay() {
             <button
               type="button"
               onClick={handleReset}
-              className="w-full mt-1 py-2 rounded-lg bg-[#df6b4e] hover:bg-[#ce5a3e] text-[#fdf9f2] text-[11px] font-semibold cursor-pointer active:scale-[0.97]"
+              className="w-full mt-1 py-2 rounded-tag dl-btn-primary text-paper-hi text-[11px] font-semibold cursor-pointer dl-press"
             >
               {VI.debug.reset}
             </button>

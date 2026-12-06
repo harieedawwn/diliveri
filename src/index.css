@@ -3,6 +3,8 @@
 @import "@fontsource/be-vietnam-pro/500.css";
 @import "@fontsource/be-vietnam-pro/600.css";
 @import "@fontsource/be-vietnam-pro/700.css";
+@import "./styles/tokens.css";
+@import "./styles/components.css";
 
 @layer base {
   html,
@@ -13,9 +15,9 @@
     margin: 0;
     padding: 0;
     overflow: hidden;
-    background-color: #d9c5b2;
-    color: #2b2726;
-    font-family: "Be Vietnam Pro", system-ui, -apple-system, sans-serif;
+    background-color: var(--color-kraft);
+    color: var(--color-ink);
+    font-family: var(--font-body);
     -webkit-font-smoothing: antialiased;
     user-select: none;
     -webkit-user-select: none;

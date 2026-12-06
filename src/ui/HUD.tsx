@@ -26,6 +26,7 @@ import {
 } from '../world/neighbourhoodData';
 import { ELEVATED_MAP_RECTS } from '../world/skateZoneData';
 import { INDUSTRIAL_BUILDINGS, VAN_ZONE_ROAD_RECTS } from '../world/vanZonesData';
+import { PAL } from './palette';
 
 function fillRoundedRect(
   ctx: CanvasRenderingContext2D,
@@ -126,7 +127,7 @@ function MinimapCanvas() {
         const scaleX = mapW / span;
         const scaleZ = mapH / spanZ;
 
-        ctx.fillStyle = '#e5eef3';
+        ctx.fillStyle = PAL.sky;
         ctx.fillRect(0, 0, w, h);
 
         // Warm thermal updraft circles
@@ -140,7 +141,7 @@ function MinimapCanvas() {
         // Floating island silhouettes
         for (const isl of FLOATING_ISLANDS) {
           ctx.fillStyle =
-            isl.kind === 'spire_pad' ? '#df6b4e' : isl.kind === 'start' ? '#8ea878' : '#b7ab9a';
+            isl.kind === 'spire_pad' ? PAL.stamp : isl.kind === 'start' ? PAL.green : PAL.rule;
           ctx.beginPath();
           ctx.ellipse(
             toX(isl.x),
@@ -155,7 +156,7 @@ function MinimapCanvas() {
         }
 
         // Sky rings as subtle golden dots
-        ctx.fillStyle = '#d49a4c';
+        ctx.fillStyle = PAL.kraft;
         for (const r of FLIGHT_RINGS) {
           ctx.beginPath();
           ctx.arc(toX(r.x), toY(r.z), 3, 0, Math.PI * 2);
@@ -170,7 +171,7 @@ function MinimapCanvas() {
         // Dashed route to high landing pad
         if (storeState.activeRun) {
           ctx.save();
-          ctx.strokeStyle = '#df6b4e';
+          ctx.strokeStyle = PAL.stamp;
           ctx.lineWidth = 2.4;
           ctx.setLineDash([5, 4]);
           ctx.beginPath();
@@ -179,7 +180,7 @@ function MinimapCanvas() {
           ctx.stroke();
           ctx.restore();
 
-          ctx.strokeStyle = '#df6b4e';
+          ctx.strokeStyle = PAL.stamp;
           ctx.lineWidth = 2.6;
           ctx.beginPath();
           ctx.arc(tx, ty, 11, 0, Math.PI * 2);
@@ -197,13 +198,13 @@ function MinimapCanvas() {
         ctx.lineTo(-7, 7);
         ctx.closePath();
         ctx.lineWidth = 3;
-        ctx.strokeStyle = '#fdf9f2';
+        ctx.strokeStyle = PAL.paperHi;
         ctx.stroke();
-        ctx.fillStyle = '#2c2a2e';
+        ctx.fillStyle = PAL.ink;
         ctx.fill();
         ctx.restore();
 
-        ctx.fillStyle = '#5a6b75';
+        ctx.fillStyle = PAL.ok;
         ctx.font = '700 13px "Be Vietnam Pro", sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'top';
@@ -220,19 +221,19 @@ function MinimapCanvas() {
       const scale = mapW / (viewHalf * 2);
 
       // Opaque warm-ivory paper background
-      ctx.fillStyle = '#f2e9da';
+      ctx.fillStyle = PAL.paper;
       ctx.fillRect(0, 0, w, h);
 
       // Sông Chiều river strip on the east edge (x > 186) & East Canal water strip (x = 48.4..54.6)
       const riverLeft = toX(186);
       if (riverLeft < w) {
-        ctx.fillStyle = '#9ec3cc';
+        ctx.fillStyle = PAL.water;
         ctx.fillRect(Math.max(0, riverLeft), 0, w - Math.max(0, riverLeft), h);
       }
       const canalLeft = toX(EAST_CANAL.minX);
       const canalW = (EAST_CANAL.maxX - EAST_CANAL.minX) * scale;
       if (canalLeft + canalW > 0 && canalLeft < w) {
-        ctx.fillStyle = '#9ec3cc';
+        ctx.fillStyle = PAL.water;
         ctx.fillRect(canalLeft, toY(-12), Math.max(4, canalW), 24 * scale);
       }
 
@@ -240,9 +241,9 @@ function MinimapCanvas() {
       const drawRoadList = (list: typeof ROAD_RECTS) => {
         for (const r of list) {
           if (r.kind === 'road') {
-            ctx.fillStyle = '#d3c5b3';
+            ctx.fillStyle = PAL.paperLo;
           } else if (r.kind === 'alley' || r.kind === 'plaza') {
-            ctx.fillStyle = '#e4d8c6';
+            ctx.fillStyle = PAL.stampTint;
           } else {
             continue;
           }
@@ -259,7 +260,7 @@ function MinimapCanvas() {
       drawRoadList(VAN_ZONE_ROAD_RECTS);
 
       // Elevated rooftop skate decks & overpass (warm sunlit sandstone accent)
-      ctx.fillStyle = '#d9b589';
+      ctx.fillStyle = PAL.rule;
       for (const deck of ELEVATED_MAP_RECTS) {
         const dx0 = toX(deck.x - deck.w * 0.5);
         const dy0 = toY(deck.z - deck.d * 0.5);
@@ -271,7 +272,7 @@ function MinimapCanvas() {
 
       // Mountain mesas & high Wind Station tower pad
       for (const m of MOUNTAIN_MAP_RECTS) {
-        ctx.fillStyle = m.kind === 'tower' ? '#df6b4e' : m.kind === 'pad' ? '#a28e7b' : '#b7a693';
+        ctx.fillStyle = m.kind === 'tower' ? PAL.stamp : m.kind === 'pad' ? PAL.ruleDk : PAL.rule;
         const mx0 = toX(m.x - m.w * 0.5);
         const my0 = toY(m.z - m.d * 0.5);
         const mw = Math.max(5, m.w * scale);
@@ -281,7 +282,7 @@ function MinimapCanvas() {
       }
 
       // Market canopies as warm terracotta/sage dots
-      ctx.fillStyle = '#cf8566';
+      ctx.fillStyle = PAL.kraft;
       for (const st of MARKET_STALLS) {
         const sx = toX(st.x - st.w * 0.5);
         const sy = toY(st.z - st.d * 0.5);
@@ -292,7 +293,7 @@ function MinimapCanvas() {
       }
 
       // Softly rounded warm-slate building blocks from all city zones
-      ctx.fillStyle = '#b9ab9a';
+      ctx.fillStyle = PAL.rule;
       const drawBuildings = (list: typeof BUILDINGS) => {
         for (const b of list) {
           const bx = toX(b.x - b.w * 0.5);
@@ -311,9 +312,9 @@ function MinimapCanvas() {
       const dx = toX(DEPOT_POINT.x);
       const dy = toY(DEPOT_POINT.z);
       if (dx > -10 && dx < w + 10 && dy > -10 && dy < h + 10) {
-        ctx.fillStyle = '#fdf9f2';
+        ctx.fillStyle = PAL.paperHi;
         fillRoundedRect(ctx, dx - 6, dy - 6, 12, 12, 3);
-        ctx.fillStyle = '#b87a4a';
+        ctx.fillStyle = PAL.ruleDk;
         fillRoundedRect(ctx, dx - 4.5, dy - 4.5, 9, 9, 2);
       }
 
@@ -325,7 +326,7 @@ function MinimapCanvas() {
         const bx = toX(runtimeState.vehicles.bike.x);
         const by = toY(runtimeState.vehicles.bike.z);
         if (bx > 4 && bx < w - 4 && by > 4 && by < h - 4) {
-          ctx.fillStyle = '#4a7a85';
+          ctx.fillStyle = PAL.waterDk;
           ctx.beginPath();
           ctx.arc(bx, by, 4.5, 0, Math.PI * 2);
           ctx.fill();
@@ -338,7 +339,7 @@ function MinimapCanvas() {
         const mx = toX(runtimeState.vehicles.moto.x);
         const my = toY(runtimeState.vehicles.moto.z);
         if (mx > 4 && mx < w - 4 && my > 4 && my < h - 4) {
-          ctx.fillStyle = '#df6b4e';
+          ctx.fillStyle = PAL.stamp;
           ctx.beginPath();
           ctx.arc(mx, my, 4.5, 0, Math.PI * 2);
           ctx.fill();
@@ -351,9 +352,9 @@ function MinimapCanvas() {
         const vx = toX(runtimeState.vehicles.van.x);
         const vy = toY(runtimeState.vehicles.van.z);
         if (vx > 4 && vx < w - 4 && vy > 4 && vy < h - 4) {
-          ctx.fillStyle = '#2c2a2e';
+          ctx.fillStyle = PAL.ink;
           fillRoundedRect(ctx, vx - 6, vy - 4.5, 12, 9, 2.5);
-          ctx.fillStyle = '#df6b4e';
+          ctx.fillStyle = PAL.stamp;
           fillRoundedRect(ctx, vx - 4, vy - 2.5, 8, 5, 1.5);
         }
       }
@@ -372,7 +373,7 @@ function MinimapCanvas() {
 
         if (orderedStops.length > 0) {
           ctx.save();
-          ctx.strokeStyle = '#df6b4e';
+          ctx.strokeStyle = PAL.stamp;
           ctx.lineWidth = 2.6;
           ctx.setLineDash([5, 4]);
           ctx.beginPath();
@@ -392,19 +393,19 @@ function MinimapCanvas() {
             const ty = Math.max(14, Math.min(h - 14, rawTy));
 
             if (idx === 0) {
-              ctx.strokeStyle = '#df6b4e';
+              ctx.strokeStyle = PAL.stamp;
               ctx.lineWidth = 2.8;
               ctx.beginPath();
               ctx.arc(tx, ty, 11, 0, Math.PI * 2);
               ctx.stroke();
             }
 
-            ctx.fillStyle = idx === 0 ? '#df6b4e' : '#2c2a2e';
+            ctx.fillStyle = idx === 0 ? PAL.stamp : PAL.ink;
             ctx.beginPath();
             ctx.arc(tx, ty, 7.5, 0, Math.PI * 2);
             ctx.fill();
 
-            ctx.fillStyle = '#fdf9f2';
+            ctx.fillStyle = PAL.paperHi;
             ctx.font = '700 10px "Be Vietnam Pro", sans-serif';
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
@@ -424,14 +425,14 @@ function MinimapCanvas() {
       ctx.lineTo(-7, 7);
       ctx.closePath();
       ctx.lineWidth = 3;
-      ctx.strokeStyle = '#fdf9f2';
+      ctx.strokeStyle = PAL.paperHi;
       ctx.stroke();
-      ctx.fillStyle = '#2c2a2e';
+      ctx.fillStyle = PAL.ink;
       ctx.fill();
       ctx.restore();
 
       // Subtle North compass tick at top-center
-      ctx.fillStyle = '#756b63';
+      ctx.fillStyle = PAL.ink3;
       ctx.font = '700 13px "Be Vietnam Pro", sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'top';
@@ -452,7 +453,7 @@ function MinimapCanvas() {
         useGameStore.getState().openMapModal();
       }}
       aria-label={VI.buttons.map}
-      className="pointer-events-auto rounded-2xl overflow-hidden border-2 border-[#d6c8b6] hover:border-[#b9a996] active:scale-[0.98] shadow-sm bg-[#f2e9da] w-[76px] h-[76px] lg:w-[116px] lg:h-[116px] shrink-0 cursor-pointer transition-transform duration-150"
+      className="pointer-events-auto rounded-full overflow-hidden border-[3px] border-ink outline-[5px] outline-kraft -outline-offset-[1px] dl-press shadow-lift bg-paper w-[76px] h-[76px] lg:w-[116px] lg:h-[116px] m-[5px] shrink-0 cursor-pointer"
     >
       <canvas
         ref={canvasRef}
@@ -609,9 +610,9 @@ export function HUD() {
         <div className="flex items-start gap-2 lg:gap-2.5 max-w-[54vw] lg:max-w-[440px]">
           <MinimapCanvas />
 
-          <div className="bg-[#f7f1e6] border border-[#d6c8b6] rounded-2xl px-2.5 py-2 lg:px-3.5 lg:py-2.5 shadow-sm text-[#2c2a2e] min-w-[152px] lg:min-w-[186px]">
+          <div className="dl-tag px-2.5 py-1.5 lg:px-3.5 lg:py-2 min-w-[152px] lg:min-w-[186px]">
             <div className="flex items-center justify-between gap-2 lg:gap-3 text-[11px] lg:text-xs">
-              <span className="font-bold tracking-tight text-[#2c2a2e] truncate">
+              <span className="font-display font-bold uppercase tracking-[0.04em] text-[14px] lg:text-[16px] text-ink truncate">
                 {mountedVehicle === 'van'
                   ? VI.tiers.tier_3_van.name
                   : mountedVehicle === 'moto'
@@ -626,35 +627,35 @@ export function HUD() {
                             ? VI.tiers.tier_4_gravboots.name
                             : VI.brand}
               </span>
-              <span className="flex items-center gap-2 font-semibold text-[#5a514a] tabular-nums shrink-0">
+              <span className="flex items-center gap-2 font-mono font-bold text-ink-2 tabular-nums shrink-0">
                 <span data-testid="hud-money">{formatMoney(money)}</span>
-                <span aria-hidden="true" className="text-[#bfb2a1]">
+                <span aria-hidden="true" className="text-rule">
                   ·
                 </span>
-                <span data-testid="hud-reputation" className="text-[#635b55]">
+                <span data-testid="hud-reputation" className="text-ink-2">
                   {VI.hud.reputationLabel} {reputation}
                 </span>
               </span>
             </div>
 
             {nextStopInfo ? (
-              <div className="mt-1.5 pt-1.5 border-t border-[#e3d7c6]" data-testid="hud-active-run">
+              <div className="mt-1.5 pt-1.5 dl-dash" data-testid="hud-active-run">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs sm:text-sm font-semibold text-[#2c2a2e] truncate">
+                  <span className="text-xs sm:text-sm font-semibold text-ink truncate">
                     {nextStopInfo.itemName}
                   </span>
                   {nextStopInfo.totalCount > 1 && (
-                    <span className="text-[11px] font-semibold text-[#635b55] tabular-nums shrink-0">
+                    <span className="text-[11px] font-semibold text-ink-2 tabular-nums shrink-0">
                       {VI.hud.remainingStops} {nextStopInfo.remainingCount}/{nextStopInfo.totalCount}
                     </span>
                   )}
                 </div>
-                <div className="flex items-center gap-1.5 text-[11px] sm:text-xs text-[#635b55] mt-0.5">
+                <div className="flex items-center gap-1.5 text-[11px] sm:text-xs text-ink-2 mt-0.5">
                   <span className="truncate">
                     {VI.hud.deliverTo}: {nextStopInfo.destinationName}
                   </span>
                   <span aria-hidden="true">·</span>
-                  <span className="tabular-nums font-semibold text-[#2c2a2e] shrink-0">
+                  <span className="tabular-nums font-semibold text-ink shrink-0">
                     {nextStopInfo.distance} {VI.hud.distanceUnit}
                   </span>
                   {nextStopInfo.timeRemainingSec !== null && (
@@ -662,7 +663,7 @@ export function HUD() {
                       <span aria-hidden="true">·</span>
                       <span
                         className={`tabular-nums font-semibold shrink-0 ${
-                          nextStopInfo.timeRemainingSec > 0 ? 'text-[#8d3c26]' : 'text-[#756b63]'
+                          nextStopInfo.timeRemainingSec > 0 ? 'text-stamp-ink' : 'text-ink-3'
                         }`}
                       >
                         {nextStopInfo.timeRemainingSec > 0
@@ -674,7 +675,7 @@ export function HUD() {
                 </div>
               </div>
             ) : (
-              <p className="mt-1.5 pt-1.5 border-t border-[#e3d7c6] text-[11px] sm:text-xs text-[#635b55] leading-snug">
+              <p className="mt-1.5 pt-1.5 dl-dash text-[11px] sm:text-xs text-ink-2 leading-snug">
                 {VI.hud.noOrder}
               </p>
             )}
@@ -692,9 +693,9 @@ export function HUD() {
                 enterFlightTestZone();
               }}
               aria-label={VI.flightTest.resetRun}
-              className="min-h-[44px] px-3.5 rounded-xl bg-[#f7f1e6] hover:bg-[#ece2d2] active:scale-[0.97] border border-[#d6c8b6] text-[#2c2a2e] text-xs sm:text-sm font-semibold flex items-center gap-1.5 shadow-sm transition-transform duration-150 ease-out cursor-pointer whitespace-nowrap"
+              className="min-h-[44px] px-3.5 dl-paper hover:bg-paper-hi dl-press text-ink font-display font-semibold uppercase tracking-[0.05em] text-[14px] lg:text-[16px] flex items-center gap-1.5 transition-transform duration-150 ease-out cursor-pointer whitespace-nowrap"
             >
-              <RotateCcw className="w-4 h-4 text-[#5a514a]" aria-hidden="true" />
+              <RotateCcw className="w-4 h-4 text-ink-2" aria-hidden="true" />
               <span>{VI.flightTest.resetRun}</span>
             </button>
           ) : (
@@ -717,14 +718,14 @@ export function HUD() {
                           ? VI.buttons.equipGravboots
                           : VI.buttons.equipFoot
                   }
-                  className={`min-h-[44px] px-3 rounded-xl active:scale-[0.97] border text-xs sm:text-sm font-semibold flex items-center gap-1.5 shadow-sm transition-transform duration-150 ease-out cursor-pointer whitespace-nowrap ${
+                  className={`min-h-[44px] px-3 rounded-tag dl-press border font-display font-semibold uppercase tracking-[0.05em] text-[14px] lg:text-[16px] flex items-center gap-1.5 transition-transform duration-150 ease-out cursor-pointer whitespace-nowrap ${
                     isWearingBioWings
-                      ? 'bg-[#4a7a85] hover:bg-[#3f6973] border-[#375c65] text-[#fdf9f2]'
+                      ? 'bg-ok hover:bg-ok border-ok text-paper-hi'
                       : isWearingMech
-                        ? 'bg-[#df6b4e] hover:bg-[#ce5a3e] border-[#b74e35] text-[#fdf9f2]'
+                        ? 'dl-btn-primary border-stamp-dk text-paper-hi'
                         : isWearingGravBoots
-                          ? 'bg-[#2c2a2e] hover:bg-[#3f3c42] border-[#4e4742] text-[#fdf9f2]'
-                          : 'bg-[#f7f1e6] hover:bg-[#ece2d2] border-[#d6c8b6] text-[#2c2a2e]'
+                          ? 'bg-ink hover:bg-metal-2 border-ink-2 text-paper-hi'
+                          : 'bg-paper hover:bg-paper-lo border-rule text-ink'
                   }`}
                 >
                   <span>
@@ -736,7 +737,7 @@ export function HUD() {
                           ? VI.tiers.tier_4_gravboots.name
                           : VI.tiers.tier_0_foot.name}
                   </span>
-                  <span className="text-[11px] opacity-75 hidden lg:inline [@media(pointer:coarse)]:hidden">· Q</span>
+                  <span className="dl-key hidden lg:inline-flex [@media(pointer:coarse)]:hidden">Q</span>
                 </button>
               )}
 
@@ -748,9 +749,9 @@ export function HUD() {
                   openOrderApp();
                 }}
                 aria-label={VI.buttons.orders}
-                className="min-h-[44px] px-2.5 lg:px-3.5 rounded-xl bg-[#f7f1e6] hover:bg-[#ece2d2] active:scale-[0.97] border border-[#d6c8b6] text-[#2c2a2e] text-xs lg:text-sm font-semibold flex items-center gap-1.5 shadow-sm transition-transform duration-150 ease-out cursor-pointer whitespace-nowrap"
+                className="min-h-[44px] px-2.5 lg:px-3.5 dl-paper hover:bg-paper-hi dl-press text-ink font-display font-semibold uppercase tracking-[0.05em] text-[14px] lg:text-[16px] flex items-center gap-1.5 transition-transform duration-150 ease-out cursor-pointer whitespace-nowrap"
               >
-                <Smartphone className="w-4 h-4 text-[#5a514a]" aria-hidden="true" />
+                <Smartphone className="w-4 h-4 text-ink-2" aria-hidden="true" />
                 <span>{VI.buttons.orders}</span>
               </button>
 
@@ -762,13 +763,13 @@ export function HUD() {
                   openUpgradeModal();
                 }}
                 aria-label={VI.buttons.upgrade}
-                className="relative min-h-[44px] px-2.5 lg:px-3.5 rounded-xl bg-[#f7f1e6] hover:bg-[#ece2d2] active:scale-[0.97] border border-[#d6c8b6] text-[#2c2a2e] text-xs lg:text-sm font-semibold flex items-center gap-1.5 shadow-sm transition-transform duration-150 ease-out cursor-pointer whitespace-nowrap"
+                className="relative min-h-[44px] px-2.5 lg:px-3.5 dl-paper hover:bg-paper-hi dl-press text-ink font-display font-semibold uppercase tracking-[0.05em] text-[14px] lg:text-[16px] flex items-center gap-1.5 transition-transform duration-150 ease-out cursor-pointer whitespace-nowrap"
               >
-                <ArrowUpCircle className="w-4 h-4 text-[#5a514a]" aria-hidden="true" />
+                <ArrowUpCircle className="w-4 h-4 text-ink-2" aria-hidden="true" />
                 <span>{VI.buttons.upgrade}</span>
                 {canAffordUpgrade && (
                   <span
-                    className="w-2 h-2 rounded-full bg-[#df6b4e] shrink-0"
+                    className="w-2 h-2 rounded-full bg-stamp shrink-0"
                     aria-hidden="true"
                   />
                 )}
@@ -782,7 +783,7 @@ export function HUD() {
                   openMapModal();
                 }}
                 aria-label={VI.buttons.map}
-                className="w-[44px] h-[44px] rounded-xl bg-[#f7f1e6] hover:bg-[#ece2d2] active:scale-[0.97] border border-[#d6c8b6] text-[#2c2a2e] flex items-center justify-center shadow-sm transition-transform duration-150 ease-out cursor-pointer"
+                className="w-[44px] h-[44px] dl-paper hover:bg-paper-hi dl-press text-ink flex items-center justify-center transition-transform duration-150 ease-out cursor-pointer"
               >
                 <Map className="w-4 h-4" aria-hidden="true" />
               </button>
@@ -797,7 +798,7 @@ export function HUD() {
               toggleFullscreen();
             }}
             aria-label={isFullscreen ? VI.buttons.exitFullscreen : VI.buttons.fullscreen}
-            className="w-[44px] h-[44px] rounded-xl bg-[#f7f1e6] hover:bg-[#ece2d2] active:scale-[0.97] border border-[#d6c8b6] text-[#2c2a2e] flex items-center justify-center shadow-sm transition-transform duration-150 ease-out cursor-pointer"
+            className="w-[44px] h-[44px] dl-paper hover:bg-paper-hi dl-press text-ink flex items-center justify-center transition-transform duration-150 ease-out cursor-pointer"
           >
             {isFullscreen ? (
               <Minimize2 className="w-4 h-4" aria-hidden="true" />
@@ -814,7 +815,7 @@ export function HUD() {
               setPaused(true);
             }}
             aria-label={VI.buttons.pause}
-            className="w-[44px] h-[44px] rounded-xl bg-[#f7f1e6] hover:bg-[#ece2d2] active:scale-[0.97] border border-[#d6c8b6] text-[#2c2a2e] flex items-center justify-center shadow-sm transition-transform duration-150 ease-out cursor-pointer"
+            className="w-[44px] h-[44px] dl-paper hover:bg-paper-hi dl-press text-ink flex items-center justify-center transition-transform duration-150 ease-out cursor-pointer"
           >
             <Pause className="w-4 h-4" aria-hidden="true" />
           </button>
@@ -841,7 +842,7 @@ export function HUD() {
                 transition: { duration: 0.15, ease: [0.23, 1, 0.32, 1] },
               }}
               role="status"
-              className="px-4 py-1.5 rounded-lg bg-[#2c2a2e] text-[#fdf9f2] text-xs sm:text-sm font-medium shadow-md border border-[#524b47]"
+              className="px-4 py-1.5 dl-paper border-l-4 border-stamp text-ink text-xs sm:text-sm font-medium -rotate-[0.6deg]"
             >
               {warningText}
             </motion.div>
@@ -874,17 +875,17 @@ export function HUD() {
                 handleContextualAction();
               }}
               data-testid={`prompt-${prompt.type}`}
-              className="pointer-events-auto relative overflow-hidden min-h-[46px] px-5 py-2.5 rounded-xl bg-[#df6b4e] hover:bg-[#ce5a3e] active:scale-[0.97] text-[#fdf9f2] shadow-md flex items-center gap-2.5 cursor-pointer transition-transform duration-150 ease-out"
+              className="pointer-events-auto relative overflow-hidden dl-btn dl-btn-primary min-h-[48px] px-5 py-2 flex items-center gap-2.5"
             >
-              <span className="font-semibold text-sm">{prompt.label}</span>
-              <span className="text-xs text-[#fde7dc] hidden lg:inline [@media(pointer:coarse)]:hidden">· E</span>
+              <span className="text-[19px]">{prompt.label}</span>
+              <span className="dl-key hidden lg:inline-flex [@media(pointer:coarse)]:hidden">E</span>
               {typeof prompt.incidentProgress === 'number' && (
                 <span
                   aria-hidden="true"
-                  className="absolute inset-x-0 bottom-0 h-1 bg-[#2c2a2e]/25"
+                  className="absolute inset-x-0 bottom-0 h-1 bg-ink/25"
                 >
                   <span
-                    className="block h-full bg-[#fdf9f2] transition-[width] duration-150 ease-out"
+                    className="block h-full bg-paper-hi transition-[width] duration-150 ease-out"
                     style={{ width: `${Math.round(prompt.incidentProgress * 100)}%` }}
                   />
                 </span>
