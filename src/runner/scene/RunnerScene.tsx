@@ -9,6 +9,7 @@ import type { RunSim } from '../state/RunSim';
 import type { Game } from '../systems/Game';
 import { EMPTY_HUD, useRunStore } from '../state/store';
 import { CameraRig } from './CameraRig';
+import { dropHint } from '../systems/events';
 import { PlayerView } from './PlayerView';
 import { WorldView } from './WorldView';
 
@@ -42,7 +43,7 @@ export function RunnerScene({ sim, game, debug, onWorld }: { sim: RunSim; game: 
       if (sim.justJumped) game.sfx('jump');
       if (sim.justLanded) game.sfx('land');
     }
-    world.sync(sim);
+    world.sync(sim); world.tickToss(sim, rawDt);
     const rig = rigRef.current, tz = toss.current;
     if (rig) {
       if (game.stamp && game.stamp.key !== tz.key) { tz.key = game.stamp.key; tz.t = FLOW.tossSeconds; rig.setParcelCount(0); } // parcel leaves the hands
@@ -57,7 +58,7 @@ export function RunnerScene({ sim, game, debug, onWorld }: { sim: RunSim; game: 
       const info = gl.info.render;
       useRunStore.getState().setHud(game.hud({
         ...EMPTY_HUD, speed: sim.speed, blocks: sim.seg.blocks, charges: sim.charges, pipsFlash: sim.pipsFlash > 0,
-        uturnHint: sim.seg.guide.move === 'back' && !sim.idle, fps: a.fps, calls: info.calls, tris: info.triangles,
+        uturnHint: sim.seg.guide.move === 'back' && !sim.idle, dropHint: dropHint(sim), fps: a.fps, calls: info.calls, tris: info.triangles,
       }));
     }
   });

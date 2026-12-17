@@ -1,6 +1,6 @@
 // Obstacle and pickup spawner for one segment (spec §8, §9, §11). Pure, seeded.
 // z = metres from the segment entry in the travel direction; the commit line is at z = segmentLength.
-import { GRID, OBSTACLE, PICKUPS, SPAWN, SPEED } from '../config/tuning';
+import { GRID, OBSTACLE, ORDERS, PICKUPS, SPAWN, SPEED } from '../config/tuning';
 import { Edge } from './grid';
 import { hash32, mulberry32 } from './hash';
 import { Lane } from './turns';
@@ -22,6 +22,7 @@ export interface SpawnParams {
   routeLane: Lane | null; // lane that must stay passable on the last row (null = no junction ahead)
   orderIndex: number; // difficulty tier (0 = first order)
   dropS?: number; // drop distance from the edge's first node, when this edge holds the order
+  dropLane?: Lane; // lane of the drop zone (side lane next to the door); undefined = clear every lane
   startZ?: number; // no rows before this (run start, continue, U-turn respawn)
   deadEnd?: boolean; // cul-de-sac: wall at L - 8, rows stop before it
   activePickups?: readonly PickupKind[];
@@ -38,6 +39,8 @@ export function reachable(prev: Row, next: Row, speed: number): boolean {
   const changes = Math.floor((next.z - (prev.z + prev.len)) / speed / SPAWN.laneChangeSeconds);
   return passableLanes(prev).some((p) => passableLanes(next).some((q) => Math.abs(p - q) <= changes));
 }
+/** Drop lane in travel terms: door on the left of travel = lane 0, right = lane 2. `side` is relative to the edge's first->second. */
+export const dropLaneOf = (side: 'L' | 'R', direction: 1 | -1): Lane => ((side === 'L' ? 1 : -1) * direction > 0 ? 0 : 2);
 export const dropZ = (dropS: number, direction: 1 | -1): number => (direction > 0 ? dropS : GRID.segmentLength - dropS);
 
 const BASE_KINDS: ObstacleKind[] = ['manhole', 'barrier', 'awning', 'wires', 'cart', 'truck'];
@@ -66,34 +69,47 @@ export function spawnSegment(p: SpawnParams): SpawnResult {
   const rows: Row[] = [];
   let cursor = Math.max(SPAWN.emptyAfterTurn, p.startZ ?? 0);
   let first = true;
+  const R = ORDERS.dropClearRadius;
   for (let guard = 0; guard < 60; guard++) {
     let z = cursor + rng() * (first ? 10 : 8);
     const prev = rows[rows.length - 1];
     const row = makeRow(rng, z, p, prev);
     if (row.kind === 'moto' && prev) z = row.z = Math.max(z, prev.z + prev.len + OBSTACLE.motoClear);
     if (row.z + row.len > zMax) { if (row.kind === 'moto' || row.z > zMax) break; cursor += 3; continue; }
-    if (dz !== null && row.z < dz + 8 && row.z + row.len > dz - 8) { cursor = Math.max(cursor, dz + 8.01); continue; }
+    if (dz !== null && row.z < dz + R && row.z + row.len > dz - R && (p.dropLane === undefined || row.lanes.includes(p.dropLane))) { cursor = Math.max(cursor, dz + R + 0.01); continue; }
     if (prev && !reachable(prev, row, p.speed)) { cursor += 4; continue; }
     rows.push(row);
     first = false;
     cursor = row.z + row.len + gap;
     if (row.kind === 'moto') cursor = Math.max(cursor, row.z + row.len + OBSTACLE.motoClear); // edge to edge, both sides
   }
-  fixRouteLane(rows, p, rng);
+  fixRouteLane(rows, p, rng, dz);
+  if (dz !== null && p.dropLane !== undefined) fixDropLane(rows, p, dz, rng);
   return { rows, pickups: placePickups(rng, rows, p, zMax, dz) };
 }
 
 /** The last row must keep the route lane passable: move a blocker off it, else drop the row. */
-function fixRouteLane(rows: Row[], p: SpawnParams, rng: () => number): void {
+function fixRouteLane(rows: Row[], p: SpawnParams, rng: () => number, dz: number | null): void {
   if (p.routeLane === null || p.deadEnd) return;
   for (let last = rows[rows.length - 1]; last && !isPassable(last, p.routeLane); last = rows[rows.length - 1]) {
     const prev = rows[rows.length - 2];
-    const options = LANES.filter((l) => l !== p.routeLane);
+    const inZone = dz !== null && last.z < dz + ORDERS.dropClearRadius && last.z + last.len > dz - ORDERS.dropClearRadius;
+    const options = LANES.filter((l) => l !== p.routeLane && !(inZone && l === p.dropLane));
     const lane = pickN(rng, options);
     const moved: Row = { ...last, lanes: [lane] };
     if (last.lanes.length === 1 && (!prev || reachable(prev, moved, p.speed))) rows[rows.length - 1] = moved;
     else rows.pop();
   }
+}
+
+/** The last row before the drop zone must leave the drop lane passable: move its blocker, else drop the row. */
+function fixDropLane(rows: Row[], p: SpawnParams, dz: number, rng: () => number): void {
+  const idx = rows.reduce((b, r, k) => (r.z + r.len <= dz - ORDERS.dropClearRadius ? k : b), -1);
+  if (idx < 0 || isPassable(rows[idx], p.dropLane!)) return;
+  const prev = rows[idx - 1], next = rows[idx + 1];
+  const moved: Row = { ...rows[idx], lanes: [pickN(rng, LANES.filter((l) => l !== p.dropLane))] };
+  if (rows[idx].lanes.length === 1 && (!prev || reachable(prev, moved, p.speed)) && (!next || reachable(moved, next, p.speed))) rows[idx] = moved;
+  else rows.splice(idx, 1);
 }
 
 function placePickups(rng: () => number, rows: Row[], p: SpawnParams, zMax: number, dz: number | null): PickupSlot[] {

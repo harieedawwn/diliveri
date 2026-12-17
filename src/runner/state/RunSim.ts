@@ -43,6 +43,7 @@ export class RunSim {
   power = new Powerups();
   order: Order | null = null;
   dropDone = false;
+  toss: { seg: Seg; z: number; lane: number; age: number } | null = null; // parcel toss toward the door after a delivery
   onDeliver: (() => void) | null = null;
   onPickup: ((k: PickupKind) => void) | null = null;
   onShield: (() => void) | null = null;
@@ -57,7 +58,7 @@ export class RunSim {
   constructor(seed: number) { this.seed = seed; this.reset(); }
 
   reset(start: Node = { i: 0, j: 1 }, heading: Heading = 'N', opts: { charges?: number } = {}): void {
-    this.power.clear(); this.dropDone = false; this.phase = 'run'; this.crashReason = null; this.runTime = 0; this.time = 0;
+    this.power.clear(); this.dropDone = false; this.toss = null; this.phase = 'run'; this.crashReason = null; this.runTime = 0; this.time = 0;
     this.laneA = this.laneB = 1; this.laneT = 0; this.y = 0; this.vy = 0; this.airborne = false; this.slideT = 0;
     this.charges = opts.charges ?? UTURN.startCharges; this.junctions = 0; this.penaltyT = this.invulnT = this.pivotT = this.graceT = this.shakeT = 0;
     this.lastGrazeAt = null; this.buffered = null; this.destIdx = 0; this.visits.clear();
@@ -88,7 +89,7 @@ export class RunSim {
     return { i: n.i + o[0], j: n.j + o[1] };
   }
   private segOpts(startZ?: number) {
-    const drop = this.order ? { key: edgeKey(this.order.edge), dropS: this.order.dropS } : null;
+    const drop = this.order ? { key: edgeKey(this.order.edge), dropS: this.order.dropS, side: this.order.side } : null;
     return { seed: this.seed, speed: this.speed, dest: this.dest, edge: this.order?.edge ?? null, visits: this.visits, startZ, noRows: !this.obstacles, tier: this.tier, drop, active: this.power.active() };
   }
   /** Enter a segment at distance d from its start node. */

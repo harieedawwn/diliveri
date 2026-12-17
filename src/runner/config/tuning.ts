@@ -41,7 +41,8 @@ export const ORDERS = {
   maxBlocks: 8, // distance cap
   dropMinS: 25, // drop point range along the segment, metres
   dropMaxS: 55,
-  dropClearRadius: 8, // no obstacles within this of the drop point
+  dropClearRadius: 15, // no obstacle in the drop lane within this of the zone centre
+  dropZoneLength: 10, // glowing drop zone along travel (m), in the side lane next to the door
   hotDrainMult: 2, // Đồ nóng drains tip twice as fast
   intactBonus: 40, // no continue and (Fragile) no side-graze
   chainMultipliers: [1, 1.25, 1.5, 2] as readonly number[], // x1.0 .. x2.0 cap
@@ -142,8 +143,10 @@ export const FEEL = {
   grazeCooldown: 0.35, // s: one graze event is not counted twice
   animSpeedMin: 5, // rig gait speed at run start (m/s fed to the anim controller)
   animSpeedMax: 7, // cap: run clip playback stops speeding up here
-  slideDrop: 0.55, // slide crouch: body height scale
-  slidePitch: -0.5, // slide crouch: lean back (rad)
+  slidePitch: -1.15, // slide: body pivots back around the feet (rad, ~66°)
+  slideHipY: 0.35, // slide: hips height above ground (m)
+  slideIn: 0.08, // slide pose blend in (s)
+  slideOut: 0.12, // slide pose blend out (s)
   pivotSeconds: 0.35, // U-turn body pivot
 } as const;
 

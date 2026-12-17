@@ -10,6 +10,7 @@
     "clean": "rm -rf dist",
     "lint": "tsc --noEmit",
     "test": "node tools/run-tests.mjs",
+    "codemap": "node tools/codemap.mjs",
     "patch:base": "node tools/patch/base.mjs",
     "patch:make": "node tools/patch/make.mjs",
     "e2e": "npm run build --silent && tsx --test tests/e2e/bot.test.ts && playwright test",

@@ -1,9 +1,9 @@
 // Three.js side of the world: pooled street pieces, obstacles and route guides, synced from RunSim.
 // sync() allocates only when sim.version changes (segment entered, turn committed, U-turn).
 import * as THREE from 'three';
-import { GRID, OBSTACLE, PLAYER, ROUTE } from '../config/tuning';
+import { GRID, OBSTACLE, ORDERS, PLAYER, ROUTE } from '../config/tuning';
 import { edgeKey, left, right } from '../core/grid';
-import { dropZ, OBSTACLES } from '../core/spawner';
+import { dropLaneOf, dropZ, OBSTACLES } from '../core/spawner';
 import type { RunSim } from '../state/RunSim';
 import { headingYaw, HALF_W, Seg, SimPickup, SimRow } from '../state/segment';
 import { ArtPool } from './ArtPool';
@@ -12,9 +12,15 @@ import { streetPoint, visiblePieces } from './layout';
 interface PickView { obj: THREE.Object3D; p: SimPickup; seg: Seg; x: number }
 interface ObstacleView { obj: THREE.Object3D; hit: THREE.Object3D | null; row: SimRow; seg: Seg; x: number }
 const PICK_Y = 1.0;
-const MARK_MAT = new THREE.MeshBasicMaterial({ color: 0xcf5a34 });
-const MARK_GROUND = new THREE.BoxGeometry(HALF_W * 2, 0.04, 0.7);
-const MARK_POST = new THREE.BoxGeometry(0.5, 5, 0.5);
+const ZONE_MAT = new THREE.MeshBasicMaterial({ color: 0xffe7a3, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false });
+const PILLAR_MAT = new THREE.MeshBasicMaterial({ color: 0xfff1c4, transparent: true, opacity: 0.32, blending: THREE.AdditiveBlending, depthWrite: false });
+const DOOR_MAT = new THREE.MeshBasicMaterial({ color: 0xffd36b });
+const ZONE_GEO = new THREE.BoxGeometry(GRID.laneWidth, 0.05, ORDERS.dropZoneLength);
+const PILLAR_GEO = new THREE.CylinderGeometry(1.1, 1.1, 40, 10, 1, true);
+const PARCEL_GEO = new THREE.BoxGeometry(0.35, 0.3, 0.35);
+const PARCEL_MAT = new THREE.MeshBasicMaterial({ color: 0xc8924a });
+const TOSS_SECONDS = 0.5;
+const DOOR_GEO = new THREE.BoxGeometry(0.3, 2.4, 2);
 const GUIDE_Z = GRID.segmentLength - ROUTE.guideBeforeJunction;
 const SIGN_PANEL = { x: 3.5, y: 6.2, z: -0.25 };
 const ROLL = { left: 0, straight: Math.PI / 2, right: Math.PI } as const; // signArrow points +X = left
@@ -25,7 +31,8 @@ export class WorldView {
   private pieces = new Map<string, THREE.Object3D>();
   private obstacles: ObstacleView[] = [];
   private picks: PickView[] = [];
-  private markers = [new THREE.Mesh(MARK_GROUND, MARK_MAT), new THREE.Mesh(MARK_POST, MARK_MAT)];
+  private markers = [new THREE.Mesh(ZONE_GEO, ZONE_MAT), new THREE.Mesh(PILLAR_GEO, PILLAR_MAT), new THREE.Mesh(DOOR_GEO, DOOR_MAT)];
+  private parcel = new THREE.Mesh(PARCEL_GEO, PARCEL_MAT);
   private guides: THREE.Object3D[];
   private playerHit: THREE.Object3D | null = null;
   private version = -1;
@@ -35,6 +42,7 @@ export class WorldView {
     this.guides = (['roadArrow', 'sign', 'signArrow'] as const).map((k) => this.add(this.pool.acquire(k)));
     if (debug) this.playerHit = this.add(this.pool.acquire('hitbox'));
     for (const m of this.markers) { m.visible = false; this.group.add(m); }
+    this.parcel.visible = false; this.group.add(this.parcel);
   }
   private add(o: THREE.Object3D): THREE.Object3D { if (!o.parent) this.group.add(o); return o; }
 
@@ -93,20 +101,34 @@ export class WorldView {
     this.placeGuides(sim.seg);
   }
 
-  /** Drop point: orange strip across the road and a post on the customer's side. */
+  /** Drop zone (spec §7): warm glow on the door-side lane, light pillar over it, lit door on the frontage. */
   private placeMarker(sim: RunSim): void {
-    const [ground, post] = this.markers;
-    ground.visible = post.visible = false;
+    const [zone, pillar, door] = this.markers;
+    zone.visible = pillar.visible = door.visible = false;
     const o = sim.order;
     if (!o || sim.dropDone) return;
     for (const seg of sim.next ? [sim.seg, sim.next] : [sim.seg]) {
       if (seg.key !== edgeKey(o.edge)) continue;
-      const z = dropZ(o.dropS, seg.dir), side = (o.side === 'L' ? -1 : 1) * seg.dir * (HALF_W - 0.6);
-      streetPoint(seg, z, 0, this.tmp);
-      ground.position.set(this.tmp.x, 0.04, this.tmp.z); ground.rotation.set(0, this.tmp.yaw, 0); ground.visible = true;
-      streetPoint(seg, z, side, this.tmp);
-      post.position.set(this.tmp.x, 2.5, this.tmp.z); post.visible = true;
+      const z = dropZ(o.dropS, seg.dir), lane = dropLaneOf(o.side, seg.dir), lat = (lane - 1) * GRID.laneWidth;
+      streetPoint(seg, z, lat, this.tmp);
+      zone.position.set(this.tmp.x, 0.05, this.tmp.z); zone.rotation.set(0, this.tmp.yaw, 0); zone.visible = true;
+      pillar.position.set(this.tmp.x, 20, this.tmp.z); pillar.visible = true;
+      streetPoint(seg, z, (lane - 1) * (HALF_W - 0.2), this.tmp);
+      door.position.set(this.tmp.x, 1.2, this.tmp.z); door.rotation.set(0, this.tmp.yaw, 0); door.visible = true;
     }
+  }
+
+  /** Parcel arc from the courier to the door, once per delivery (per frame; no allocation). */
+  tickToss(sim: RunSim, dt: number): void {
+    const t = sim.toss;
+    if (!t) { this.parcel.visible = false; return; }
+    t.age += dt;
+    const u = t.age / TOSS_SECONDS;
+    if (u >= 1) { sim.toss = null; this.parcel.visible = false; return; }
+    const sx = sim.x, sz = sim.z;
+    streetPoint(t.seg, t.z, (t.lane - 1) * (HALF_W - 0.2), this.tmp);
+    this.parcel.position.set(sx + (this.tmp.x - sx) * u, 1.1 + Math.sin(u * Math.PI) * 1.2, sz + (this.tmp.z - sz) * u);
+    this.parcel.visible = true;
   }
 
   private placeRow(v: ObstacleView): void {

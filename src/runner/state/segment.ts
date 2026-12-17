@@ -3,7 +3,7 @@
 import { GRID } from '../config/tuning';
 import { back, Edge, edgeEnds, edgeKey, edgeOf, edgeState, exits, Heading, HEADINGS, left, Node, right, sameNode, step } from '../core/grid';
 import { bestExit, bestExitToEdge, distanceBlocks, distanceToEdgeBlocks, Move } from '../core/router';
-import { ObstacleKind, PickupKind, spawnSegment } from '../core/spawner';
+import { dropLaneOf, ObstacleKind, PickupKind, spawnSegment } from '../core/spawner';
 import { ExitSet, Lane, resolveTurn } from '../core/turns';
 
 export const P = GRID.pitch;
@@ -43,7 +43,7 @@ export function guideAt(seed: number, node: Node, heading: Heading, dest: Node, 
 }
 
 export const blocksTo = (seed: number, node: Node, dest: Node, edge: Edge | null): number => (edge ? distanceToEdgeBlocks(seed, node, edge) : distanceBlocks(seed, node, dest));
-export interface SegOpts { seed: number; speed: number; dest: Node; edge?: Edge | null; visits: Map<string, number>; startZ?: number; noRows?: boolean; tier?: number; drop?: { key: string; dropS: number } | null; active?: readonly PickupKind[] }
+export interface SegOpts { seed: number; speed: number; dest: Node; edge?: Edge | null; visits: Map<string, number>; startZ?: number; noRows?: boolean; tier?: number; drop?: { key: string; dropS: number; side: 'L' | 'R' } | null; active?: readonly PickupKind[] }
 export function makeSeg(from: Node, heading: Heading, o: SegOpts): Seg {
   const far = step(from, heading);
   const edge = edgeOf(from, heading);
@@ -62,7 +62,8 @@ export function makeSeg(from: Node, heading: Heading, o: SegOpts): Seg {
     const res = spawnSegment({
       seed: o.seed, edge, direction: dir, visitCount, speed: o.speed, routeLane: guide.lane,
       orderIndex: o.tier ?? 0, startZ: o.startZ, deadEnd,
-      dropS: o.drop && o.drop.key === key ? o.drop.dropS : undefined, activePickups: o.active,
+      dropS: o.drop && o.drop.key === key ? o.drop.dropS : undefined,
+      dropLane: o.drop && o.drop.key === key ? dropLaneOf(o.drop.side, dir) : undefined, activePickups: o.active,
     });
     for (const p of res.pickups) pickups.push({ ...p, taken: false });
     for (const r of res.rows) rows.push({ z: r.z, kind: r.kind, lanes: r.lanes, len: r.len, moving: !!r.moving });

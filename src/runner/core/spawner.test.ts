@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { dropZ, isPassable, OBSTACLES, passableLanes, reachable, rowGap, spawnSegment, SpawnParams } from './spawner';
 import { hash32, mulberry32 } from './hash';
-import { GRID } from '../config/tuning';
+import { GRID, ORDERS } from '../config/tuning';
 import { Lane } from './turns';
 
 const L = GRID.segmentLength;
@@ -12,7 +12,7 @@ function params(k: number): SpawnParams {
     seed: 1000 + (k % 7), edge: { i: Math.floor(r() * 20) - 10, j: Math.floor(r() * 20) - 10, v: r() < 0.5 ? 0 : 1 },
     direction: r() < 0.5 ? 1 : -1, visitCount: Math.floor(r() * 4), speed: 12 + r() * 8,
     routeLane: r() < 0.85 ? (Math.floor(r() * 3) as Lane) : null, orderIndex: k % 5,
-    dropS: r() < 0.3 ? 25 + Math.floor(r() * 30) : undefined, startZ: r() < 0.2 ? 20 + r() * 20 : undefined,
+    dropS: r() < 0.3 ? 25 + Math.floor(r() * 30) : undefined, dropLane: r() < 0.9 ? (Math.floor(r() * 3) as Lane) : undefined, startZ: r() < 0.2 ? 20 + r() * 20 : undefined,
     deadEnd: r() < 0.1, activePickups: r() < 0.3 ? ['shield'] : [],
   };
 }
@@ -25,13 +25,19 @@ test('spawner property test over 500 seeded segments', () => {
     assert.deepEqual(spawnSegment(p), { rows, pickups: pk }, 'deterministic');
     const zMax = L - 10 - (p.deadEnd ? GRID.culDeSacWallFromEnd : 0);
     const dz = p.dropS === undefined ? null : dropZ(p.dropS, p.direction);
+    if (dz !== null && p.dropLane !== undefined) {
+      const before = rows.filter((r) => r.z + r.len <= dz - ORDERS.dropClearRadius).pop();
+      if (before) assert.ok(isPassable(before, p.dropLane), 'last row before the drop zone leaves the drop lane passable');
+    }
     rows.forEach((r, n) => {
       rowCount++;
       assert.ok(passableLanes(r).length >= 1, 'passable lane');
       assert.ok(r.lanes.length < 3 && new Set(r.lanes).size === r.lanes.length);
       assert.ok(r.z >= 15 && r.z >= (p.startZ ?? 0), `first 15 m / startZ empty (z=${r.z})`);
       assert.ok(r.z + r.len <= zMax + 1e-9, `last 10 m empty (z=${r.z} len=${r.len})`);
-      if (dz !== null) assert.ok(r.z >= dz + 8 || r.z + r.len <= dz - 8, 'drop zone empty');
+      if (dz !== null && (p.dropLane === undefined || r.lanes.includes(p.dropLane))) {
+        assert.ok(r.z >= dz + ORDERS.dropClearRadius || r.z + r.len <= dz - ORDERS.dropClearRadius, 'drop lane clear +-15 m');
+      }
       if (p.orderIndex === 0) { assert.notEqual(r.kind, 'moto'); assert.equal(r.lanes.length, 1); }
       if (r.len !== OBSTACLES[r.kind].len) assert.fail('len');
       if (r.kind === 'moto') {

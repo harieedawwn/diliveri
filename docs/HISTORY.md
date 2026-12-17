@@ -5,3 +5,4 @@
 - P08 (2026-12-17): street art kit replaces greybox — 8 shophouse frontages, junction/closed/cul-de-sac pieces, route cues, 7 obstacles, 3 pickups, drop point; ≤26 dc.
 - P09: delivery loop (orders, tip, chain, continue, pickups), main/HUD/shop/pause UI, SFX, save, Vietnamese strings.
 - P10 (2026-12-17): verify pass — headless bot (40 runs, per-frame invariants), 11 Playwright tests, perf 180 sim-s; fixed 8 bugs (guide to the order street, U-turn in cul-de-sac, blocked storage, tab hidden, arc U-turn buffer, tap-swipe-tap, moto clear).
+- 2026-12-17 P11: drop zone (side lane, pillar, lit door, toss), feet-first slide pose, CODEMAP tool.

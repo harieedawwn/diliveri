@@ -1,3 +1,4 @@
+// Procedural tiled canvas textures and shared materials for street art.
 import * as THREE from 'three';
 
 function createTiledCanvasTexture(

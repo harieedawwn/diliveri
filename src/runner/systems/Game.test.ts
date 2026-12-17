@@ -2,6 +2,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { CONTINUE, ORDERS, PICKUPS } from '../config/tuning';
 import { RunSim } from '../state/RunSim';
+import { edgeKey } from '../core/grid';
+import { dropLaneOf, dropZ } from '../core/spawner';
+import { HALF_W } from '../state/segment';
+import { checkDrop } from './events';
 import { Game } from './Game';
 
 const mem = () => { const m = new Map<string, string>(); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) }; };
@@ -24,6 +28,25 @@ test('delivery banks (base + tip + intact) x chain and chains on', () => {
   assert.equal(game.run!.order.kind, 'standard'); // next order starts at once
   game.delivered();
   assert.equal(game.save.cash, 220 + Math.floor(220 * 1.25 + 0.5)); // 275 at x1.25
+});
+
+test('drop zone: wrong lane or outside the zone = no delivery, right lane inside = delivery', () => {
+  const { game } = make();
+  game.startRun('standard');
+  const sim = game.sim, o = sim.order!;
+  const dir: 1 | -1 = 1, lane = dropLaneOf(o.side, dir), z = dropZ(o.dropS, dir);
+  const fake = (d: number, laneNow: number) => ({ order: o, dropDone: false, idle: false, seg: { key: edgeKey(o.edge), dir }, d: d + HALF_W, laneNow, onDeliver: () => { fake.hits++; } });
+  fake.hits = 0;
+  let s = fake(z, 2 - lane) as unknown as RunSim; checkDrop(s);
+  assert.equal(fake.hits, 0, 'wrong lane');
+  s = fake(z + ORDERS.dropZoneLength, lane) as unknown as RunSim; checkDrop(s);
+  assert.equal(fake.hits, 0, 'past the zone');
+  s = fake(z - ORDERS.dropZoneLength, lane) as unknown as RunSim; checkDrop(s);
+  assert.equal(fake.hits, 0, 'before the zone');
+  s = fake(z + 4, lane) as unknown as RunSim; checkDrop(s);
+  assert.equal(fake.hits, 1, 'right lane inside the zone');
+  assert.equal(dropLaneOf('L', 1), 0); assert.equal(dropLaneOf('R', 1), 2);
+  assert.equal(dropLaneOf('L', -1), 2); assert.equal(dropLaneOf('R', -1), 0);
 });
 
 test('tip drains 3/s and Slowmo freezes it', () => {

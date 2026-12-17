@@ -1,3 +1,4 @@
+// Run speed curve (spec §9): start speed, per-order bump, ramp to the cap.
 import { SPEED } from '../config/tuning';
 /** Run speed (m/s): 12 at start, 14 from order 2, linear ramp toward the 20 cap over ~3 min of run time. */
 export function speedAt(runSeconds: number, orderIndex: number): number {

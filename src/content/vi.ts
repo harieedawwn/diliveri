@@ -18,6 +18,7 @@ export const VI = {
     dented: 'Hàng móp',
     continuesLeft: (n: number) => (n > 0 ? `Còn ${n} lần tiếp tục` : 'Hết lần tiếp tục'),
     ticket: { standard: 'Đơn thường', hard: 'Đơn khó' },
+    dropSide: { left: 'Giao bên trái', right: 'Giao bên phải' } as const,
     blocksN: (n: number) => `${n} khối`,
     base: 'Cước',
     tip: 'Tiền boa',
