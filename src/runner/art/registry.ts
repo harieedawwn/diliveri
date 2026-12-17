@@ -15,11 +15,16 @@
 // - Factories may share geometries/materials; the scene never disposes them.
 import type { Object3D } from 'three';
 import type { ObstacleKind, PickupKind } from '../core/spawner';
-import { PLACEHOLDERS } from './placeholders';
+import * as THREE from 'three';
+import { OBSTACLE_ART } from './props';
+import { DROP_ART, PICKUP_ART } from './pickups';
+import { FRONTAGE_VARIANTS, frontageParts } from './frontage';
+import { arrowParts, closedParts, deadEndSignParts, deadEndWallParts, junctionParts, roadParts, signArrowParts, signParts } from './street';
+import { mesh } from './geo';
 
 export type StreetKind = 'road' | 'frontage' | 'junction' | 'closedEnd' | 'deadEndWall' | 'deadEndSign';
 export type GuideKind = 'roadArrow' | 'sign' | 'signArrow';
-export type ArtKind = StreetKind | ObstacleKind | PickupKind | GuideKind | 'hitbox';
+export type ArtKind = StreetKind | ObstacleKind | PickupKind | GuideKind | 'hitbox' | 'dropPoint';
 
 export interface ArtEntry {
   /** Number of visual variants; the scene passes variant ∈ [0, variants). */
@@ -27,6 +32,23 @@ export interface ArtEntry {
   make: (variant: number) => Object3D;
 }
 
-export const ART: Record<ArtKind, ArtEntry> = PLACEHOLDERS;
+const one = (key: string, build: () => import('./geo').Part[]): ArtEntry => ({ variants: 1, make: () => mesh(key, build) });
+const wire = new THREE.MeshBasicMaterial({ color: 0xff00ff, wireframe: true });
+
+export const ART: Record<ArtKind, ArtEntry> = {
+  road: one('road', roadParts),
+  frontage: { variants: FRONTAGE_VARIANTS, make: (v) => mesh(`frontage${v}`, () => frontageParts(v)) },
+  junction: one('junction', junctionParts),
+  closedEnd: one('closedEnd', closedParts),
+  deadEndWall: one('deadEndWall', deadEndWallParts),
+  deadEndSign: one('deadEndSign', deadEndSignParts),
+  roadArrow: one('roadArrow', arrowParts),
+  sign: one('sign', signParts),
+  signArrow: one('signArrow', signArrowParts),
+  hitbox: { variants: 1, make: () => new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0.5), wire) },
+  dropPoint: DROP_ART,
+  ...OBSTACLE_ART,
+  ...PICKUP_ART,
+};
 
 export const ALL_KINDS = Object.keys(ART) as ArtKind[];

@@ -2,3 +2,4 @@
 - P01–P05 (open-world era, archived in docs/phases/archive/, code in legacy/ from P06): infra + patch protocol, Blender GLB couriers, kraft UI, GLB anim integration, release. Branch `legacy-openworld`.
 - P06 (2026-12-17): legacy moved to legacy/, pure core (grid, turns, router, orders, economy, spawner, collision, save) + tuning + 48 tests.
 - P07 (2026-12-17): playable greybox slice — swipe/keys input, RunSim, pooled street pieces via art registry, turns by lane, U-turn, crash/restart, debug HUD, Playwright QA script.
+- P08 (2026-12-17): street art kit replaces greybox — 8 shophouse frontages, junction/closed/cul-de-sac pieces, route cues, 7 obstacles, 3 pickups, drop point; ≤26 dc.
