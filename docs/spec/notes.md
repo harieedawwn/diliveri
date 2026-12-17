@@ -19,3 +19,13 @@
 - Glow parts (eyes, scarf stars) are separate un-textured emissive materials (`GlowEye`, `GlowStar`, `KHR_materials_emissive_strength`); the wings are a separate mesh `Wings` with material `WingGlow` (vertex colour `COLOR_0` with alpha, `BLEND`).
 - The atlas AO bake is noisy at low samples; it is box-blurred before packing because noise costs WebP bytes.
 - Runtime needs `MeshoptDecoder` on the `GLTFLoader` (`three/examples/jsm/libs/meshopt_decoder.module.js`) and WebP support (all target browsers have it).
+
+# Notes — runner art & rendering research (Gemini Deep Research, 2026-12-17; tech-lead filtered)
+- Look recipe (Subway Surfers / Temple Run 2 postmortems): no real-time lighting tricks beyond 1 hemisphere + 1 directional; one shared palette/gradient atlas; baked vertex-colour AO; additive glow cards (1 InstancedMesh, AdditiveBlending, depthWrite false) for lanterns/headlights/pickups; fog as colour grading; mild curved-world bend in ONE shared `onBeforeCompile` (set `customProgramCacheKey`, pad bounds or disable frustum culling on bent pieces, no sideways bend). No post-processing on mobile; ACES tone mapping + sRGB only.
+- Optional: toon ramp (3×1 DataTexture, NearestFilter, no mipmaps) + Fresnel rim; inverted-hull outlines only on courier/obstacles/pickups.
+- Draw calls: pre-merge road per segment; one InstancedMesh per repeated module type. Avoid BatchedMesh default culling/sorting (CPU cost) unless > ~50 unique types.
+- Compression: meshopt + WebP while texture VRAM is small (< ~30 MiB); KTX2 only beyond that. Couriers too (meshopt supports animation).
+- Portrait camera: a fixed 60° vertical FOV gives a very narrow horizontal FOV on 20:9 phones; derive FOV from a target horizontal FOV.
+- Facebook in-app browser: left-to-right edge swipe can close the page — keep swipe handling `preventDefault` + `touch-action: none` and test in-app. iOS 26.x web haptics are not available; do not rely on them.
+- Licences: CC0 / CC-BY 4.0 only in this public repo (details: docs/spec/art-kit.md §1).
+- UNVERIFIED in the report (do not rely on): exact benchmark ms figures, per-pack tri counts.
