@@ -162,3 +162,14 @@ export const CAMERA = {
   far: 140,
 } as const;
 
+
+/** P09 delivery loop and UI timing (not in the spec; tuned by hand). */
+export const FLOW = {
+  deliveredStampSeconds: 1.3, // "Đã giao" stamp, run continues underneath
+  tossSeconds: 0.5, // parcel toss pose length
+  pickupZRadius: 1.4, // m along the street: touch window of a pickup
+  pickupLatRadius: 1.6, // m across: touch window of a pickup
+  flashLaneLookAhead: 40, // flash starts steering to the route lane this far before the junction
+  hudEverySeconds: 0.2, // React HUD refresh
+  nextOrderTries: 6, // nonces tried when a chained order cannot be placed
+} as const;

@@ -2,14 +2,19 @@
 // sync() allocates only when sim.version changes (segment entered, turn committed, U-turn).
 import * as THREE from 'three';
 import { GRID, OBSTACLE, PLAYER, ROUTE } from '../config/tuning';
-import { left, right } from '../core/grid';
-import { OBSTACLES } from '../core/spawner';
+import { edgeKey, left, right } from '../core/grid';
+import { dropZ, OBSTACLES } from '../core/spawner';
 import type { RunSim } from '../state/RunSim';
-import { headingYaw, Seg, SimRow } from '../state/segment';
+import { headingYaw, HALF_W, Seg, SimPickup, SimRow } from '../state/segment';
 import { ArtPool } from './ArtPool';
 import { streetPoint, visiblePieces } from './layout';
 
+interface PickView { obj: THREE.Object3D; p: SimPickup; seg: Seg; x: number }
 interface ObstacleView { obj: THREE.Object3D; hit: THREE.Object3D | null; row: SimRow; seg: Seg; x: number }
+const PICK_Y = 1.0;
+const MARK_MAT = new THREE.MeshBasicMaterial({ color: 0xcf5a34 });
+const MARK_GROUND = new THREE.BoxGeometry(HALF_W * 2, 0.04, 0.7);
+const MARK_POST = new THREE.BoxGeometry(0.5, 5, 0.5);
 const GUIDE_Z = GRID.segmentLength - ROUTE.guideBeforeJunction;
 const SIGN_PANEL = { x: 3.5, y: 6.2, z: -0.25 };
 const ROLL = { left: 0, straight: Math.PI / 2, right: Math.PI } as const; // signArrow points +X = left
@@ -19,6 +24,8 @@ export class WorldView {
   private pool = new ArtPool();
   private pieces = new Map<string, THREE.Object3D>();
   private obstacles: ObstacleView[] = [];
+  private picks: PickView[] = [];
+  private markers = [new THREE.Mesh(MARK_GROUND, MARK_MAT), new THREE.Mesh(MARK_POST, MARK_MAT)];
   private guides: THREE.Object3D[];
   private playerHit: THREE.Object3D | null = null;
   private version = -1;
@@ -27,6 +34,7 @@ export class WorldView {
   constructor(private debug: boolean) {
     this.guides = (['roadArrow', 'sign', 'signArrow'] as const).map((k) => this.add(this.pool.acquire(k)));
     if (debug) this.playerHit = this.add(this.pool.acquire('hitbox'));
+    for (const m of this.markers) { m.visible = false; this.group.add(m); }
   }
   private add(o: THREE.Object3D): THREE.Object3D { if (!o.parent) this.group.add(o); return o; }
 
@@ -36,6 +44,10 @@ export class WorldView {
   sync(sim: RunSim): void {
     if (sim.version !== this.version) { this.version = sim.version; this.rebuild(sim); }
     for (let k = 0; k < this.obstacles.length; k++) if (this.obstacles[k].row.moving) this.placeRow(this.obstacles[k]);
+    for (let k = 0; k < this.picks.length; k++) {
+      const o = this.picks[k].obj;
+      o.position.y = PICK_Y + 0.14 * Math.sin(sim.time * 3 + k); o.rotation.y += 0.03;
+    }
     if (this.playerHit) {
       const h = sim.sliding ? PLAYER.slideHeight : PLAYER.standHeight;
       this.playerHit.position.set(sim.x, sim.y, sim.z);
@@ -67,7 +79,34 @@ export class WorldView {
         this.obstacles.push(v);
       }
     }
+    for (const v of this.picks) this.pool.release(v.obj);
+    this.picks.length = 0;
+    for (const seg of sim.next ? [sim.seg, sim.next] : [sim.seg]) {
+      for (const p of seg.pickups) if (!p.taken) {
+        const v: PickView = { obj: this.add(this.pool.acquire(p.kind)), p, seg, x: (p.lane - 1) * GRID.laneWidth };
+        streetPoint(seg, p.z, v.x, this.tmp);
+        v.obj.position.set(this.tmp.x, PICK_Y, this.tmp.z);
+        this.picks.push(v);
+      }
+    }
+    this.placeMarker(sim);
     this.placeGuides(sim.seg);
+  }
+
+  /** Drop point: orange strip across the road and a post on the customer's side. */
+  private placeMarker(sim: RunSim): void {
+    const [ground, post] = this.markers;
+    ground.visible = post.visible = false;
+    const o = sim.order;
+    if (!o || sim.dropDone) return;
+    for (const seg of sim.next ? [sim.seg, sim.next] : [sim.seg]) {
+      if (seg.key !== edgeKey(o.edge)) continue;
+      const z = dropZ(o.dropS, seg.dir), side = (o.side === 'L' ? -1 : 1) * seg.dir * (HALF_W - 0.6);
+      streetPoint(seg, z, 0, this.tmp);
+      ground.position.set(this.tmp.x, 0.04, this.tmp.z); ground.rotation.set(0, this.tmp.yaw, 0); ground.visible = true;
+      streetPoint(seg, z, side, this.tmp);
+      post.position.set(this.tmp.x, 2.5, this.tmp.z); post.visible = true;
+    }
   }
 
   private placeRow(v: ObstacleView): void {

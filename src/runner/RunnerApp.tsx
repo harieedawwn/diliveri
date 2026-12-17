@@ -1,60 +1,88 @@
-// Runner root: canvas + input + debug HUD + crash/restart. ?seed=123 fixes the city, ?debug=1 shows hitboxes.
+// Runner root: canvas + input + screens. ?seed=123 fixes the city, ?debug=1 shows hitboxes and the perf line.
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { Canvas } from '@react-three/fiber';
-import { VI } from '../content/vi';
-import { BUDGET, CAMERA } from './config/tuning';
+import { sound } from '../audio/sound';
+import { BUDGET, CAMERA, CONTINUE } from './config/tuning';
 import { attachInput } from './input/gestures';
-import { DebugHud } from './scene/DebugHud';
 import { RunnerScene } from './scene/RunnerScene';
 import type { WorldView } from './scene/WorldView';
 import { RunSim } from './state/RunSim';
 import { findJunction } from './state/segment';
 import { useRunStore } from './state/store';
+import { Game } from './systems/Game';
+import { Hud } from './ui/Hud';
+import { MainScreen } from './ui/MainScreen';
+import { CrashStamp, DeliveredStamp, PauseScreen } from './ui/Overlays';
+import { ShopScreen } from './ui/ShopScreen';
+
+const SOUND_KEY = 'diliveri.runner.sound';
+const SFX = { pickup: 'pickup', deliver: 'deliver', crash: 'crash', graze: 'graze', button: 'ui_tap', jump: 'jump', land: 'land', swipe: 'swipe', slide: 'slide' } as const;
 
 function params() {
   const q = new URLSearchParams(window.location.search);
   const seed = Number(q.get('seed'));
-  return { seed: Number.isFinite(seed) && q.has('seed') ? seed : (Date.now() % 100000), debug: q.get('debug') === '1' };
+  return { seed: q.has('seed') && Number.isFinite(seed) ? seed : null, debug: q.get('debug') === '1' };
 }
+const soundSaved = (): boolean => { try { return localStorage.getItem(SOUND_KEY) !== '0'; } catch { return true; } };
 
 export default function RunnerApp() {
   const { seed, debug } = useMemo(params, []);
-  const sim = useMemo(() => new RunSim(seed), [seed]);
+  const { sim, game } = useMemo(() => {
+    const sim = new RunSim(seed ?? 1);
+    const game = new Game(sim, undefined, (e) => sound.play(SFX[e]), (p) => useRunStore.getState().patch(p));
+    if (seed !== null) game.setSeed(seed); else game.setSeed(game.save.seed);
+    return { sim, game };
+  }, [seed]);
   const worldRef = useRef<WorldView | null>(null);
   const boxRef = useRef<HTMLDivElement>(null);
   const screen = useRunStore((s) => s.screen);
-  const reason = useRunStore((s) => s.crashReason);
+  const paused = useRunStore((s) => s.paused);
+
+  const toMain = useCallback(() => { useRunStore.getState().patch({ paused: false }); game.toMain(); }, [game]);
 
   useEffect(() => {
-    sim.onCrash = (r) => useRunStore.getState().crashed(r);
-    const off = attachInput(boxRef.current!, (a) => sim.input(a));
-    (window as unknown as { __runner: unknown }).__runner = {
-      sim, seed, findJunction: (want: { left: boolean; straight: boolean; right: boolean }) => findJunction(sim.seed, sim.seg.far, want),
-      pieceIds: () => worldRef.current?.pieceIds() ?? [], restart,
+    const on = soundSaved();
+    sound.setMuted(!on);
+    useRunStore.getState().patch({ soundOn: on });
+    const off = attachInput(boxRef.current!, (a) => {
+      const st = useRunStore.getState();
+      if (st.screen !== 'run' || st.paused) return;
+      sim.input(a);
+      game.sfx(a === 'left' || a === 'right' ? 'swipe' : a === 'slide' ? 'slide' : 'swipe');
+    });
+    const key = (e: KeyboardEvent) => {
+      if (e.code !== 'Escape' && e.code !== 'KeyP') return;
+      const st = useRunStore.getState();
+      if (st.screen === 'run') st.patch({ paused: !st.paused });
     };
-    return off;
-  }, [sim, seed]); // eslint-disable-line react-hooks/exhaustive-deps
+    window.addEventListener('keydown', key);
+    (window as unknown as { __runner: unknown }).__runner = {
+      sim, game, seed, findJunction: (want: { left: boolean; straight: boolean; right: boolean }) => findJunction(sim.seed, sim.seg.far, want),
+      pieceIds: () => worldRef.current?.pieceIds() ?? [],
+      restart: () => { game.startRun('standard'); },
+    };
+    return () => { off(); window.removeEventListener('keydown', key); };
+  }, [sim, game, seed]);
 
-  const restart = useCallback(() => { sim.reset(); useRunStore.getState().restarted(); }, [sim]);
+  useEffect(() => {
+    if (screen !== 'crash') return;
+    const t = window.setTimeout(() => game.toMain(), CONTINUE.stampSeconds * 1000);
+    return () => window.clearTimeout(t);
+  }, [screen, game]);
+
   const onWorld = useCallback((w: WorldView) => { worldRef.current = w; }, []);
 
   return (
-    <div ref={boxRef} style={{ position: 'fixed', inset: 0, touchAction: 'none' }}>
+    <div ref={boxRef} className="rn-root">
       <Canvas dpr={[1, BUDGET.dprCap]} camera={{ fov: CAMERA.fov, near: 0.1, far: CAMERA.far }} gl={{ antialias: false, powerPreference: 'high-performance' }}>
-        <RunnerScene sim={sim} debug={debug} onWorld={onWorld} />
+        <RunnerScene sim={sim} game={game} debug={debug} onWorld={onWorld} />
       </Canvas>
-      <DebugHud />
-      {screen === 'crashed' && (
-        <div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center' }}>
-          <div className="ticket" style={{ background: 'var(--color-paper)', padding: 'var(--space-4)', borderRadius: 'var(--radius-plate)', boxShadow: 'var(--shadow-lift)', textAlign: 'center', minWidth: 220 }}>
-            <div style={{ fontFamily: 'var(--font-display)', fontSize: 28, color: 'var(--color-stamp)', fontWeight: 800 }}>{reason ? VI.runner.crashed[reason] : ''}</div>
-            <button data-testid="restart" onPointerDown={(e) => e.stopPropagation()} onClick={restart}
-              style={{ marginTop: 'var(--space-3)', minHeight: 'var(--tap)', padding: '0 var(--space-4)', background: 'var(--color-ink)', color: 'var(--color-paper-hi)', border: 0, borderRadius: 'var(--radius-tag)', fontSize: 18, fontWeight: 700 }}>
-              {VI.runner.restart}
-            </button>
-          </div>
-        </div>
-      )}
+      {screen === 'main' && <MainScreen game={game} />}
+      {screen === 'run' && <Hud game={game} debug={debug} />}
+      {screen === 'run' && <DeliveredStamp />}
+      {screen === 'crash' && <CrashStamp />}
+      {screen === 'shop' && <ShopScreen game={game} />}
+      {screen === 'run' && paused && <PauseScreen game={game} onToMain={toMain} />}
     </div>
   );
 }

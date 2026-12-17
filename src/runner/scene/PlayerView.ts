@@ -19,7 +19,7 @@ const AX = new THREE.Vector3(1, 0, 0);
 export class PlayerView {
   private crouch = 0;
   update(rig: CharacterRig, sim: RunSim, dt: number): void {
-    const run = sim.phase !== 'crashed';
+    const run = sim.phase !== 'crashed' && !sim.idle;
     const k = Math.min(1, Math.max(0, (sim.speed - SPEED.start) / (SPEED.cap - SPEED.start)));
     motion.x = sim.x; motion.y = sim.y; motion.z = sim.z; motion.yaw = sim.yaw;
     motion.speed = run ? FEEL.animSpeedMin + (FEEL.animSpeedMax - FEEL.animSpeedMin) * k : 0;

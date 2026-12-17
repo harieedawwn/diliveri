@@ -4,17 +4,19 @@ import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { CourierRigHost } from '../../character/CourierRigHost';
 import type { CharacterRig } from '../../character/types';
-import { CAMERA } from '../config/tuning';
+import { CAMERA, FLOW } from '../config/tuning';
 import type { RunSim } from '../state/RunSim';
-import { useRunStore } from '../state/store';
+import type { Game } from '../systems/Game';
+import { EMPTY_HUD, useRunStore } from '../state/store';
 import { CameraRig } from './CameraRig';
 import { PlayerView } from './PlayerView';
 import { WorldView } from './WorldView';
 
 const SKY = 0xcdd3cf;
-const HUD_EVERY = 0.25;
 
-export function RunnerScene({ sim, debug, onWorld }: { sim: RunSim; debug: boolean; onWorld: (w: WorldView) => void }) {
+export function RunnerScene({ sim, game, debug, onWorld }: { sim: RunSim; game: Game; debug: boolean; onWorld: (w: WorldView) => void }) {
+  const courier = useRunStore((s) => s.courier);
+  const toss = useRef({ key: 0, t: 0 });
   const { scene, gl } = useThree();
   const world = useMemo(() => new WorldView(debug), [debug]);
   const camRig = useMemo(() => new CameraRig(), []);
@@ -32,19 +34,31 @@ export function RunnerScene({ sim, debug, onWorld }: { sim: RunSim; debug: boole
 
   useFrame((state, rawDt) => {
     const dt = Math.min(rawDt, 1 / 20);
-    sim.step(dt);
+    const paused = useRunStore.getState().paused;
+    const gdt = paused ? 0 : dt * sim.power.timeScale; // Slowmo scales the world and the runner, not the HUD clock
+    if (!paused) {
+      sim.step(gdt);
+      game.tick(dt);
+      if (sim.justJumped) game.sfx('jump');
+      if (sim.justLanded) game.sfx('land');
+    }
     world.sync(sim);
-    if (rigRef.current) player.update(rigRef.current, sim, dt);
+    const rig = rigRef.current, tz = toss.current;
+    if (rig) {
+      if (game.stamp && game.stamp.key !== tz.key) { tz.key = game.stamp.key; tz.t = FLOW.tossSeconds; rig.setParcelCount(0); } // parcel leaves the hands
+      else if (tz.t > 0 && (tz.t -= dt) <= 0) rig.setParcelCount(1);
+      player.update(rig, sim, gdt);
+    }
     camRig.update(state.camera as THREE.PerspectiveCamera, sim, dt);
     const a = acc.current;
     a.t += rawDt; a.frames++;
-    if (a.t >= HUD_EVERY) {
+    if (a.t >= FLOW.hudEverySeconds) {
       a.fps = a.frames / a.t; a.t = 0; a.frames = 0;
       const info = gl.info.render;
-      useRunStore.getState().setHud({
-        speed: sim.speed, blocks: sim.seg.blocks, charges: sim.charges, pipsFlash: sim.pipsFlash > 0,
-        uturnHint: sim.seg.guide.move === 'back', fps: a.fps, calls: info.calls, tris: info.triangles,
-      });
+      useRunStore.getState().setHud(game.hud({
+        ...EMPTY_HUD, speed: sim.speed, blocks: sim.seg.blocks, charges: sim.charges, pipsFlash: sim.pipsFlash > 0,
+        uturnHint: sim.seg.guide.move === 'back' && !sim.idle, fps: a.fps, calls: info.calls, tris: info.triangles,
+      }));
     }
   });
 
@@ -53,7 +67,7 @@ export function RunnerScene({ sim, debug, onWorld }: { sim: RunSim; debug: boole
       <hemisphereLight args={[0xf3efe4, 0x6b6257, 1.6]} />
       <directionalLight position={[30, 60, 20]} intensity={1.4} />
       <Suspense fallback={null}>
-        <CourierRigHost gender="female" parcelCount={1} rigRef={rigRef} />
+        <CourierRigHost gender={courier} parcelCount={1} rigRef={rigRef} />
       </Suspense>
     </>
   );

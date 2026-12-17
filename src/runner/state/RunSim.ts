@@ -1,10 +1,15 @@
 // Per-frame run simulation (plain TS, no React, no three). step() allocates nothing; segment changes do.
-import { CAMERA, FEEL, GRID, OBSTACLE, PLAYER, SPAWN, TURN, UTURN } from '../config/tuning';
-import { back, Heading, Node, step } from '../core/grid';
+import { CAMERA, FEEL, FLOW, GRID, OBSTACLE, PICKUPS, PLAYER, SPAWN, TURN, UTURN } from '../config/tuning';
+import { back, edgeEnds, edgeKey, Heading, Node, step } from '../core/grid';
+import type { Order } from '../core/orders';
+import { distanceBlocks } from '../core/router';
+import type { PickupKind } from '../core/spawner';
+import { checkDrop, checkPickups } from '../systems/events';
+import { Powerups } from '../systems/powerups';
 import { checkCollision, culDeSacWallZ, hitsWall, PlayerBody, resolveGraze } from '../core/collision';
 import { speedAt } from '../core/speed';
 import { Lane } from '../core/turns';
-import { commitTurn, FWD, HALF_W, headingYaw, makeSeg, P, RIGHT, Seg } from './segment';
+import { commitTurn, FWD, guideAt, HALF_W, headingYaw, makeSeg, P, RIGHT, Seg } from './segment';
 
 export type Action = 'left' | 'right' | 'jump' | 'slide' | 'uturn';
 export type CrashReason = 'obstacle' | 'wall' | 'graze';
@@ -33,6 +38,15 @@ export class RunSim {
   /** Bumped when segments change (scene rebuilds pieces/obstacles). */
   version = 0;
   obstacles = true;
+  idle = false; // main screen: courier stands at the corner, nothing moves
+  tier = 0; // difficulty tier of the active order (spawner + speed)
+  power = new Powerups();
+  order: Order | null = null;
+  dropDone = false;
+  onDeliver: (() => void) | null = null;
+  onPickup: ((k: PickupKind) => void) | null = null;
+  onShield: (() => void) | null = null;
+  onGraze: (() => void) | null = null;
   // Outputs, world space
   x = 0; z = 0; yaw = 0; travelYaw = 0; yawRate = 0; lat = 0;
   onCrash: ((r: CrashReason) => void) | null = null;
@@ -42,26 +56,45 @@ export class RunSim {
 
   constructor(seed: number) { this.seed = seed; this.reset(); }
 
-  reset(start: Node = { i: 0, j: 1 }, heading: Heading = 'N'): void {
-    this.phase = 'run'; this.crashReason = null; this.runTime = 0; this.time = 0;
+  reset(start: Node = { i: 0, j: 1 }, heading: Heading = 'N', opts: { charges?: number } = {}): void {
+    this.power.clear(); this.dropDone = false; this.phase = 'run'; this.crashReason = null; this.runTime = 0; this.time = 0;
     this.laneA = this.laneB = 1; this.laneT = 0; this.y = 0; this.vy = 0; this.airborne = false; this.slideT = 0;
-    this.charges = UTURN.startCharges; this.junctions = 0; this.penaltyT = this.invulnT = this.pivotT = this.graceT = this.shakeT = 0;
+    this.charges = opts.charges ?? UTURN.startCharges; this.junctions = 0; this.penaltyT = this.invulnT = this.pivotT = this.graceT = this.shakeT = 0;
     this.lastGrazeAt = null; this.buffered = null; this.destIdx = 0; this.visits.clear();
-    this.speed = speedAt(0, 0);
-    this.dest = this.destFrom(start);
+    this.speed = speedAt(0, this.tier);
+    this.dest = this.pickDest(start);
     this.enter(start, heading, ENTRY_D, this.speed * SPAWN.firstSecondsClear);
   }
 
+  /** Nearest end of the order's street (BFS), or a test destination when no order is active. */
+  private pickDest(from: Node): Node {
+    if (!this.order) return this.destFrom(from);
+    const [a, b] = edgeEnds(this.order.edge);
+    return distanceBlocks(this.seed, from, a) <= distanceBlocks(this.seed, from, b) ? a : b;
+  }
+  /** Set (or clear) the active order: guide, distance and obstacle-free drop zone follow it. */
+  setOrder(o: Order | null): void {
+    this.order = o; this.dropDone = false;
+    if (!this.seg) return;
+    this.dest = this.pickDest(this.seg.far);
+    for (const sg of [this.seg, this.next]) if (sg) {
+      sg.guide = guideAt(this.seed, sg.far, sg.heading, this.dest);
+      sg.blocks = distanceBlocks(this.seed, sg.far, this.dest);
+    }
+    this.version++;
+  }
   private destFrom(n: Node): Node {
     const o = TEST_DEST[this.destIdx++ % TEST_DEST.length];
     return { i: n.i + o[0], j: n.j + o[1] };
   }
   private segOpts(startZ?: number) {
-    return { seed: this.seed, speed: this.speed, dest: this.dest, visits: this.visits, startZ, noRows: !this.obstacles };
+    const drop = this.order ? { key: edgeKey(this.order.edge), dropS: this.order.dropS } : null;
+    return { seed: this.seed, speed: this.speed, dest: this.dest, visits: this.visits, startZ, noRows: !this.obstacles, tier: this.tier, drop, active: this.power.active() };
   }
   /** Enter a segment at distance d from its start node. */
   enter(from: Node, heading: Heading, d: number, startZ?: number, seg?: Seg): void {
-    if (from.i === this.dest.i && from.j === this.dest.j) this.dest = this.destFrom(from);
+    if (!this.order && from.i === this.dest.i && from.j === this.dest.j) this.dest = this.destFrom(from);
+    else if (this.order) this.dest = this.pickDest(from);
     this.seg = seg ?? makeSeg(from, heading, this.segOpts(startZ));
     this.next = null; this.turn = 'pending'; this.d = d; this.version++;
   }
@@ -108,12 +141,13 @@ export class RunSim {
 
   step(dt: number): void {
     this.justJumped = false; this.justLanded = false;
-    if (this.phase === 'crashed') { this.yawRate = 0; return; }
+    if (this.phase === 'crashed' || this.idle) { this.yawRate = 0; if (this.idle) this.place(); return; }
     this.time += dt; this.runTime += dt;
     this.penaltyT = Math.max(0, this.penaltyT - dt); this.invulnT = Math.max(0, this.invulnT - dt);
     this.pivotT = Math.max(0, this.pivotT - dt); this.graceT = Math.max(0, this.graceT - dt);
     this.shakeT = Math.max(0, this.shakeT - dt); this.pipsFlash = Math.max(0, this.pipsFlash - dt);
-    this.speed = speedAt(this.runTime, 0) * (this.penaltyT > 0 ? 1 - UTURN.speedPenalty : 1);
+    if (this.power.tick(dt)) this.invulnT = Math.max(this.invulnT, PICKUPS.flash.graceSeconds);
+    this.speed = speedAt(this.runTime, this.tier) * (this.penaltyT > 0 ? 1 - UTURN.speedPenalty : 1) * this.power.speedMult;
     if (this.buffered && this.phase === 'run' && this.apply(this.buffered)) this.buffered = null;
     this.stepLane(dt);
     this.stepVertical(dt);
@@ -145,6 +179,7 @@ export class RunSim {
     this.d += this.speed * dt;
     const rows = this.seg.rows;
     for (let k = 0; k < rows.length; k++) if (rows[k].moving) rows[k].z -= OBSTACLE.motoSpeed * dt;
+    if (this.power.flashT > 0 && this.turn === 'pending') this.flashSteer();
     if (this.turn === 'pending' && this.d >= COMMIT_D) this.commit();
     if (this.phase === 'arc') return;
     if (this.seg.deadEnd && hitsWall(this.d - ENTRY_D, culDeSacWallZ())) return this.crash('wall');
@@ -156,8 +191,16 @@ export class RunSim {
     }
     this.collide();
     this.place();
+    checkDrop(this);
+    checkPickups(this);
   }
 
+  /** Flash: drift to the route lane before the junction (spec §11). */
+  private flashSteer(): void {
+    const g = this.seg.guide.lane;
+    if (g === null || this.laneA !== this.laneB || g === this.laneA || this.d < P - FLOW.flashLaneLookAhead) return;
+    this.apply(g < this.laneA ? 'left' : 'right');
+  }
   private commit(): void {
     const { result, heading } = commitTurn(this.seed, this.seg, this.laneNow);
     this.turn = result;
@@ -203,7 +246,7 @@ export class RunSim {
   }
 
   private collide(): void {
-    if (!this.obstacles || this.invulnT > 0) return;
+    if (!this.obstacles || this.invulnT > 0 || this.power.flashT > 0) return;
     const b = this.body;
     b.z = this.d - ENTRY_D; b.laneFrom = this.laneA; b.laneTo = this.laneB; b.t = this.laneT;
     b.y = this.y; b.sliding = this.sliding;
@@ -213,9 +256,18 @@ export class RunSim {
     if (resolveGraze(this.lastGrazeAt, this.time) === 'crash') return this.crash('graze');
     this.lastGrazeAt = this.time; this.graceT = FEEL.grazeCooldown; this.shakeT = CAMERA.shakeSeconds;
     this.laneDir = -1; // bounce back to the lane we came from
+    this.onGraze?.();
   }
 
+  /** Shield: the obstacle in front is knocked away, then 1 s of invulnerability. */
+  private absorb(): void {
+    const z = this.d - ENTRY_D;
+    for (const r of this.seg.rows) if (z >= r.z - 1.2 && z <= r.z + r.len + 1.2) r.lanes = [];
+    this.invulnT = PICKUPS.shield.invulnSeconds; this.version++;
+    this.onShield?.();
+  }
   private crash(r: CrashReason): void {
+    if (r !== 'wall' && this.power.useShield()) return this.absorb();
     this.phase = 'crashed'; this.crashReason = r; this.buffered = null;
     this.onCrash?.(r);
   }

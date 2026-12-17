@@ -4,6 +4,10 @@
  */
 
 export type SoundEvent =
+  | 'swipe'
+  | 'slide'
+  | 'graze'
+  | 'crash'
   | 'footstep'
   | 'jump'
   | 'land'
@@ -390,6 +394,20 @@ class SoundEngine {
     const jitter = 0.93 + Math.random() * 0.14;
 
     switch (event) {
+      case 'swipe':
+        this.playFilteredNoise(now, 0.05, 1500 * jitter, 0.04);
+        break;
+      case 'slide':
+        this.playFilteredNoise(now, 0.16, 700 * jitter, 0.07);
+        break;
+      case 'graze':
+        this.playFilteredNoise(now, 0.07, 1100 * jitter, 0.08);
+        this.playTone(now, 'triangle', 240, 150, 0.08, 0.06);
+        break;
+      case 'crash':
+        this.playTone(now, 'triangle', 150, 52, 0.28, 0.13);
+        this.playFilteredNoise(now, 0.22, 380, 0.12);
+        break;
       case 'footstep':
         this.playFilteredNoise(now, 0.045, 420 * jitter, 0.055);
         break;

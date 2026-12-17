@@ -3,7 +3,7 @@
 import { GRID } from '../config/tuning';
 import { back, Edge, edgeEnds, edgeKey, edgeOf, edgeState, exits, Heading, HEADINGS, left, Node, right, sameNode, step } from '../core/grid';
 import { bestExit, distanceBlocks, Move } from '../core/router';
-import { ObstacleKind, spawnSegment } from '../core/spawner';
+import { ObstacleKind, PickupKind, spawnSegment } from '../core/spawner';
 import { ExitSet, Lane, resolveTurn } from '../core/turns';
 
 export const P = GRID.pitch;
@@ -14,10 +14,11 @@ export const RIGHT: Record<Heading, { x: number; z: number }> = { N: FWD.E, E: F
 export const headingYaw = (h: Heading): number => Math.atan2(FWD[h].x, FWD[h].z);
 
 export interface SimRow { z: number; kind: ObstacleKind; lanes: Lane[]; len: number; moving: boolean }
+export interface SimPickup { z: number; lane: Lane; kind: PickupKind; taken: boolean }
 export interface Guide { move: Move | null; lane: Lane | null; plain: boolean }
 export interface Seg {
   from: Node; heading: Heading; far: Node; edge: Edge; key: string; dir: 1 | -1;
-  rows: SimRow[]; deadEnd: boolean; guide: Guide; blocks: number;
+  rows: SimRow[]; pickups: SimPickup[]; deadEnd: boolean; guide: Guide; blocks: number;
 }
 
 const LANE_FOR: Record<Exclude<Move, 'back'>, Lane> = { left: 0, straight: 1, right: 2 };
@@ -40,7 +41,7 @@ export function guideAt(seed: number, node: Node, heading: Heading, dest: Node):
   return { move: best.move, lane: laneForMove(ex, best.move), plain };
 }
 
-export interface SegOpts { seed: number; speed: number; dest: Node; visits: Map<string, number>; startZ?: number; noRows?: boolean }
+export interface SegOpts { seed: number; speed: number; dest: Node; visits: Map<string, number>; startZ?: number; noRows?: boolean; tier?: number; drop?: { key: string; dropS: number } | null; active?: readonly PickupKind[] }
 export function makeSeg(from: Node, heading: Heading, o: SegOpts): Seg {
   const far = step(from, heading);
   const edge = edgeOf(from, heading);
@@ -53,14 +54,17 @@ export function makeSeg(from: Node, heading: Heading, o: SegOpts): Seg {
   const visitCount = o.visits.get(vk) ?? 0;
   o.visits.set(vk, visitCount + 1);
   const rows: SimRow[] = [];
+  const pickups: SimPickup[] = [];
   if (!o.noRows) {
     const res = spawnSegment({
       seed: o.seed, edge, direction: dir, visitCount, speed: o.speed, routeLane: guide.lane,
-      orderIndex: 0, startZ: o.startZ, deadEnd,
+      orderIndex: o.tier ?? 0, startZ: o.startZ, deadEnd,
+      dropS: o.drop && o.drop.key === key ? o.drop.dropS : undefined, activePickups: o.active,
     });
+    for (const p of res.pickups) pickups.push({ ...p, taken: false });
     for (const r of res.rows) rows.push({ z: r.z, kind: r.kind, lanes: r.lanes, len: r.len, moving: !!r.moving });
   }
-  return { from, heading, far, edge, key, dir, rows, deadEnd, guide, blocks: distanceBlocks(o.seed, far, o.dest) };
+  return { from, heading, far, edge, key, dir, rows, pickups, deadEnd, guide, blocks: distanceBlocks(o.seed, far, o.dest) };
 }
 
 /** Result at the commit line for the lane the courier is in. */
