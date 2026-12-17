@@ -2,6 +2,7 @@
 // (1 draw call each), one shared material. Positions use "min-y" semantics: y is the bottom of the shape.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { applyLook } from './shaders/lookPatch';
 
 export type Part = THREE.BufferGeometry;
 const col = new THREE.Color();
@@ -9,6 +10,9 @@ const col = new THREE.Color();
 export const litMat = new THREE.MeshLambertMaterial({ vertexColors: true });
 /** Slightly self-lit material for pickups, lanterns and headlights. */
 export const glowMat = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x40362a });
+
+applyLook(litMat);
+applyLook(glowMat);
 
 export function paint(g: Part, hex: number): Part {
   const out = g.index ? g.toNonIndexed() : g;

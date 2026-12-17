@@ -4,7 +4,9 @@ import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { CourierRigHost } from '../../character/CourierRigHost';
 import type { CharacterRig } from '../../character/types';
-import { CAMERA, FLOW } from '../config/tuning';
+import { CAMERA, FLOW, LOOK } from '../config/tuning';
+import { applyLookTree } from '../art/shaders/lookPatch';
+import { makeSkyDome } from '../art/shaders/skyDome';
 import type { RunSim } from '../state/RunSim';
 import type { Game } from '../systems/Game';
 import { EMPTY_HUD, useRunStore } from '../state/store';
@@ -15,8 +17,6 @@ import { PlayerView } from './PlayerView';
 import { warmStreet } from './warm';
 import { WorldView } from './WorldView';
 
-const SKY = 0xcdd3cf;
-
 export function RunnerScene({ sim, game, debug, onWorld }: { sim: RunSim; game: Game; debug: boolean; onWorld: (w: WorldView) => void }) {
   useArt(); // suspends until the Blender art kit is loaded and the street variants are built
   const courier = useRunStore((s) => s.courier);
@@ -25,17 +25,22 @@ export function RunnerScene({ sim, game, debug, onWorld }: { sim: RunSim; game: 
   const world = useMemo(() => new WorldView(debug), [debug]);
   const camRig = useMemo(() => new CameraRig(), []);
   const player = useMemo(() => new PlayerView(), []);
+  const sky = useMemo(() => makeSkyDome(), []);
+  const looked = useRef(false);
   const rigRef = useRef<CharacterRig | null>(null);
   const acc = useRef({ t: 0, frames: 0, fps: 0 });
 
   useEffect(() => {
     scene.add(world.group);
-    scene.background = new THREE.Color(SKY);
-    scene.fog = new THREE.Fog(SKY, CAMERA.fogNear, CAMERA.fogFar);
+    scene.add(sky);
+    scene.background = new THREE.Color(LOOK.fogColor);
+    scene.fog = new THREE.Fog(LOOK.fogColor, CAMERA.fogNear, CAMERA.fogFar);
+    gl.toneMapping = THREE.ACESFilmicToneMapping;
+    gl.toneMappingExposure = LOOK.exposure;
     onWorld(world);
     warmStreet(gl, scene, camera);
-    return () => { scene.remove(world.group); };
-  }, [scene, gl, camera, world, onWorld]);
+    return () => { scene.remove(world.group); scene.remove(sky); };
+  }, [scene, gl, camera, world, sky, onWorld]);
 
   useFrame((state, rawDt) => {
     const dt = Math.min(rawDt, 1 / 20);
@@ -50,11 +55,13 @@ export function RunnerScene({ sim, game, debug, onWorld }: { sim: RunSim; game: 
     world.sync(sim); world.tickToss(sim, rawDt);
     const rig = rigRef.current, tz = toss.current;
     if (rig) {
+      if (!looked.current) { looked.current = true; applyLookTree(rig.group, false); }
       if (game.stamp && game.stamp.key !== tz.key) { tz.key = game.stamp.key; tz.t = FLOW.tossSeconds; rig.setParcelCount(0); } // parcel leaves the hands
       else if (tz.t > 0 && (tz.t -= dt) <= 0) rig.setParcelCount(1);
       player.update(rig, sim, gdt);
     }
     camRig.update(state.camera as THREE.PerspectiveCamera, sim, dt);
+    sky.position.copy(state.camera.position);
     const a = acc.current;
     a.t += rawDt; a.frames++;
     if (a.t >= FLOW.hudEverySeconds) {
@@ -69,8 +76,8 @@ export function RunnerScene({ sim, game, debug, onWorld }: { sim: RunSim; game: 
 
   return (
     <>
-      <hemisphereLight args={[0xf3efe4, 0x6b6257, 1.6]} />
-      <directionalLight position={[30, 60, 20]} intensity={1.4} />
+      <hemisphereLight args={[LOOK.hemiSky, LOOK.hemiGround, LOOK.hemiIntensity]} />
+      <directionalLight position={LOOK.sunPos as [number, number, number]} color={LOOK.sunColor} intensity={LOOK.sunIntensity} />
       <Suspense fallback={null}>
         <CourierRigHost gender={courier} parcelCount={1} rigRef={rigRef} />
       </Suspense>

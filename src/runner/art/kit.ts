@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { applyLook } from './shaders/lookPatch';
 
 export interface KitPart { geo: THREE.BufferGeometry; mat: THREE.Material }
 export interface Placed { name: string; x: number; y?: number; z: number; rot?: number; sx?: number }
@@ -41,7 +42,7 @@ function index(scene: THREE.Object3D): void {
       const m = o as THREE.Mesh;
       if (!m.isMesh) return;
       const raw = m.material as THREE.Material;
-      const mat = mats.get(raw.name) ?? (mats.set(raw.name, raw), raw);
+      const mat = mats.get(raw.name) ?? (mats.set(raw.name, raw), applyLook(raw), raw);
       parts.push({ geo: floatGeo(m.geometry).applyMatrix4(m.matrixWorld), mat });
     });
     modules.set(node.name, parts);

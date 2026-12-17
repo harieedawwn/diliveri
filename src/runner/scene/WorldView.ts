@@ -8,6 +8,7 @@ import type { RunSim } from '../state/RunSim';
 import { headingYaw, HALF_W, Seg, SimPickup, SimRow } from '../state/segment';
 import type { ArtKind } from '../art/registry';
 import { ArtPool } from './ArtPool';
+import { GlowCards } from '../art/shaders/glowCards';
 import { streetPoint, visiblePieces } from './layout';
 
 interface PickView { obj: THREE.Object3D; p: SimPickup; seg: Seg; x: number }
@@ -21,6 +22,9 @@ const PILLAR_GEO = new THREE.CylinderGeometry(1.1, 1.1, 40, 10, 1, true);
 const PARCEL_GEO = new THREE.BoxGeometry(0.35, 0.3, 0.35);
 const PARCEL_MAT = new THREE.MeshBasicMaterial({ color: 0xc8924a });
 const TOSS_SECONDS = 0.5;
+const PICK_GLOW = { shield: 0xffc94a, flash: 0xffd24a, slowmo: 0x5fd6c8 } as const;
+const LANTERN_XS = [-4, 0, 4]; // across the street; the string sits at y 5.6 and sags a little
+const LANTERN_Z = [22, 37.5, 53]; // streetLayout.ts roadLayout
 const DOOR_GEO = new THREE.BoxGeometry(0.3, 2.4, 2);
 const GUIDE_Z = GRID.segmentLength - ROUTE.guideBeforeJunction;
 const SIGN_PANEL = { x: 3.5, y: 6.2, z: -0.25 };
@@ -38,12 +42,15 @@ export class WorldView {
   private playerHit: THREE.Object3D | null = null;
   private version = -1;
   private tmp = { x: 0, z: 0, yaw: 0 };
+  private glow = new GlowCards();
+  private lanterns: number[] = []; // flat x,y,z of lantern glow cards of the visible road pieces
 
   constructor(private debug: boolean) {
     this.guides = (['roadArrow', 'sign', 'signArrow'] as const).map((k) => this.add(this.pool.acquire(k)));
     if (debug) this.playerHit = this.add(this.pool.acquire('hitbox'));
     for (const m of this.markers) { m.visible = false; this.group.add(m); }
     this.parcel.visible = false; this.group.add(this.parcel);
+    this.group.add(this.glow.mesh);
   }
   private add(o: THREE.Object3D): THREE.Object3D { if (!o.parent) this.group.add(o); return o; }
 
@@ -57,6 +64,7 @@ export class WorldView {
       const o = this.picks[k].obj;
       o.position.y = PICK_Y + 0.14 * Math.sin(sim.time * 3 + k); o.rotation.y += 0.03;
     }
+    this.drawGlow(sim);
     if (this.playerHit) {
       const h = sim.sliding ? PLAYER.slideHeight : PLAYER.standHeight;
       this.playerHit.position.set(sim.x, sim.y, sim.z);
@@ -64,6 +72,26 @@ export class WorldView {
       this.playerHit.scale.set(PLAYER.halfWidth * 2, h, PLAYER.halfDepth * 2);
       this.playerHit.position.addScaledVector(this.fwd(sim.travelYaw), -PLAYER.halfDepth);
     }
+  }
+  /** Glow cards (one instanced draw call): lanterns, moto headlights, pickups, drop zone. */
+  private drawGlow(sim: RunSim): void {
+    const g = this.glow;
+    g.begin();
+    const L = this.lanterns;
+    for (let k = 0; k < L.length; k += 3) g.add(L[k], L[k + 1], L[k + 2], 1.9, 0xff6a3a, 0.9);
+    for (let k = 0; k < this.obstacles.length; k++) {
+      const v = this.obstacles[k];
+      if (v.row.kind !== 'moto' || !v.obj) continue;
+      const p = v.obj.position, d = Math.hypot(p.x - sim.x, p.z - sim.z);
+      g.add(p.x, 0.95, p.z, Math.min(1.1 + d * 0.05, 4.5), 0xfff0c8, 1.1);
+    }
+    for (let k = 0; k < this.picks.length; k++) {
+      const o = this.picks[k].obj;
+      g.add(o.position.x, o.position.y, o.position.z, 2.1, PICK_GLOW[this.picks[k].p.kind], 0.8);
+    }
+    const zone = this.markers[0];
+    if (zone.visible) for (const [y, size] of [[0.6, 3.6], [2.4, 3], [5.5, 3.4], [9, 3.4]] as const) g.add(zone.position.x, y, zone.position.z, size, 0xffd98a, 0.7);
+    g.end();
   }
   private fwdV = new THREE.Vector3();
   private fwd(yaw: number): THREE.Vector3 { return this.fwdV.set(Math.sin(yaw), 0, Math.cos(yaw)); }
@@ -77,6 +105,12 @@ export class WorldView {
       if (!o) { o = this.add(this.pool.acquire(s.kind, s.variant)); this.pieces.set(s.id, o); }
       o.position.set(s.x, 0, s.z);
       o.rotation.set(0, s.yaw, 0);
+    }
+    this.lanterns.length = 0;
+    for (const s of specs) {
+      if (s.kind !== 'road' || s.variant % 4 !== 0) continue;
+      const sn = Math.sin(s.yaw), cs = Math.cos(s.yaw);
+      for (const lz of LANTERN_Z) for (const lx of LANTERN_XS) this.lanterns.push(s.x + sn * lz + cs * lx, 5.3, s.z + cs * lz - sn * lx);
     }
     for (const v of this.obstacles) { if (v.obj) this.pool.release(v.obj); if (v.hit) this.pool.release(v.hit); }
     this.obstacles.length = 0;

@@ -147,7 +147,10 @@ export const FEEL = {
 } as const;
 
 export const CAMERA = {
-  fov: 62, // vertical, portrait
+  fov: 62, // vertical fallback; the live value is derived from hFov (see CameraRig)
+  hFov: 33, // deg, target HORIZONTAL fov in portrait: keeps tall 20:9 phones from becoming a tunnel
+  fovMin: 56, // deg, clamp of the derived vertical fov
+  fovMax: 68,
   back: 5.6, // m behind the courier
   height: 3.3, // m above ground
   lookAhead: 9, // m in front, at lookHeight
@@ -156,8 +159,8 @@ export const CAMERA = {
   lateralLambda: 9, // damping of that follow
   shakeAmp: 0.18, // m, graze shake
   shakeSeconds: 0.25,
-  fogNear: 38,
-  fogFar: 92,
+  fogNear: 34,
+  fogFar: 96,
   far: 140,
 } as const;
 
@@ -171,4 +174,26 @@ export const FLOW = {
   flashLaneLookAhead: 40, // flash starts steering to the route lane this far before the junction
   hudEverySeconds: 0.2, // React HUD refresh
   nextOrderTries: 6, // nonces tried when a chained order cannot be placed
+} as const;
+
+/** P13 look pass: colours as hex, bend/fog numbers for the shared shader patch (art/shaders/lookPatch.ts). */
+export const LOOK = {
+  bend: 0.00055, // view-space drop: y -= bend * z^2 (about 4.5 m at 90 m)
+  fogColor: 0xf0c7a0, // sky horizon peach; fog colour == dome horizon
+  fogHeight: 14, // m: above this height fog is thinned by fogHeightFade
+  fogHeightFade: 0.55,
+  rimColor: 0xff9a4d, // sunset rim
+  rimPower: 3,
+  rimStrength: 0.22,
+  skyTop: 0xa9c8e0, // pale blue
+  skyHorizon: 0xf0c7a0,
+  skyRadius: 120,
+  hemiSky: 0xfff0dc,
+  hemiGround: 0x7d7068,
+  hemiIntensity: 1.9,
+  sunColor: 0xffd3a0,
+  sunIntensity: 1.9,
+  sunPos: [-28, 22, 16] as readonly [number, number, number],
+  exposure: 1.05,
+  glowMax: 64, // glow cards in the single InstancedMesh
 } as const;

@@ -7,3 +7,4 @@
 - P10 (2026-12-17): verify pass — headless bot (40 runs, per-frame invariants), 11 Playwright tests, perf 180 sim-s; fixed 8 bugs (guide to the order street, U-turn in cul-de-sac, blocked storage, tab hidden, arc U-turn buffer, tap-swipe-tap, moto clear).
 - 2026-12-17 P11: drop zone (side lane, pillar, lit door, toss), feet-first slide pose, CODEMAP tool.
 - 2026-12-17 P12: Blender art kit integrated (merged per-variant street pieces, kit obstacles/pickups, `slide` clip); fixed broken kit GLB export; ≤47 dc, ≤187k tris.
+- P13 PARTIAL (2026-12-17): shared look shader patch (bend/fog/rim), sky dome, glow cards, lighting, hFov camera; taste pass + e2e + deploy remain.

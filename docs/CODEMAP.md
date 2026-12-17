@@ -21,17 +21,20 @@ content/vi.ts · 74 · Nguồn chữ duy nhất cho giao diện người chơi. 
 index.css · 53 · 
 main.tsx · 6 · 
 runner/RunnerApp.tsx · 97 · Runner root: canvas + input + screens. ?seed=123 fixes the city, ?debug=1 shows hitboxes and the perf line. · RunnerApp
-runner/art/geo.ts · 83 · Shared helpers for the street art kit: coloured primitives merged into one vertex-coloured mesh per object · Part, litMat, glowMat, paint, box, cyl, ball, wheel, …
-runner/art/kit.ts · 107 · Blender art kit (docs/spec/art-kit.md): loads the 3 GLBs once, bakes each module's node transform into its · KitPart, Placed, loadKit, kitNames, kitBounds, assemble, assembled, kitObject
+runner/art/geo.ts · 87 · Shared helpers for the street art kit: coloured primitives merged into one vertex-coloured mesh per object · Part, litMat, glowMat, paint, box, cyl, ball, wheel, …
+runner/art/kit.ts · 108 · Blender art kit (docs/spec/art-kit.md): loads the 3 GLBs once, bakes each module's node transform into its · KitPart, Placed, loadKit, kitNames, kitBounds, assemble, assembled, kitObject
 runner/art/kitPieces.ts · 11 · Street pieces built from the Blender kit: one merged, shared geometry per variant (1–2 draw calls each). · roadPiece, frontagePiece, junctionPiece, closedPiece, deadEndPiece
 runner/art/pickups.ts · 35 · Pickups (Khiên / Flash / Slowmo) from kit_pickups.glb, and the drop point. WorldView floats, bobs and spins th · PICKUP_ART, DROP_ART
 runner/art/preload.ts · 19 · Boot-time art loading: fetch the kit, then assemble every street variant once so no merge happens mid-run. · artReady, useArt
 runner/art/props.ts · 26 · Obstacles from kit_obstacles.glb (spec §8). Each spans one lane (x ∈ ±1.5) and z ∈ [0, len]; the kit model is · OBSTACLE_ART
 runner/art/registry.ts · 57 · Art registry: kind -> factory. Scene code only asks this file for objects. Street, obstacles and pickups come · StreetKind, GuideKind, ArtKind, ArtEntry, ART, ALL_KINDS
+runner/art/shaders/glowCards.ts · 74 · Additive glow cards: ONE InstancedMesh of camera-facing quads with a 64x64 radial falloff (lanterns, headlight · GlowCards
+runner/art/shaders/lookPatch.ts · 53 · ONE shared onBeforeCompile patch for street, obstacle, pickup and courier materials (P13): · BEND_GLSL, applyLook, applyLookTree
+runner/art/shaders/skyDome.ts · 20 · Gradient sky dome (peach horizon -> pale blue) that follows the camera; no texture, one draw call. · makeSkyDome
 runner/art/street.ts · 32 · Route cues (road arrow, overhead sign) and the cul-de-sac warning sign. Street pieces now come from the kit (k · deadEndSignParts, arrowParts, signParts, signArrowParts
 runner/art/streetLayout.ts · 84 · Pure placement rules for the street kit (docs/spec/art-kit.md §3–§4). No three.js: returns module names and · SLOTS, FRONTAGE_VARIANTS, ROAD_VARIANTS, frontageLayout, roadLayout, junctionLayout, closedLayout, deadEndLayout
 runner/config/charTuning.ts · 6 · Animation-related tuning kept for the character rig (subset of the legacy TUNING). · CharTuning, TUNING, resetTuning
-runner/config/tuning.ts · 175 · Every number from docs/spec/runner.md. Section numbers refer to the spec. Starting values, tunable. · INPUT, GRID, TURN, ROUTE, ORDERS, PLAYER, OBSTACLE, SPAWN, …
+runner/config/tuning.ts · 200 · Every number from docs/spec/runner.md. Section numbers refer to the spec. Starting values, tunable. · INPUT, GRID, TURN, ROUTE, ORDERS, PLAYER, OBSTACLE, SPAWN, …
 runner/core/collision.ts · 53 · Player vs obstacle boxes (spec §8). Pure. · CollisionResult, PlayerBody, lateralX, lethal, checkCollision, resolveGraze, hitsWall, culDeSacWallZ
 runner/core/economy.ts · 41 · Tip, payout, graze and continue rules (spec §7, §8, §12). Pure. · OrderKind, Trait, RunMoney, chainMultiplier, tipDrainPerSecond, drainTip, payoutRaw, payout, …
 runner/core/grid.ts · 116 · City grid (spec §4). Pure function of (seed, i, j). · Heading, HEADINGS, Node, Edge, EdgeState, left, right, back, …
@@ -45,10 +48,10 @@ runner/core/speed.ts · 8 · Run speed curve (spec §9): start speed, per-order 
 runner/core/turns.ts · 15 · Turn resolution at the commit line (spec §5). · Lane, TurnResult, ExitSet, resolveTurn
 runner/input/gestures.ts · 64 · Swipe / double-tap / keyboard -> runner actions (spec §3). Swipes fire on pointer move, not on release. · attachInput
 runner/scene/ArtPool.ts · 30 · Object pool over the art registry: objects are created once per (kind, variant) and reused. · ArtPool
-runner/scene/CameraRig.ts · 33 · Portrait chase camera: behind/above the courier with look-ahead, eased yaw on turns and U-turns, · CameraRig
+runner/scene/CameraRig.ts · 40 · Portrait chase camera: behind/above the courier with look-ahead, eased yaw on turns and U-turns, · CameraRig
 runner/scene/PlayerView.ts · 65 · Drives the GLB courier rig from RunSim: run playback scaled to speed (capped), jump clips, · PlayerView
-runner/scene/RunnerScene.tsx · 80 · R3F scene root: one useFrame steps the simulation and syncs world, courier and camera. · RunnerScene
-runner/scene/WorldView.ts · 173 · Three.js side of the world: pooled street pieces, obstacles and route guides, synced from RunSim. · WorldView
+runner/scene/RunnerScene.tsx · 87 · R3F scene root: one useFrame steps the simulation and syncs world, courier and camera. · RunnerScene
+runner/scene/WorldView.ts · 207 · Three.js side of the world: pooled street pieces, obstacles and route guides, synced from RunSim. · WorldView
 runner/scene/layout.ts · 65 · Which street pieces are visible around the courier (spec §15): the current street, the junction ahead, · PieceSpec, visiblePieces, streetPoint
 runner/scene/warm.ts · 20 · Uploads every street variant to the GPU once at boot (shared geometries), so the first sight of a piece · warmStreet
 runner/state/RunSim.ts · 297 · Per-frame run simulation (plain TS, no React, no three). step() allocates nothing; segment changes do. · Action, CrashReason, RunSim

@@ -12,8 +12,15 @@ export class CameraRig {
   private lat = 0;
   private ready = false;
   private look = new THREE.Vector3();
+  private lastAspect = 0;
 
   update(cam: THREE.PerspectiveCamera, sim: RunSim, dt: number): void {
+    if (cam.aspect !== this.lastAspect) { // vertical fov from the target horizontal fov, so tall phones are not a tunnel
+      this.lastAspect = cam.aspect;
+      const v = 2 * Math.atan(Math.tan((CAMERA.hFov * Math.PI) / 360) / cam.aspect) * 180 / Math.PI;
+      cam.fov = Math.min(CAMERA.fovMax, Math.max(CAMERA.fovMin, v));
+      cam.updateProjectionMatrix();
+    }
     if (!this.ready) { this.yaw = sim.travelYaw; this.lat = sim.lat; this.ready = true; }
     this.yaw += wrapAnglePi(sim.travelYaw - this.yaw) * (1 - Math.exp(-YAW_LAMBDA * dt));
     this.lat = dampScalar(this.lat, sim.lat * CAMERA.lateralFollow, CAMERA.lateralLambda, dt);
