@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import type { VehicleKind } from '../game/types';
-import { createSoftRadialTexture } from '../world/geometryHelpers';
+import type { VehicleKind } from './types';
+import { createSoftRadialTexture } from './softTexture';
 
 export interface VehicleVisualState {
   x: number;

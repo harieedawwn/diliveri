@@ -1,0 +1,136 @@
+// Every number from docs/spec/runner.md. Section numbers refer to the spec. Starting values, tunable.
+
+/** §3 Controls */
+export const INPUT = {
+  swipeMinPx: 30, // min travel for a swipe
+  swipeMaxMs: 300, // swipe must complete within this
+  doubleTapMs: 250, // max gap between the two taps of a U-turn
+  doubleTapDriftPx: 24, // max finger drift per tap
+} as const;
+
+/** §4 City grid */
+export const GRID = {
+  segmentLength: 75, // L, metres between junction squares
+  streetWidth: 14, // W, 3 lanes x 3 m + 2 x 2.5 m sidewalks
+  pitch: 89, // P = L + W, node spacing
+  laneWidth: 3, // lane centre spacing
+  avenueEvery: 4, // rows/columns with index % 4 == 0 are avenues
+  baseOpenP: 0.7, // chance a non-avenue edge is open
+  culDeSacP: 0.12, // chance an eligible edge becomes a cul-de-sac
+  culDeSacWallFromEnd: 8, // wall sits this far before the closed end
+} as const;
+
+/** §5 Turns */
+export const TURN = {
+  commitBeforeCenter: 7, // commit line distance before node centre
+  arcSeconds: 0.4, // turning arc duration, controls locked
+  cameraYawSeconds: 0.35, // camera yaw time for 90 degrees
+} as const;
+
+/** §6 Route guidance */
+export const ROUTE = {
+  boxMargin: 4, // BFS box = player/dest nodes extended by this many nodes
+  guideBeforeJunction: 25, // road arrow + sign appear this far before the junction
+} as const;
+
+/** §7 Orders and money */
+export const ORDERS = {
+  standard: { minBlocks: 3, maxBlocks: 4, base: 100, tip: 80, tipDrain: 3 }, // Standard ticket
+  hard: { minBlocks: 5, maxBlocks: 7, base: 180, tip: 150, tipDrain: 3 }, // Hard ticket
+  chainBlocksBonus: 1, // Hard distance +1 per chained order
+  maxBlocks: 8, // distance cap
+  dropMinS: 25, // drop point range along the segment, metres
+  dropMaxS: 55,
+  dropClearRadius: 8, // no obstacles within this of the drop point
+  hotDrainMult: 2, // Đồ nóng drains tip twice as fast
+  intactBonus: 40, // no continue and (Fragile) no side-graze
+  chainMultipliers: [1, 1.25, 1.5, 2] as readonly number[], // x1.0 .. x2.0 cap
+  hardTraitFromOrder: 3, // Hard tickets carry a trait from the 3rd order of a chain
+} as const;
+
+/** §8 Obstacles and player body */
+export const PLAYER = {
+  standHeight: 1.7, // m
+  slideHeight: 0.8, // m
+  slideSeconds: 0.65,
+  jumpApex: 1.6, // m
+  jumpAirSeconds: 0.7, // at base speed
+  halfWidth: 0.35, // m, collision half width
+  halfDepth: 0.5, // m, collision half depth along travel
+} as const;
+
+export const OBSTACLE = {
+  halfWidth: 1.3, // m, half width of one lane slot
+  lowTop: { manhole: 0.3, barrier: 1.0 } as Record<string, number>, // low kinds: lethal if feet below this
+  overheadBottom: 1.1, // overhead kinds: lethal if head above this
+  truckLength: 8, // m
+  motoSpeed: 6, // m/s toward the player
+  motoClear: 25, // no other row within this of a moto
+} as const;
+
+export const SPAWN = {
+  minGapSeconds: 0.9, // time between rows at current speed
+  minGapMeters: 12,
+  emptyAfterTurn: 15, // empty metres after entering a segment
+  emptyBeforeCommit: 10, // empty metres before the commit line
+  laneChangeSeconds: 0.3, // one lane change per this
+  uTurnRespawnAhead: 20, // after a U-turn respawn rows from this far ahead
+  firstSecondsClear: 2.0, // run start / continue: no obstacles
+} as const;
+
+/** §8 Collision */
+export const COLLISION = {
+  grazeTipLoss: 15, // tip lost on a side graze
+  fragileGrazeTipLoss: 40, // Dễ vỡ: tip lost on a side graze
+  grazeCrashWindow: 1.5, // second graze within this = crash (s)
+} as const;
+
+/** §9 Speed and difficulty */
+export const SPEED = {
+  start: 12, // m/s at run start
+  fromOrder2: 14, // m/s from the second order
+  cap: 20, // m/s
+  rampSeconds: 180, // time to reach the cap
+  culDeSacPOrder3: 0.2, // cul-de-sac chance from order 3 (not wired into the grid yet)
+  twoLaneFromOrder: 2, // 2-lane rows near junctions from this order index +1
+  motoFromOrder: 2, // moto from the 2nd order
+  comboFromOrder: 3, // jump/slide combos near commit lines from the 3rd order
+} as const;
+
+/** §10 U-turn */
+export const UTURN = {
+  maxCharges: 2,
+  startCharges: 2,
+  junctionsPerCharge: 2, // +1 charge per this many junctions passed
+  speedPenalty: 0.2, // -20 % speed
+  penaltySeconds: 1.5,
+  invulnSeconds: 0.6,
+  cameraSwingSeconds: 0.35,
+} as const;
+
+/** §11 Pickups */
+export const PICKUPS = {
+  perSegment: 0.5, // about one pickup per 2 segments
+  shield: { seconds: [15, 20, 25, 30] as readonly number[], invulnSeconds: 1.0 }, // by upgrade tier 0..3
+  flash: { seconds: [4, 5, 6, 7] as readonly number[], speedMult: 1.6, graceSeconds: 1.0 },
+  slowmo: { seconds: [5, 6.5, 8, 10] as readonly number[], timeScale: 0.55 },
+  upgradePrices: [250, 600, 1200] as readonly number[], // tiers 1..3
+} as const;
+
+/** §12 Crash and continue */
+export const CONTINUE = {
+  maxPerOrder: 2,
+  respawnClearSeconds: 2.0, // obstacle-free after continuing
+  tipMult: 0.5, // tip x 0.5
+  uTurnCharges: 1, // charges after a continue
+  stampSeconds: 0.8, // crash stamp overlay length
+} as const;
+
+/** §13 Shop */
+export const SHOP = { secondCourierPrice: 500 } as const;
+
+/** §14 Save */
+export const SAVE = { key: 'diliveri.runner.v1', version: 1 } as const;
+
+/** §15 Tech budgets */
+export const BUDGET = { maxDrawCalls: 120, maxTriangles: 200_000, dprCap: 1.75 } as const;

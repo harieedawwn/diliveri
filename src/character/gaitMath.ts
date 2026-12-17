@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { TUNING } from '../config/tuning';
+import { TUNING } from '../runner/config/charTuning';
 import { CLIPS_META } from './models';
 
 export interface GaitWeights {

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { TUNING } from '../config/tuning';
-import { dampScalar } from '../game/rules';
+import { TUNING } from '../runner/config/charTuning';
+import { dampScalar } from '../runner/core/math';
 import {
   computeEffectiveStride,
   computeGaitCycleRate,

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
-import type { CourierGender } from '../game/types';
+import type { CourierGender } from './types';
 import { CourierAnimController } from './animController';
 import { collectRigBones, CourierBoneOverrides, type RigBones } from './boneOverrides';
 import {

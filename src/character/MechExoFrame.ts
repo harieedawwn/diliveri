@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { dampScalar } from '../game/rules';
+import { dampScalar } from '../runner/core/math';
 
 const _jetCool = new THREE.Color('#ff8c38');
 const _jetHot = new THREE.Color('#ff3d14');

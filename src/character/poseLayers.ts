@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { dampScalar } from '../game/rules';
+import { dampScalar } from '../runner/core/math';
 import type { RigBones } from './rigBones';
 import type { CharacterMotionSnapshot } from './types';
 

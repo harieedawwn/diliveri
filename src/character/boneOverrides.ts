@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { TUNING } from '../config/tuning';
-import { dampScalar, wrapAnglePi } from '../game/rules';
+import { TUNING } from '../runner/config/charTuning';
+import { dampScalar, wrapAnglePi } from '../runner/core/math';
 import {
   applyGlideWingPose,
   applyGravbootsSkaterPose,

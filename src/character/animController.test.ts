@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
-import { resetTuning, TUNING } from '../config/tuning';
+import { resetTuning, TUNING } from '../runner/config/charTuning';
 import {
   computeEffectiveStride,
   computeGaitCycleRate,

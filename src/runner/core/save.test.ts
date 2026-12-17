@@ -1,0 +1,46 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { freshSave, loadSave, migrate, parseSave, serializeSave, writeSave } from './save';
+import { createOrder } from './orders';
+
+test('round trip incl. a pending order', () => {
+  const s = freshSave(123);
+  s.cash = 640; s.upgrades.flash = 2; s.lastNode = { i: 3, j: -4 }; s.lastHeading = 'W';
+  s.couriers = { owned: ['female', 'male'], selected: 'male' };
+  s.best = { chain: 4, runCash: 900, delivered: 7 };
+  const order = createOrder({ seed: 123, from: s.lastNode, kind: 'hard', orderIndex: 2, chain: 1, nonce: 1 })!;
+  s.pending = { order, tip: 61.5, continuesUsed: 1, respawnNode: { i: 3, j: -3 }, respawnHeading: 'N' };
+  assert.deepEqual(parseSave(serializeSave(s)), s);
+});
+test('garbage -> fresh save, never throws', () => {
+  for (const raw of [null, '', 'not json', '[]', '"x"', '123', '{"v":99}', '{"v":"a"}', '{"v":1,"cash":"lots","upgrades":5,"couriers":[],"pending":{"order":1}}']) {
+    const s = parseSave(raw, () => 5);
+    assert.equal(s.v, 1);
+    assert.equal(s.cash >= 0, true);
+    assert.ok(s.couriers.owned.includes('female'));
+    assert.equal(s.pending, undefined);
+  }
+  assert.equal(parseSave('nope', () => 77).seed, 77);
+});
+test('values are clamped', () => {
+  const s = parseSave(JSON.stringify({ ...freshSave(9), cash: -50, upgrades: { shield: 9, flash: -1, slowmo: 2.7 }, lastHeading: 'Q', couriers: { owned: ['male'], selected: 'male' } }));
+  assert.equal(s.cash, 0);
+  assert.deepEqual(s.upgrades, { shield: 3, flash: 0, slowmo: 2 });
+  assert.equal(s.lastHeading, 'N');
+  assert.deepEqual(s.couriers, { owned: ['female', 'male'], selected: 'male' });
+});
+test('migration stub chains from old versions; gaps and future versions fail', () => {
+  const m = { 1: (o: Record<string, unknown>) => ({ ...o, cash: 5 }), 2: (o: Record<string, unknown>) => ({ ...o, extra: 1 }) };
+  const out = migrate({ v: 1 }, m, 3)!;
+  assert.deepEqual(out, { v: 3, cash: 5, extra: 1 });
+  assert.equal(migrate({ v: 1 }, {}, 2), null);
+  assert.equal(migrate({ v: 4 }, m, 3), null);
+});
+test('storage wrapper', () => {
+  const mem = new Map<string, string>();
+  const st = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v) };
+  const s = freshSave(1); s.cash = 10;
+  assert.ok(writeSave(s, st));
+  assert.equal(loadSave(st).cash, 10);
+  assert.equal(loadSave({ getItem: () => { throw new Error('x'); }, setItem: () => {} }).cash, 0);
+});

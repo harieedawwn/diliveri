@@ -1,5 +1,4 @@
 import type * as THREE from 'three';
-import type { CourierGender } from '../game/types';
 
 export interface CharacterMotionSnapshot {
   x: number;
@@ -82,3 +81,8 @@ export interface CharacterRig {
   ): void;
   dispose(): void;
 }
+
+// Shared small types (copied from the legacy game types).
+export type CourierGender = 'female' | 'male';
+export type VehicleKind = 'bike' | 'moto' | 'van';
+export type RoadsideIncidentType = 'creature_stall' | 'pressure_pull' | 'float_rollback';

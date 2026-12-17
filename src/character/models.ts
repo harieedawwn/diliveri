@@ -1,5 +1,5 @@
 import { useGLTF } from '@react-three/drei';
-import type { CourierGender } from '../game/types';
+import type { CourierGender } from './types';
 
 export type CourierModelId = CourierGender;
 

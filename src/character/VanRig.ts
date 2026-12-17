@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import type { RoadsideIncidentType } from '../game/types';
+import type { RoadsideIncidentType } from './types';
 
 function bakeGeo(
   raw: THREE.BufferGeometry,

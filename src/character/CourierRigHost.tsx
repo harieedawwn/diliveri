@@ -1,6 +1,6 @@
 import { useEffect, useMemo, type MutableRefObject } from 'react';
 import { useThree } from '@react-three/fiber';
-import type { CourierGender } from '../game/types';
+import type { CourierGender } from './types';
 import { GltfCourierRig } from './GltfCourierRig';
 import { preloadCourierModel, useCourierGLTF } from './models';
 import type { CharacterRig } from './types';
