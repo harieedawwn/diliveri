@@ -44,3 +44,13 @@ test('storage wrapper', () => {
   assert.equal(loadSave(st).cash, 10);
   assert.equal(loadSave({ getItem: () => { throw new Error('x'); }, setItem: () => {} }).cash, 0);
 });
+
+test('blocked storage (getter throws) loads a fresh save and writes nothing, never throws', () => {
+  const g = globalThis as { localStorage?: unknown };
+  const had = Object.getOwnPropertyDescriptor(g, 'localStorage');
+  Object.defineProperty(g, 'localStorage', { configurable: true, get() { throw new Error('SecurityError'); } });
+  try {
+    assert.equal(loadSave().v, 1);
+    assert.equal(writeSave(freshSave(1)), false);
+  } finally { if (had) Object.defineProperty(g, 'localStorage', had); else delete g.localStorage; }
+});

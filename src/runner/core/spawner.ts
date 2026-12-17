@@ -77,7 +77,7 @@ export function spawnSegment(p: SpawnParams): SpawnResult {
     rows.push(row);
     first = false;
     cursor = row.z + row.len + gap;
-    if (row.kind === 'moto') cursor = Math.max(cursor, row.z + OBSTACLE.motoClear);
+    if (row.kind === 'moto') cursor = Math.max(cursor, row.z + row.len + OBSTACLE.motoClear); // edge to edge, both sides
   }
   fixRouteLane(rows, p, rng);
   return { rows, pickups: placePickups(rng, rows, p, zMax, dz) };

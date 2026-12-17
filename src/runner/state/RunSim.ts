@@ -2,14 +2,14 @@
 import { CAMERA, FEEL, FLOW, GRID, OBSTACLE, PICKUPS, PLAYER, SPAWN, TURN, UTURN } from '../config/tuning';
 import { back, edgeEnds, edgeKey, Heading, Node, step } from '../core/grid';
 import type { Order } from '../core/orders';
-import { distanceBlocks } from '../core/router';
 import type { PickupKind } from '../core/spawner';
+import { distanceBlocks } from '../core/router';
 import { checkDrop, checkPickups } from '../systems/events';
 import { Powerups } from '../systems/powerups';
 import { checkCollision, culDeSacWallZ, hitsWall, PlayerBody, resolveGraze } from '../core/collision';
 import { speedAt } from '../core/speed';
 import { Lane } from '../core/turns';
-import { commitTurn, FWD, guideAt, HALF_W, headingYaw, makeSeg, P, RIGHT, Seg } from './segment';
+import { blocksTo, commitTurn, FWD, guideAt, HALF_W, headingYaw, makeSeg, P, RIGHT, Seg } from './segment';
 
 export type Action = 'left' | 'right' | 'jump' | 'slide' | 'uturn';
 export type CrashReason = 'obstacle' | 'wall' | 'graze';
@@ -78,8 +78,8 @@ export class RunSim {
     if (!this.seg) return;
     this.dest = this.pickDest(this.seg.far);
     for (const sg of [this.seg, this.next]) if (sg) {
-      sg.guide = guideAt(this.seed, sg.far, sg.heading, this.dest);
-      sg.blocks = distanceBlocks(this.seed, sg.far, this.dest);
+      if (!sg.deadEnd) sg.guide = guideAt(this.seed, sg.far, sg.heading, this.dest, o?.edge ?? null);
+      sg.blocks = blocksTo(this.seed, sg.far, this.dest, o?.edge ?? null);
     }
     this.version++;
   }
@@ -89,7 +89,7 @@ export class RunSim {
   }
   private segOpts(startZ?: number) {
     const drop = this.order ? { key: edgeKey(this.order.edge), dropS: this.order.dropS } : null;
-    return { seed: this.seed, speed: this.speed, dest: this.dest, visits: this.visits, startZ, noRows: !this.obstacles, tier: this.tier, drop, active: this.power.active() };
+    return { seed: this.seed, speed: this.speed, dest: this.dest, edge: this.order?.edge ?? null, visits: this.visits, startZ, noRows: !this.obstacles, tier: this.tier, drop, active: this.power.active() };
   }
   /** Enter a segment at distance d from its start node. */
   enter(from: Node, heading: Heading, d: number, startZ?: number, seg?: Seg): void {
@@ -101,6 +101,7 @@ export class RunSim {
 
   input(a: Action): void {
     if (this.phase === 'crashed') return;
+    if (a === 'uturn' && this.phase === 'arc') return; // not between the commit line and the turn end (§3)
     if (this.phase === 'arc' || !this.apply(a)) this.buffered = a;
   }
   /** Try an action now; false = buffer it. */

@@ -2,7 +2,7 @@
 // route guide for the junction ahead. Allocates only when a segment is entered (not per frame).
 import { GRID } from '../config/tuning';
 import { back, Edge, edgeEnds, edgeKey, edgeOf, edgeState, exits, Heading, HEADINGS, left, Node, right, sameNode, step } from '../core/grid';
-import { bestExit, distanceBlocks, Move } from '../core/router';
+import { bestExit, bestExitToEdge, distanceBlocks, distanceToEdgeBlocks, Move } from '../core/router';
 import { ObstacleKind, PickupKind, spawnSegment } from '../core/spawner';
 import { ExitSet, Lane, resolveTurn } from '../core/turns';
 
@@ -33,23 +33,26 @@ export function laneForMove(ex: ExitSet, move: Move): Lane | null {
   return null;
 }
 
-export function guideAt(seed: number, node: Node, heading: Heading, dest: Node): Guide {
+/** Route guide at `node`. With an order edge the target is the street itself (a turn onto it at its end node). */
+export function guideAt(seed: number, node: Node, heading: Heading, dest: Node, edge: Edge | null = null): Guide {
   const ex = toExitSet(exits(seed, node, heading));
   const plain = ex.straight && !ex.left && !ex.right;
-  const best = bestExit(seed, node, heading, dest);
+  const best = edge ? bestExitToEdge(seed, node, heading, edge) : bestExit(seed, node, heading, dest);
   if (!best) return { move: null, lane: null, plain };
   return { move: best.move, lane: laneForMove(ex, best.move), plain };
 }
 
-export interface SegOpts { seed: number; speed: number; dest: Node; visits: Map<string, number>; startZ?: number; noRows?: boolean; tier?: number; drop?: { key: string; dropS: number } | null; active?: readonly PickupKind[] }
+export const blocksTo = (seed: number, node: Node, dest: Node, edge: Edge | null): number => (edge ? distanceToEdgeBlocks(seed, node, edge) : distanceBlocks(seed, node, dest));
+export interface SegOpts { seed: number; speed: number; dest: Node; edge?: Edge | null; visits: Map<string, number>; startZ?: number; noRows?: boolean; tier?: number; drop?: { key: string; dropS: number } | null; active?: readonly PickupKind[] }
 export function makeSeg(from: Node, heading: Heading, o: SegOpts): Seg {
   const far = step(from, heading);
   const edge = edgeOf(from, heading);
   const key = edgeKey(edge);
   const dir: 1 | -1 = sameNode(edgeEnds(edge)[0], from) ? 1 : -1;
   const st = edgeState(o.seed, from, far);
-  const deadEnd = st.kind === 'culDeSac';
-  const guide = guideAt(o.seed, far, heading, o.dest);
+  const deadEnd = st.kind === 'culDeSac' && sameNode(st.openFrom, from); // leaving a cul-de-sac (U-turn) is a normal street
+  // Inside a cul-de-sac the only way on is back: the U-turn hint shows (spec §6).
+  const guide: Guide = deadEnd ? { move: 'back', lane: null, plain: false } : guideAt(o.seed, far, heading, o.dest, o.edge ?? null);
   const vk = `${key}:${dir}`;
   const visitCount = o.visits.get(vk) ?? 0;
   o.visits.set(vk, visitCount + 1);
@@ -64,7 +67,7 @@ export function makeSeg(from: Node, heading: Heading, o: SegOpts): Seg {
     for (const p of res.pickups) pickups.push({ ...p, taken: false });
     for (const r of res.rows) rows.push({ z: r.z, kind: r.kind, lanes: r.lanes, len: r.len, moving: !!r.moving });
   }
-  return { from, heading, far, edge, key, dir, rows, pickups, deadEnd, guide, blocks: distanceBlocks(o.seed, far, o.dest) };
+  return { from, heading, far, edge, key, dir, rows, pickups, deadEnd, guide, blocks: blocksTo(o.seed, far, o.dest, o.edge ?? null) };
 }
 
 /** Result at the commit line for the lane the courier is in. */

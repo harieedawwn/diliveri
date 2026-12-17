@@ -25,7 +25,7 @@ export function attachInput(el: HTMLElement, emit: (a: Action) => void): () => v
     const ax = Math.abs(dx), ay = Math.abs(dy);
     maxDrift = Math.max(maxDrift, ax, ay);
     if (e.timeStamp - st > INPUT.swipeMaxMs || Math.max(ax, ay) < INPUT.swipeMinPx) return;
-    fired = true;
+    fired = true; lastTapT = -1e9; // a swipe breaks a double-tap in progress
     emit(ax > ay ? (dx < 0 ? 'left' : 'right') : dy < 0 ? 'jump' : 'slide');
   };
   const up = (e: PointerEvent) => {

@@ -6,6 +6,7 @@ import { BUDGET, CAMERA, CONTINUE } from './config/tuning';
 import { attachInput } from './input/gestures';
 import { RunnerScene } from './scene/RunnerScene';
 import type { WorldView } from './scene/WorldView';
+import { exits } from './core/grid';
 import { RunSim } from './state/RunSim';
 import { findJunction } from './state/segment';
 import { useRunStore } from './state/store';
@@ -56,12 +57,19 @@ export default function RunnerApp() {
       if (st.screen === 'run') st.patch({ paused: !st.paused });
     };
     window.addEventListener('keydown', key);
+    const hide = () => { // tab hidden / app backgrounded: pause so the run is not lost (the frame clock stops anyway)
+      const st = useRunStore.getState();
+      if (document.hidden && st.screen === 'run' && !st.paused) st.patch({ paused: true });
+    };
+    document.addEventListener('visibilitychange', hide);
     (window as unknown as { __runner: unknown }).__runner = {
       sim, game, seed, findJunction: (want: { left: boolean; straight: boolean; right: boolean }) => findJunction(sim.seed, sim.seg.far, want),
+      hud: () => useRunStore.getState().hud,
+      exitsOf: () => exits(sim.seed, sim.seg.far, sim.seg.heading),
       pieceIds: () => worldRef.current?.pieceIds() ?? [],
       restart: () => { game.startRun('standard'); },
     };
-    return () => { off(); window.removeEventListener('keydown', key); };
+    return () => { off(); window.removeEventListener('keydown', key); document.removeEventListener('visibilitychange', hide); };
   }, [sim, game, seed]);
 
   useEffect(() => {

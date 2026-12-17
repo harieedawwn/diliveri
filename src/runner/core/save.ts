@@ -84,9 +84,13 @@ export function parseSave(raw: string | null | undefined, makeSeed?: () => numbe
 export const serializeSave = (s: Save): string => JSON.stringify(s);
 
 type StorageLike = Pick<Storage, 'getItem' | 'setItem'>;
-export function loadSave(storage: StorageLike | undefined = typeof localStorage === 'undefined' ? undefined : localStorage): Save {
+/** localStorage can throw on access (blocked storage, private mode, in-app browsers): treat that as "no storage". */
+function defaultStorage(): StorageLike | undefined {
+  try { return typeof localStorage === 'undefined' ? undefined : localStorage; } catch { return undefined; }
+}
+export function loadSave(storage: StorageLike | undefined = defaultStorage()): Save {
   try { return parseSave(storage?.getItem(SAVE.key)); } catch { return freshSave(); }
 }
-export function writeSave(s: Save, storage: StorageLike | undefined = typeof localStorage === 'undefined' ? undefined : localStorage): boolean {
+export function writeSave(s: Save, storage: StorageLike | undefined = defaultStorage()): boolean {
   try { storage?.setItem(SAVE.key, serializeSave(s)); return !!storage; } catch { return false; }
 }

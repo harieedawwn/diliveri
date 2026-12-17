@@ -11,7 +11,9 @@
     "lint": "tsc --noEmit",
     "test": "node tools/run-tests.mjs",
     "patch:base": "node tools/patch/base.mjs",
-    "patch:make": "node tools/patch/make.mjs"
+    "patch:make": "node tools/patch/make.mjs",
+    "e2e": "npm run build --silent && tsx --test tests/e2e/bot.test.ts && playwright test",
+    "test:bot": "tsx --test tests/e2e/bot.test.ts"
   },
   "dependencies": {
     "@fontsource/barlow-condensed": "^5.3.0",
@@ -32,6 +34,7 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.63.0",
     "@types/node": "^22.14.0",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
