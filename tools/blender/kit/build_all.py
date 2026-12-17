@@ -103,7 +103,7 @@ def _export_pack(objs, out_glb):
         export_extras=False,
     )
     subprocess.run(
-        GT + ["optimize", raw, out_glb, "--compress", "meshopt", "--texture-compress", "webp"],
+        GT + ["optimize", raw, out_glb, "--join", "false", "--compress", "meshopt", "--texture-compress", "webp"],
         check=True,
         shell=(os.name == "nt"),
     )

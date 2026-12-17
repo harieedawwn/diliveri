@@ -55,6 +55,8 @@ export class CourierAnimController {
   private wLand = 0;
   private wGlide = 0;
   private wCarry = 0;
+  private wSlide = 0;
+  private wasSliding = false;
 
   private jumpStartTimer = 0;
   private landTimer = 0;
@@ -103,6 +105,7 @@ export class CourierAnimController {
     setupLoop('glide', false);
     setupOnce('jump_start');
     setupOnce('land');
+    setupOnce('slide');
 
     const carrySrc = byName.get('carry_idle');
     if (carrySrc) {
@@ -158,6 +161,15 @@ export class CourierAnimController {
       this.landTimer = Math.max(0, this.landTimer - dt);
     }
 
+    const sliding = Boolean(motion.sliding) && motion.grounded && !isRiding && !isGliding && !isGrav;
+    const slideAct = this.actions.get('slide');
+    if (slideAct) {
+      if (sliding && !this.wasSliding) { slideAct.reset(); slideAct.paused = false; slideAct.play(); }
+      // hold the middle frames while the slide lasts; release plays the stand-up frames
+      slideAct.paused = sliding && slideAct.time >= CLIPS_META.slide.hold_frames[1] / CLIPS_META.slide.fps;
+    }
+    this.wasSliding = sliding;
+
     const rawGait =
       isRiding || isGrav
         ? { idle: 1, walk: 0, jog: 0, run: 0 }
@@ -172,7 +184,8 @@ export class CourierAnimController {
         ? this.landStrength * Math.min(1, this.landTimer / 0.14) * (motion.speed > 2.2 ? 0.5 : 0.9)
         : 0;
 
-    const groundMask = Math.max(0, 1 - Math.max(targetGlide, targetJumpStart, targetAir));
+    const targetSlide = sliding ? 1 : 0;
+    const groundMask = Math.max(0, 1 - Math.max(targetGlide, targetJumpStart, targetAir, targetSlide));
     const leftTurnAmt =
       motion.grounded && !isRiding && !isGrav && motion.speed > TUNING.walkSpeed * 0.9
         ? THREE.MathUtils.clamp((motion.turningRate - 0.35) / 2.2, 0, 0.65)
@@ -194,6 +207,7 @@ export class CourierAnimController {
     this.wAir = dampScalar(this.wAir, targetAir, 11, dt);
     this.wLand = dampScalar(this.wLand, targetLand, 16, dt);
     this.wGlide = dampScalar(this.wGlide, targetGlide, 10, dt);
+    this.wSlide = dampScalar(this.wSlide, targetSlide, 18, dt);
 
     const wantCarry =
       this.hasParcel &&
@@ -201,6 +215,7 @@ export class CourierAnimController {
       !isGliding &&
       !motion.mechActive &&
       !isGrav &&
+      !sliding &&
       motion.grounded;
     const targetCarry = wantCarry ? (motion.speed > 0.4 ? 0.85 : 1.0) : 0;
     this.wCarry = dampScalar(this.wCarry, targetCarry, 10, dt);
@@ -227,7 +242,8 @@ export class CourierAnimController {
       this.wJumpStart +
       this.wAir +
       this.wLand +
-      this.wGlide;
+      this.wGlide +
+      this.wSlide;
     const invSum = fullSum > 1e-4 ? 1 / fullSum : 1;
 
     this.setWeight('idle', this.wIdle * invSum);
@@ -238,6 +254,7 @@ export class CourierAnimController {
     this.setWeight('jump_start', this.wJumpStart * invSum);
     this.setWeight('air', this.wAir * invSum);
     this.setWeight('land', this.wLand * invSum);
+    this.setWeight('slide', this.wSlide * invSum);
 
     const glideAct = this.actions.get('glide');
     if (glideAct) {

@@ -20,16 +20,21 @@ export async function boot(page: Page, query = '?seed=123'): Promise<void> {
   await page.goto('/' + query, { waitUntil: 'load' });
   await page.waitForFunction(() => (window as any).__runner?.game, null, { timeout: 30_000 });
   await page.waitForSelector('[data-testid=main]', { timeout: 15_000 });
+  // the scene suspends until the art kit is loaded: wait for the first street pieces
+  await page.waitForFunction(() => (window as any).__runner.pieceIds().length > 0, null, { timeout: 30_000 });
 }
 export async function startRun(page: Page): Promise<void> {
   await page.getByTestId('run').click();
   await page.waitForFunction(() => (window as any).__runner.game.screen === 'run', null, { timeout: 5000 });
 }
-export const swipe = async (page: Page, dx: number, dy: number): Promise<void> => {
-  await page.mouse.move(195, 500); await page.mouse.down();
-  for (let k = 1; k <= 4; k++) await page.mouse.move(195 + (dx * k) / 4, 500 + (dy * k) / 4);
-  await page.mouse.up();
-};
+/** Swipe as DOM pointer events fired in one JS task: the gesture window (300 ms) must not depend on CDP latency, which software GL stretches. */
+export const swipe = (page: Page, dx: number, dy: number): Promise<void> => page.evaluate(([dx, dy]) => {
+  const el = document.querySelector('.rn-root')!;
+  const fire = (type: string, x: number, y: number) => el.dispatchEvent(new PointerEvent(type, { pointerId: 1, pointerType: 'touch', clientX: x, clientY: y, bubbles: true, cancelable: true, isPrimary: true }));
+  fire('pointerdown', 195, 500);
+  for (let k = 1; k <= 4; k++) fire('pointermove', 195 + (dx * k) / 4, 500 + (dy * k) / 4);
+  fire('pointerup', 195 + dx, 500 + dy);
+}, [dx, dy]);
 export const tap = (page: Page) => page.mouse.click(195, 500);
 /** Two quick taps. Software GL can stall the page for a while right after a world rebuild; let it settle first so the 250 ms window measures the taps, not the stall. */
 export async function doubleTap(page: Page): Promise<void> {

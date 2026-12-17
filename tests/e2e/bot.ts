@@ -2,7 +2,7 @@
 import { createRequire } from 'node:module';
 import { GRID, OBSTACLE, ORDERS, SPAWN, UTURN } from '../../src/runner/config/tuning';
 import { edgeEnds, edgeState, exits } from '../../src/runner/core/grid';
-import { OBSTACLES, passableLanes, reachable, Row } from '../../src/runner/core/spawner';
+import { dropLaneOf, OBSTACLES, passableLanes, reachable, Row } from '../../src/runner/core/spawner';
 import { RunSim } from '../../src/runner/state/RunSim';
 import { HALF_W, P, Seg } from '../../src/runner/state/segment';
 import { Game } from '../../src/runner/systems/Game';
@@ -21,7 +21,7 @@ export interface BotResult {
 }
 
 /** Spawner constraints (spec §8) for one freshly entered segment. */
-export function segViolations(seg: Seg, speed: number, startZ: number, routeLane: number | null, dropZ: number | null): string[] {
+export function segViolations(seg: Seg, speed: number, startZ: number, routeLane: number | null, dropZ: number | null, dropLane: number | null = null): string[] {
   const out: string[] = [];
   const rows = seg.rows as unknown as Row[];
   const zMax = GRID.segmentLength - SPAWN.emptyBeforeCommit - (seg.deadEnd ? GRID.culDeSacWallFromEnd : 0);
@@ -41,7 +41,8 @@ export function segViolations(seg: Seg, speed: number, startZ: number, routeLane
       const gapAhead = o.z - (r.z + r.len), gapBehind = r.z - (o.z + o.len);
       if ((gapAhead >= 0 && gapAhead < OBSTACLE.motoClear - 1e-6) || (gapBehind >= 0 && gapBehind < OBSTACLE.motoClear - 1e-6)) out.push(`moto too close to ${o.kind} ${where}`);
     }
-    if (dropZ !== null && r.z < dropZ + 8 && r.z + r.len > dropZ - 8) out.push(`obstacle within ±8 m of the drop ${where}`);
+    const R = ORDERS.dropClearRadius; // P11: only the drop lane is kept clear
+    if (dropZ !== null && r.z < dropZ + R && r.z + r.len > dropZ - R && (dropLane === null || r.lanes.includes(dropLane as 0 | 1 | 2))) out.push(`obstacle within ±${R} m of the drop ${where}`);
   });
   const last = rows[rows.length - 1];
   if (last && routeLane !== null && !seg.deadEnd && !passableLanes(last).includes(routeLane as 0 | 1 | 2)) out.push(`route lane ${routeLane} blocked on last row ${seg.key}`);
@@ -114,7 +115,7 @@ export function runBot(seed: number, o: BotOpts = {}): BotResult {
       lastSeg = sim.seg; res.segments++;
       const o = sim.order, drop = o && o.edge && `${o.edge.i},${o.edge.j},${o.edge.v}` === sim.seg.key ? (sim.seg.dir > 0 ? o.dropS : GRID.segmentLength - o.dropS) : null;
       const startZ = sim.d - HALF_W > 1 ? sim.d - HALF_W + 10 : 0; // continue / u-turn respawn ahead of the courier
-      for (const v of segViolations(sim.seg, sim.speed, startZ, sim.seg.guide.lane, drop)) bad(v);
+      for (const v of segViolations(sim.seg, sim.speed, startZ, sim.seg.guide.lane, drop, drop !== null && o ? dropLaneOf(o.side, sim.seg.dir) : null)) bad(v);
       if (!sim.seg.rows.length && sim.obstacles && sim.runTime > 5) { /* empty segments are legal */ }
     }
     if (res.seconds >= nextChaos && sim.phase === 'run') { nextChaos = res.seconds + (o.chaosEvery ?? Infinity); sim.phase = 'crashed'; sim.onCrash!('obstacle'); continue; }

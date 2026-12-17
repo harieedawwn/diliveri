@@ -64,7 +64,7 @@ export const OBSTACLE = {
   halfWidth: 1.3, // m, half width of one lane slot
   lowTop: { manhole: 0.3, barrier: 1.0 } as Record<string, number>, // low kinds: lethal if feet below this
   overheadBottom: 1.1, // overhead kinds: lethal if head above this
-  truckLength: 8, // m
+  truckLength: 5.7, // m (kit OBS_TRUCK is 5.66 m)
   motoSpeed: 6, // m/s toward the player
   motoClear: 25, // no other row within this of a moto
 } as const;
@@ -143,10 +143,6 @@ export const FEEL = {
   grazeCooldown: 0.35, // s: one graze event is not counted twice
   animSpeedMin: 5, // rig gait speed at run start (m/s fed to the anim controller)
   animSpeedMax: 7, // cap: run clip playback stops speeding up here
-  slidePitch: -1.15, // slide: body pivots back around the feet (rad, ~66°)
-  slideHipY: 0.35, // slide: hips height above ground (m)
-  slideIn: 0.08, // slide pose blend in (s)
-  slideOut: 0.12, // slide pose blend out (s)
   pivotSeconds: 0.35, // U-turn body pivot
 } as const;
 

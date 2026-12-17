@@ -1,4 +1,5 @@
-// Art registry: kind -> factory. Scene code only asks this file for objects; P08 swaps the factories.
+// Art registry: kind -> factory. Scene code only asks this file for objects. Street, obstacles and pickups come
+// from the Blender kit (needs loadKit() first); route guides and the drop point stay procedural.
 //
 // Conventions every factory follows (scene code relies on them):
 // - Origin on the ground (y = 0). Local +Z = the courier's travel direction, local +X = the courier's LEFT
@@ -18,13 +19,14 @@ import type { ObstacleKind, PickupKind } from '../core/spawner';
 import * as THREE from 'three';
 import { OBSTACLE_ART } from './props';
 import { DROP_ART, PICKUP_ART } from './pickups';
-import { FRONTAGE_VARIANTS, frontageParts } from './frontage';
-import { arrowParts, closedParts, deadEndSignParts, deadEndWallParts, junctionParts, roadParts, signArrowParts, signParts } from './street';
+import { closedPiece, deadEndPiece, frontagePiece, junctionPiece, roadPiece } from './kitPieces';
+import { FRONTAGE_VARIANTS, ROAD_VARIANTS } from './streetLayout';
+import { arrowParts, deadEndSignParts, signArrowParts, signParts } from './street';
 import { mesh } from './geo';
 
 export type StreetKind = 'road' | 'frontage' | 'junction' | 'closedEnd' | 'deadEndWall' | 'deadEndSign';
 export type GuideKind = 'roadArrow' | 'sign' | 'signArrow';
-export type ArtKind = StreetKind | ObstacleKind | PickupKind | GuideKind | 'hitbox' | 'dropPoint';
+export type ArtKind = StreetKind | ObstacleKind | 'awning2L' | 'wires2L' | PickupKind | GuideKind | 'hitbox' | 'dropPoint';
 
 export interface ArtEntry {
   /** Number of visual variants; the scene passes variant ∈ [0, variants). */
@@ -36,11 +38,11 @@ const one = (key: string, build: () => import('./geo').Part[]): ArtEntry => ({ v
 const wire = new THREE.MeshBasicMaterial({ color: 0xff00ff, wireframe: true });
 
 export const ART: Record<ArtKind, ArtEntry> = {
-  road: one('road', roadParts),
-  frontage: { variants: FRONTAGE_VARIANTS, make: (v) => mesh(`frontage${v}`, () => frontageParts(v)) },
-  junction: one('junction', junctionParts),
-  closedEnd: one('closedEnd', closedParts),
-  deadEndWall: one('deadEndWall', deadEndWallParts),
+  road: { variants: ROAD_VARIANTS, make: roadPiece },
+  frontage: { variants: FRONTAGE_VARIANTS, make: frontagePiece },
+  junction: { variants: 1, make: junctionPiece },
+  closedEnd: { variants: 1, make: closedPiece },
+  deadEndWall: { variants: 1, make: deadEndPiece },
   deadEndSign: one('deadEndSign', deadEndSignParts),
   roadArrow: one('roadArrow', arrowParts),
   sign: one('sign', signParts),

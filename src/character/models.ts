@@ -17,6 +17,8 @@ export interface ClipMeta {
   readonly loop: boolean;
   readonly stride_m?: number;
   readonly speed_mps?: number;
+  /** First/last frame of the loop-holdable middle (slide). */
+  readonly hold_frames?: readonly [number, number];
 }
 
 /**
@@ -43,6 +45,7 @@ export const CLIPS_META = {
   land: { frames: 16, fps: 30, duration: 0.5333, loop: false },
   carry_idle: { frames: 72, fps: 30, duration: 2.4, loop: true },
   glide: { frames: 48, fps: 30, duration: 1.6, loop: true },
+  slide: { frames: 18, fps: 30, duration: 0.6, loop: false, hold_frames: [4, 14] },
 } as const satisfies Record<string, ClipMeta>;
 
 export type CourierClipName = keyof typeof CLIPS_META;

@@ -6,11 +6,12 @@ import { edgeKey, left, right } from '../core/grid';
 import { dropLaneOf, dropZ, OBSTACLES } from '../core/spawner';
 import type { RunSim } from '../state/RunSim';
 import { headingYaw, HALF_W, Seg, SimPickup, SimRow } from '../state/segment';
+import type { ArtKind } from '../art/registry';
 import { ArtPool } from './ArtPool';
 import { streetPoint, visiblePieces } from './layout';
 
 interface PickView { obj: THREE.Object3D; p: SimPickup; seg: Seg; x: number }
-interface ObstacleView { obj: THREE.Object3D; hit: THREE.Object3D | null; row: SimRow; seg: Seg; x: number }
+interface ObstacleView { obj: THREE.Object3D | null; hit: THREE.Object3D | null; row: SimRow; seg: Seg; x: number; hx: number }
 const PICK_Y = 1.0;
 const ZONE_MAT = new THREE.MeshBasicMaterial({ color: 0xffe7a3, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false });
 const PILLAR_MAT = new THREE.MeshBasicMaterial({ color: 0xfff1c4, transparent: true, opacity: 0.32, blending: THREE.AdditiveBlending, depthWrite: false });
@@ -77,14 +78,20 @@ export class WorldView {
       o.position.set(s.x, 0, s.z);
       o.rotation.set(0, s.yaw, 0);
     }
-    for (const v of this.obstacles) { this.pool.release(v.obj); if (v.hit) this.pool.release(v.hit); }
+    for (const v of this.obstacles) { if (v.obj) this.pool.release(v.obj); if (v.hit) this.pool.release(v.hit); }
     this.obstacles.length = 0;
     for (const seg of sim.next ? [sim.seg, sim.next] : [sim.seg]) {
-      for (const row of seg.rows) for (const lane of row.lanes) {
-        const v: ObstacleView = { obj: this.add(this.pool.acquire(row.kind)), hit: null, row, seg, x: (lane - 1) * GRID.laneWidth };
+      for (const row of seg.rows) for (let n = 0; n < row.lanes.length; n++) {
+        const lane = row.lanes[n];
+        const wide = (row.kind === 'awning' || row.kind === 'wires') && row.lanes.length === 2 && row.lanes[1] - row.lanes[0] === 1;
+        if (wide && n === 1) { // the 2-lane model of the first lane covers this one; keep only the debug hitbox
+          if (this.debug) this.obstacles.push(this.placeRow({ obj: null, hit: this.add(this.pool.acquire('hitbox')), row, seg, x: (lane - 1) * GRID.laneWidth, hx: (lane - 1) * GRID.laneWidth }));
+          continue;
+        }
+        const x = (lane - 1) * GRID.laneWidth + (wide ? GRID.laneWidth / 2 : 0);
+        const v: ObstacleView = { obj: this.add(this.pool.acquire(wide ? (`${row.kind}2L` as ArtKind) : row.kind)), hit: null, row, seg, x, hx: (lane - 1) * GRID.laneWidth };
         if (this.debug) v.hit = this.add(this.pool.acquire('hitbox'));
-        this.placeRow(v);
-        this.obstacles.push(v);
+        this.obstacles.push(this.placeRow(v));
       }
     }
     for (const v of this.picks) this.pool.release(v.obj);
@@ -131,17 +138,18 @@ export class WorldView {
     this.parcel.visible = true;
   }
 
-  private placeRow(v: ObstacleView): void {
+  private placeRow(v: ObstacleView): ObstacleView {
     streetPoint(v.seg, v.row.z, v.x, this.tmp);
-    v.obj.position.set(this.tmp.x, 0, this.tmp.z);
-    v.obj.rotation.set(0, this.tmp.yaw, 0);
-    if (!v.hit) return;
+    if (v.obj) { v.obj.position.set(this.tmp.x, 0, this.tmp.z); v.obj.rotation.set(0, this.tmp.yaw, 0); }
+    if (!v.hit) return v;
     const cls = OBSTACLES[v.row.kind].cls;
     const y0 = cls === 'overhead' ? OBSTACLE.overheadBottom : 0;
     const top = cls === 'low' ? (OBSTACLE.lowTop[v.row.kind] ?? 1) : cls === 'overhead' ? 3 : 2.6;
+    streetPoint(v.seg, v.row.z, v.hx, this.tmp);
     v.hit.position.set(this.tmp.x, y0, this.tmp.z);
     v.hit.rotation.set(0, this.tmp.yaw, 0);
     v.hit.scale.set(OBSTACLE.halfWidth * 2, top - y0, v.row.len);
+    return v;
   }
 
   private placeGuides(seg: Seg): void {

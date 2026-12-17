@@ -8,17 +8,20 @@ import { CAMERA, FLOW } from '../config/tuning';
 import type { RunSim } from '../state/RunSim';
 import type { Game } from '../systems/Game';
 import { EMPTY_HUD, useRunStore } from '../state/store';
+import { useArt } from '../art/preload';
 import { CameraRig } from './CameraRig';
 import { dropHint } from '../systems/events';
 import { PlayerView } from './PlayerView';
+import { warmStreet } from './warm';
 import { WorldView } from './WorldView';
 
 const SKY = 0xcdd3cf;
 
 export function RunnerScene({ sim, game, debug, onWorld }: { sim: RunSim; game: Game; debug: boolean; onWorld: (w: WorldView) => void }) {
+  useArt(); // suspends until the Blender art kit is loaded and the street variants are built
   const courier = useRunStore((s) => s.courier);
   const toss = useRef({ key: 0, t: 0 });
-  const { scene, gl } = useThree();
+  const { scene, gl, camera } = useThree();
   const world = useMemo(() => new WorldView(debug), [debug]);
   const camRig = useMemo(() => new CameraRig(), []);
   const player = useMemo(() => new PlayerView(), []);
@@ -30,8 +33,9 @@ export function RunnerScene({ sim, game, debug, onWorld }: { sim: RunSim; game: 
     scene.background = new THREE.Color(SKY);
     scene.fog = new THREE.Fog(SKY, CAMERA.fogNear, CAMERA.fogFar);
     onWorld(world);
+    warmStreet(gl, scene, camera);
     return () => { scene.remove(world.group); };
-  }, [scene, world, onWorld]);
+  }, [scene, gl, camera, world, onWorld]);
 
   useFrame((state, rawDt) => {
     const dt = Math.min(rawDt, 1 / 20);

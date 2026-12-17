@@ -11,6 +11,8 @@ export interface CharacterMotionSnapshot {
   grounded: boolean;
   running: boolean;
   turningRate: number;
+  /** Feet-first slide on the ground: plays the `slide` clip, holding its middle frames while true. */
+  sliding?: boolean;
   justJumped: boolean;
   justLanded: boolean;
   landImpactSpeed: number;

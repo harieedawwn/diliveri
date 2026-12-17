@@ -1,5 +1,5 @@
 // Drives the GLB courier rig from RunSim: run playback scaled to speed (capped), jump clips,
-// turn_lean from yaw rate, feet-first slide pose + pooled dust. Reuses one motion snapshot (no per-frame allocation).
+// turn_lean from yaw rate, the `slide` clip (held while sliding) + pooled dust. Reuses one motion snapshot (no per-frame allocation).
 import * as THREE from 'three';
 import type { CharacterMotionSnapshot, CharacterRig } from '../../character/types';
 import { FEEL, SPEED } from '../config/tuning';
@@ -13,20 +13,10 @@ const motion: CharacterMotionSnapshot = {
   flightPitch: 0, flightRoll: 0, scarfEnergy: 0, vehicleMode: 'none', mountBlend: 0, pedalPhase: 0,
   steerAngle: 0, vehicleLean: 0, vehiclePitch: 0,
 };
-const tilt = new THREE.Quaternion();
-const AX = new THREE.Vector3(1, 0, 0);
-
 const DUST_N = 6, DUST_LIFE = 0.45;
 const DUST_GEO = new THREE.SphereGeometry(0.16, 6, 4);
-const smooth = (t: number): number => t * t * (3 - 2 * t);
-
-/** Feet-first slide pose: pivot the whole rig back around the feet (group origin). Swap this body for a `slide` GLB clip later. */
-export function applySlidePose(rig: CharacterRig, k: number): void {
-  if (k > 0.001) rig.group.quaternion.multiply(tilt.setFromAxisAngle(AX, FEEL.slidePitch * k));
-}
 
 export class PlayerView {
-  private blend = 0;
   private wasSliding = false;
   private dust: THREE.Mesh[] | null = null;
   private dustAge = new Float32Array(DUST_N).fill(DUST_LIFE);
@@ -63,14 +53,12 @@ export class PlayerView {
     const k = Math.min(1, Math.max(0, (sim.speed - SPEED.start) / (SPEED.cap - SPEED.start)));
     motion.x = sim.x; motion.y = sim.y; motion.z = sim.z; motion.yaw = sim.yaw;
     motion.speed = run ? FEEL.animSpeedMin + (FEEL.animSpeedMax - FEEL.animSpeedMin) * k : 0;
-    motion.running = run; motion.vy = sim.sliding ? 0 : sim.vy; motion.grounded = !sim.airborne && !sim.sliding; // `air` clip is the slide base pose
+    motion.running = run; motion.vy = sim.vy; motion.grounded = !sim.airborne; motion.sliding = sim.sliding; // the `slide` GLB clip plays on the ground
     motion.turningRate = sim.yawRate; motion.justJumped = sim.justJumped; motion.justLanded = sim.justLanded;
     motion.landImpactSpeed = sim.justLanded ? 6 : 0;
     rig.update(dt, motion);
     if (sim.sliding && !this.wasSliding) this.puff(rig);
     this.wasSliding = sim.sliding;
-    this.blend = Math.min(1, Math.max(0, this.blend + (sim.sliding ? dt / FEEL.slideIn : -dt / FEEL.slideOut)));
-    applySlidePose(rig, smooth(this.blend));
     this.tickDust(dt);
   }
 }

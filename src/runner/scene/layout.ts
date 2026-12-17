@@ -16,7 +16,7 @@ function edgePieces(seed: number, e: Edge, out: PieceSpec[]): void {
   const x0 = a.i * P + f.x * HALF_W, z0 = a.j * P + f.z * HALF_W;
   const x1 = x0 + f.x * GRID.segmentLength, z1 = z0 + f.z * GRID.segmentLength;
   const nv = ART.frontage.variants;
-  out.push({ id: `road:${k}`, kind: 'road', variant: 0, x: x0, z: z0, yaw });
+  out.push({ id: `road:${k}`, kind: 'road', variant: hash32(seed, 12, e.i, e.j, e.v) % ART.road.variants, x: x0, z: z0, yaw });
   out.push({ id: `frontL:${k}`, kind: 'frontage', variant: hash32(seed, 11, e.i, e.j, e.v, 0) % nv, x: x0, z: z0, yaw });
   out.push({ id: `frontR:${k}`, kind: 'frontage', variant: hash32(seed, 11, e.i, e.j, e.v, 1) % nv, x: x1, z: z1, yaw: yaw + Math.PI });
   const st = edgeState(seed, a, b);
