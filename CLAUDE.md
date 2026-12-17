@@ -1,7 +1,7 @@
 # Diliveri — endless runner (Claude Code)
 
 Portrait-first 3D endless runner through an infinite Vietnamese city grid; lane = turn choice at intersections; delivery orders. Spec: `docs/spec/runner.md` (source of truth). Live: https://harieedawwn.github.io/diliveri/
-The old open-world game lives in `legacy/` (from P06): reference only, excluded from build/tests. Git tag `v1-openworld` = last open-world build.
+The old open-world game lives in `legacy/` (from P06): reference only, excluded from build/tests. Git branch `legacy-openworld` = last open-world build.
 
 ## Stack & commands
 Vite 8 · React 19 · @react-three/fiber 9 · drei · three 0.187 · zustand · Tailwind 4 · TypeScript. Node 22, npm.
