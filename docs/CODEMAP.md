@@ -29,7 +29,7 @@ runner/art/preload.ts · 19 · Boot-time art loading: fetch the kit, then assemb
 runner/art/props.ts · 26 · Obstacles from kit_obstacles.glb (spec §8). Each spans one lane (x ∈ ±1.5) and z ∈ [0, len]; the kit model is · OBSTACLE_ART
 runner/art/registry.ts · 57 · Art registry: kind -> factory. Scene code only asks this file for objects. Street, obstacles and pickups come · StreetKind, GuideKind, ArtKind, ArtEntry, ART, ALL_KINDS
 runner/art/shaders/glowCards.ts · 74 · Additive glow cards: ONE InstancedMesh of camera-facing quads with a 64x64 radial falloff (lanterns, headlight · GlowCards
-runner/art/shaders/lookPatch.ts · 53 · ONE shared onBeforeCompile patch for street, obstacle, pickup and courier materials (P13): · BEND_GLSL, applyLook, applyLookTree
+runner/art/shaders/lookPatch.ts · 55 · ONE shared onBeforeCompile patch for street, obstacle, pickup and courier materials (P13): · BEND_GLSL, applyLook, applyLookTree
 runner/art/shaders/skyDome.ts · 20 · Gradient sky dome (peach horizon -> pale blue) that follows the camera; no texture, one draw call. · makeSkyDome
 runner/art/street.ts · 32 · Route cues (road arrow, overhead sign) and the cul-de-sac warning sign. Street pieces now come from the kit (k · deadEndSignParts, arrowParts, signParts, signArrowParts
 runner/art/streetLayout.ts · 84 · Pure placement rules for the street kit (docs/spec/art-kit.md §3–§4). No three.js: returns module names and · SLOTS, FRONTAGE_VARIANTS, ROAD_VARIANTS, frontageLayout, roadLayout, junctionLayout, closedLayout, deadEndLayout

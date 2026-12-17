@@ -191,7 +191,7 @@ export const LOOK = {
   hemiSky: 0xfff0dc,
   hemiGround: 0x7d7068,
   hemiIntensity: 1.9,
-  sunColor: 0xffd3a0,
+  sunColor: 0xffdcb4,
   sunIntensity: 1.9,
   sunPos: [-28, 22, 16] as readonly [number, number, number],
   exposure: 1.05,

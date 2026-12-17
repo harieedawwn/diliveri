@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { LOOK } from '../../config/tuning';
 
-const KEY = 'diliveri-look-v1';
+const KEY = 'diliveri-look-v2';
 const PATCHED = new WeakSet<THREE.Material>();
 
 /** GLSL bend, shared with the glow-card shader so cards bend with the world. */
@@ -29,7 +29,9 @@ export function applyLook(mat: THREE.Material, rim = true): void {
       .replace('#include <fog_fragment>', `
         ${rim ? `{
           vec3 vd = normalize(vViewPosition);
-          float rimF = pow(1.0 - clamp(dot(normalize(vNormal), vd), 0.0, 1.0), ${LOOK.rimPower.toFixed(2)});
+          vec3 vn = normalize(vNormal);
+          float rimF = pow(1.0 - clamp(dot(vn, vd), 0.0, 1.0), ${LOOK.rimPower.toFixed(2)});
+          rimF *= 1.0 - smoothstep(0.6, 0.95, abs(vn.y)); // no rim on the road: grazing angle would tint it orange
           gl_FragColor.rgb += uRim * rimF * ${LOOK.rimStrength.toFixed(3)};
         }` : ''}
         #ifdef USE_FOG
