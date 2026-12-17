@@ -134,3 +134,31 @@ export const SAVE = { key: 'diliveri.runner.v1', version: 1 } as const;
 
 /** §15 Tech budgets */
 export const BUDGET = { maxDrawCalls: 120, maxTriangles: 200_000, dprCap: 1.75 } as const;
+
+/** P07 game feel (greybox). Not in the spec; tuned by hand. */
+export const FEEL = {
+  laneLerpSeconds: 0.12, // lateral move between lanes
+  fastFallSpeed: 22, // m/s downward when swiping down in the air
+  grazeCooldown: 0.35, // s: one graze event is not counted twice
+  animSpeedMin: 5, // rig gait speed at run start (m/s fed to the anim controller)
+  animSpeedMax: 7, // cap: run clip playback stops speeding up here
+  slideDrop: 0.55, // slide crouch: body height scale
+  slidePitch: -0.5, // slide crouch: lean back (rad)
+  pivotSeconds: 0.35, // U-turn body pivot
+} as const;
+
+export const CAMERA = {
+  fov: 62, // vertical, portrait
+  back: 5.6, // m behind the courier
+  height: 3.3, // m above ground
+  lookAhead: 9, // m in front, at lookHeight
+  lookHeight: 1.1,
+  lateralFollow: 0.65, // share of the courier's lane offset the camera follows
+  lateralLambda: 9, // damping of that follow
+  shakeAmp: 0.18, // m, graze shake
+  shakeSeconds: 0.25,
+  fogNear: 38,
+  fogFar: 92,
+  far: 140,
+} as const;
+

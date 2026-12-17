@@ -1,0 +1,242 @@
+// Per-frame run simulation (plain TS, no React, no three). step() allocates nothing; segment changes do.
+import { CAMERA, FEEL, GRID, OBSTACLE, PLAYER, SPAWN, TURN, UTURN } from '../config/tuning';
+import { back, Heading, Node, step } from '../core/grid';
+import { checkCollision, culDeSacWallZ, hitsWall, PlayerBody, resolveGraze } from '../core/collision';
+import { speedAt } from '../core/speed';
+import { Lane } from '../core/turns';
+import { commitTurn, FWD, HALF_W, headingYaw, makeSeg, P, RIGHT, Seg } from './segment';
+
+export type Action = 'left' | 'right' | 'jump' | 'slide' | 'uturn';
+export type CrashReason = 'obstacle' | 'wall' | 'graze';
+const COMMIT_D = P - TURN.commitBeforeCenter; // distance from the segment's start node centre
+const ENTRY_D = HALF_W; // street starts at the edge of the junction square
+const G = (8 * PLAYER.jumpApex) / (PLAYER.jumpAirSeconds * PLAYER.jumpAirSeconds);
+const V0 = (4 * PLAYER.jumpApex) / PLAYER.jumpAirSeconds;
+const TEST_DEST: readonly [number, number][] = [[3, -3], [-2, -4], [-4, 2], [3, 3]];
+
+export class RunSim {
+  seed: number;
+  seg!: Seg;
+  next: Seg | null = null; // known after the commit line
+  turn: 'pending' | 'straight' | 'left' | 'right' | 'crash' = 'pending';
+  phase: 'run' | 'arc' | 'crashed' = 'run';
+  crashReason: CrashReason | null = null;
+  d = 0; time = 0; runTime = 0; speed = 0;
+  laneA: Lane = 1; laneB: Lane = 1; laneT = 0; laneDir: 1 | -1 = 1;
+  y = 0; vy = 0; airborne = false; slideT = 0; fastFall = false;
+  justJumped = false; justLanded = false;
+  charges: number = UTURN.startCharges; junctions = 0;
+  penaltyT = 0; invulnT = 0; pivotT = 0; graceT = 0; shakeT = 0; lastGrazeAt: number | null = null;
+  buffered: Action | null = null;
+  pipsFlash = 0; // U-turn pips flash when a double-tap has no charge
+  dest: Node = { i: 0, j: 0 }; destIdx = 0;
+  /** Bumped when segments change (scene rebuilds pieces/obstacles). */
+  version = 0;
+  obstacles = true;
+  // Outputs, world space
+  x = 0; z = 0; yaw = 0; travelYaw = 0; yawRate = 0; lat = 0;
+  onCrash: ((r: CrashReason) => void) | null = null;
+  readonly visits = new Map<string, number>();
+  private arc = { t: 0, x0: 0, z0: 0, x1: 0, z1: 0, x2: 0, z2: 0, lat0: 0 };
+  private body: PlayerBody = { z: 0, laneFrom: 1, laneTo: 1, t: 0, y: 0, sliding: false };
+
+  constructor(seed: number) { this.seed = seed; this.reset(); }
+
+  reset(start: Node = { i: 0, j: 1 }, heading: Heading = 'N'): void {
+    this.phase = 'run'; this.crashReason = null; this.runTime = 0; this.time = 0;
+    this.laneA = this.laneB = 1; this.laneT = 0; this.y = 0; this.vy = 0; this.airborne = false; this.slideT = 0;
+    this.charges = UTURN.startCharges; this.junctions = 0; this.penaltyT = this.invulnT = this.pivotT = this.graceT = this.shakeT = 0;
+    this.lastGrazeAt = null; this.buffered = null; this.destIdx = 0; this.visits.clear();
+    this.speed = speedAt(0, 0);
+    this.dest = this.destFrom(start);
+    this.enter(start, heading, ENTRY_D, this.speed * SPAWN.firstSecondsClear);
+  }
+
+  private destFrom(n: Node): Node {
+    const o = TEST_DEST[this.destIdx++ % TEST_DEST.length];
+    return { i: n.i + o[0], j: n.j + o[1] };
+  }
+  private segOpts(startZ?: number) {
+    return { seed: this.seed, speed: this.speed, dest: this.dest, visits: this.visits, startZ, noRows: !this.obstacles };
+  }
+  /** Enter a segment at distance d from its start node. */
+  enter(from: Node, heading: Heading, d: number, startZ?: number, seg?: Seg): void {
+    if (from.i === this.dest.i && from.j === this.dest.j) this.dest = this.destFrom(from);
+    this.seg = seg ?? makeSeg(from, heading, this.segOpts(startZ));
+    this.next = null; this.turn = 'pending'; this.d = d; this.version++;
+  }
+
+  input(a: Action): void {
+    if (this.phase === 'crashed') return;
+    if (this.phase === 'arc' || !this.apply(a)) this.buffered = a;
+  }
+  /** Try an action now; false = buffer it. */
+  private apply(a: Action): boolean {
+    switch (a) {
+      case 'left': case 'right': {
+        if (this.laneA !== this.laneB) return false;
+        const to = this.laneA + (a === 'left' ? -1 : 1);
+        if (to < 0 || to > 2) return true;
+        this.laneB = to as Lane; this.laneT = 0; this.laneDir = 1; return true;
+      }
+      case 'jump':
+        if (this.airborne) return false;
+        this.slideT = 0; this.airborne = true; this.vy = V0; this.justJumped = true; return true;
+      case 'slide':
+        if (this.airborne) { this.fastFall = true; this.vy = Math.min(this.vy, -FEEL.fastFallSpeed); return true; }
+        if (this.slideT > 0) return false;
+        this.slideT = PLAYER.slideSeconds; return true;
+      case 'uturn': return this.uTurn();
+    }
+  }
+
+  private uTurn(): boolean {
+    if (this.turn !== 'pending' || this.pivotT > 0 || this.d < ENTRY_D) return true;
+    if (this.charges <= 0) { this.pipsFlash = 0.6; return true; }
+    this.charges--;
+    const h = back(this.seg.heading);
+    const from = this.seg.far;
+    const d = P - this.d;
+    this.laneA = (2 - this.laneA) as Lane; this.laneB = (2 - this.laneB) as Lane;
+    this.enter(from, h, d, d - ENTRY_D + SPAWN.uTurnRespawnAhead);
+    this.penaltyT = UTURN.penaltySeconds; this.invulnT = UTURN.invulnSeconds; this.pivotT = FEEL.pivotSeconds;
+    return true;
+  }
+
+  get sliding(): boolean { return this.slideT > 0 && !this.airborne; }
+  get laneNow(): Lane { return (this.laneT > 0.5 ? this.laneB : this.laneA) as Lane; }
+
+  step(dt: number): void {
+    this.justJumped = false; this.justLanded = false;
+    if (this.phase === 'crashed') { this.yawRate = 0; return; }
+    this.time += dt; this.runTime += dt;
+    this.penaltyT = Math.max(0, this.penaltyT - dt); this.invulnT = Math.max(0, this.invulnT - dt);
+    this.pivotT = Math.max(0, this.pivotT - dt); this.graceT = Math.max(0, this.graceT - dt);
+    this.shakeT = Math.max(0, this.shakeT - dt); this.pipsFlash = Math.max(0, this.pipsFlash - dt);
+    this.speed = speedAt(this.runTime, 0) * (this.penaltyT > 0 ? 1 - UTURN.speedPenalty : 1);
+    if (this.buffered && this.phase === 'run' && this.apply(this.buffered)) this.buffered = null;
+    this.stepLane(dt);
+    this.stepVertical(dt);
+    const prevYaw = this.yaw;
+    if (this.phase === 'arc') this.stepArc(dt); else this.stepStreet(dt);
+    if ((this.phase as string) === 'crashed') return;
+    let dy = this.yaw - prevYaw;
+    if (dy > Math.PI) dy -= 2 * Math.PI; else if (dy < -Math.PI) dy += 2 * Math.PI;
+    this.yawRate = dt > 0 ? Math.abs(dy) / dt : 0;
+  }
+
+  private stepLane(dt: number): void {
+    if (this.laneA === this.laneB) return;
+    this.laneT += (this.laneDir * dt) / FEEL.laneLerpSeconds;
+    if (this.laneT >= 1) { this.laneA = this.laneB; this.laneT = 0; }
+    else if (this.laneT <= 0) { this.laneB = this.laneA; this.laneT = 0; this.laneDir = 1; }
+  }
+  private stepVertical(dt: number): void {
+    if (this.slideT > 0 && !this.airborne) this.slideT -= dt;
+    if (!this.airborne) return;
+    this.vy -= G * dt; this.y += this.vy * dt;
+    if (this.y <= 0) {
+      this.y = 0; this.vy = 0; this.airborne = false; this.justLanded = true;
+      if (this.fastFall) { this.fastFall = false; this.slideT = PLAYER.slideSeconds; }
+    }
+  }
+
+  private stepStreet(dt: number): void {
+    this.d += this.speed * dt;
+    const rows = this.seg.rows;
+    for (let k = 0; k < rows.length; k++) if (rows[k].moving) rows[k].z -= OBSTACLE.motoSpeed * dt;
+    if (this.turn === 'pending' && this.d >= COMMIT_D) this.commit();
+    if (this.phase === 'arc') return;
+    if (this.seg.deadEnd && hitsWall(this.d - ENTRY_D, culDeSacWallZ())) return this.crash('wall');
+    if (this.turn === 'crash' && hitsWall(this.d, P + HALF_W)) return this.crash('wall');
+    if (this.turn === 'straight' && this.d >= P) {
+      const nx = this.next!;
+      this.junctionPassed();
+      this.enter(nx.from, nx.heading, this.d - P, undefined, nx);
+    }
+    this.collide();
+    this.place();
+  }
+
+  private commit(): void {
+    const { result, heading } = commitTurn(this.seed, this.seg, this.laneNow);
+    this.turn = result;
+    if (result === 'crash') return;
+    this.next = makeSeg(this.seg.far, heading, this.segOpts());
+    this.version++;
+    if (result === 'straight') return;
+    // Bezier arc: current point -> corner on this lane's line -> lane 1 of the new street at its entry.
+    const f = FWD[this.seg.heading], r = RIGHT[this.seg.heading], f2 = FWD[heading];
+    const nx = this.seg.far.i * P, nz = this.seg.far.j * P, lat = this.latNow();
+    const a = this.arc;
+    a.t = 0; a.lat0 = lat;
+    a.x0 = nx - f.x * (P - this.d) + r.x * lat; a.z0 = nz - f.z * (P - this.d) + r.z * lat;
+    a.x1 = nx + r.x * lat; a.z1 = nz + r.z * lat;
+    a.x2 = nx + f2.x * ENTRY_D; a.z2 = nz + f2.z * ENTRY_D;
+    this.phase = 'arc';
+  }
+  private stepArc(dt: number): void {
+    const a = this.arc;
+    a.t = Math.min(1, a.t + dt / TURN.arcSeconds);
+    const t = a.t, u = 1 - t;
+    this.x = u * u * a.x0 + 2 * u * t * a.x1 + t * t * a.x2;
+    this.z = u * u * a.z0 + 2 * u * t * a.z1 + t * t * a.z2;
+    const tx = 2 * u * (a.x1 - a.x0) + 2 * t * (a.x2 - a.x1), tz = 2 * u * (a.z1 - a.z0) + 2 * t * (a.z2 - a.z1);
+    this.yaw = this.travelYaw = Math.atan2(tx, tz);
+    this.lat = a.lat0 * u;
+    if (t < 1) return;
+    const nx = this.next!;
+    this.phase = 'run'; this.laneA = this.laneB = 1; this.laneT = 0;
+    this.junctionPassed();
+    this.enter(nx.from, nx.heading, ENTRY_D, undefined, nx);
+    this.place();
+  }
+
+  private junctionPassed(): void {
+    this.junctions++;
+    if (this.junctions % UTURN.junctionsPerCharge === 0) this.charges = Math.min(UTURN.maxCharges, this.charges + 1);
+  }
+
+  private latNow(): number {
+    const t = this.laneT;
+    return (this.laneA + (this.laneB - this.laneA) * t - 1) * GRID.laneWidth;
+  }
+
+  private collide(): void {
+    if (!this.obstacles || this.invulnT > 0) return;
+    const b = this.body;
+    b.z = this.d - ENTRY_D; b.laneFrom = this.laneA; b.laneTo = this.laneB; b.t = this.laneT;
+    b.y = this.y; b.sliding = this.sliding;
+    const res = checkCollision(b, this.seg.rows);
+    if (res === 'crash') return this.crash('obstacle');
+    if (res !== 'graze' || this.graceT > 0) return;
+    if (resolveGraze(this.lastGrazeAt, this.time) === 'crash') return this.crash('graze');
+    this.lastGrazeAt = this.time; this.graceT = FEEL.grazeCooldown; this.shakeT = CAMERA.shakeSeconds;
+    this.laneDir = -1; // bounce back to the lane we came from
+  }
+
+  private crash(r: CrashReason): void {
+    this.phase = 'crashed'; this.crashReason = r; this.buffered = null;
+    this.onCrash?.(r);
+  }
+
+  /** World position from segment coordinates. */
+  private place(): void {
+    const s = this.seg, f = FWD[s.heading], r = RIGHT[s.heading];
+    this.lat = this.latNow();
+    this.x = s.from.i * P + f.x * this.d + r.x * this.lat;
+    this.z = s.from.j * P + f.z * this.d + r.z * this.lat;
+    this.travelYaw = headingYaw(s.heading);
+    this.yaw = this.travelYaw + (this.pivotT > 0 ? Math.PI * (this.pivotT / FEEL.pivotSeconds) : 0);
+  }
+
+  /** Test hook: put the courier at distance d along the street from `from` toward `heading`. */
+  teleport(from: Node, heading: Heading, d: number, lane: Lane = 1): void {
+    this.phase = 'run'; this.crashReason = null; this.laneA = this.laneB = lane; this.laneT = 0;
+    this.y = 0; this.vy = 0; this.airborne = false; this.slideT = 0; this.buffered = null;
+    this.enter(from, heading, d, d - ENTRY_D + 10);
+    this.place();
+  }
+  /** Next node straight ahead (for tests). */
+  get ahead(): Node { return step(this.seg.from, this.seg.heading); }
+}

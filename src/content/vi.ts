@@ -894,6 +894,17 @@ export const VI = {
     resetRun: 'Bay lại',
   },
 
+  runner: {
+    speed: 'Tốc độ',
+    blocks: 'Còn',
+    blockUnit: 'khối',
+    uturn: 'Quay đầu',
+    uturnHint: 'Quay đầu đi',
+    restart: 'Chạy lại',
+    crashed: { obstacle: 'Đâm rồi', wall: 'Cụt đường', graze: 'Quệt hai lần' },
+    hint: 'Vuốt trái/phải đổi làn · lên nhảy · xuống trượt · chạm đúp quay đầu',
+  },
+
   debug: {
     title: 'Thông số',
     fps: 'Khung/giây',
