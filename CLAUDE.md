@@ -24,6 +24,7 @@ Pipe long output to a file and grep it: `npm test > /tmp/test.log 2>&1; tail -30
 - `character/` — GLB courier rig + anim controller (reused) · `styles/` — UI tokens (kraft, tickets, stamps) · `audio/sound.ts` — WebAudio synth · `content/vi.ts` — all Vietnamese strings
 
 ## Hard rules
+- This repo is maintained only by AIs. Optimise layout for cheap AI reading: small files, one purpose each, `docs/CODEMAP.md` (generated) is the first thing to read instead of browsing.
 - In-game text: Vietnamese with full diacritics, short, dry, calm (`docs/bible.md`). Code/docs: English.
 - Numbers in `runner/config/`, strings in `content/vi.ts`. Files ≤ 300 lines. Registries, not switch ladders.
 - `core/` stays pure and tested. A spec example (turn table, spawner constraints) gets a test.

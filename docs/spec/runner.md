@@ -50,7 +50,7 @@ A cul-de-sac opening counts as an exit. After a turn the courier lands in lane 1
 - No minimap in v1.
 
 ## 7. Orders and money
-- Order = destination segment (edge), drop distance `s` along it (25–55 m), building side. Delivery triggers when the courier passes `s` on that edge in either direction, any lane. No obstacles within ±8 m of `s`.
+- Order = destination segment (edge), drop distance `s` along it (25–55 m), building side (left/right). **Drop zone** (changed 2026-12-17, owner feedback): a 10 m long glowing warm-yellow/white zone painted on the **side lane next to the customer's door** (lane 0 for a left-side door, lane 2 for right, relative to the travel direction), with a light pillar visible from the segment entrance and the customer's shop door lit. Delivery triggers only when the courier is in that lane inside the zone. Missing it = run past; U-turn to come back (tip keeps draining). From the segment entrance the HUD shows `Giao bên trái` / `Giao bên phải`. No obstacles in the drop lane within ±15 m of the zone, and the last row before it leaves the drop lane passable.
 - Distance (BFS blocks) when the order is created: Standard 3–4, Hard 5–7 (+1 per chained order, cap 8).
 - **Base pay**: Standard 100, Hard 180. Never lost.
 - **Tip**: Standard 80, Hard 150, drains 3/s (Hot Food 6/s) down to 0. Slowmo freezes the drain.
@@ -113,7 +113,7 @@ Pickup upgrades (§11) and the second courier (500). Couriers: female and male G
 - `core/` is pure TS with no three.js imports: grid, router, turns, spawner, collision, economy, orders, save. Every module has tests.
 - Rendering: pooled segment/junction pieces around the player only (current segment, next junction, its exits to the first 30 m, previous junction for U-turns). Fog hides the cut. No floating origin needed (< 10 km per run).
 - Phone budget: ≤ 120 draw calls, ≤ 200k triangles, DPR cap 1.75, one directional light, shadow only for the courier (blob or small shadow map). 60 fps target on a mid Android in portrait.
-- Animation: GLB clips `run`, `jump_start`, `air`, `land`, `idle`, `carry_idle`, `turn_lean`. **No slide clip exists**: slide = procedural crouch pose via the existing pose-layer code (a real clip is Later).
+- Animation: GLB clips `run`, `jump_start`, `air`, `land`, `idle`, `carry_idle`, `turn_lean`. Slide = a real feet-first slide (body low, leaning back, legs forward, dust), not a squash. Interim: procedural whole-body pose; final: a `slide` clip added to the GLBs by the art pipeline.
 - Character, materials and UI tokens are reused from the old code (`src/character/**`, `src/styles/**`, `materials.ts`, `audio/sound.ts`).
 
 ## 16. Later (not MVP)
