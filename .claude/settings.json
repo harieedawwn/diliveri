@@ -1,0 +1,15 @@
+{
+  "outputStyle": "Concise",
+  "permissions": {
+    "deny": [
+      "Read(/legacy/**)",
+      "Read(/docs/ref/**)",
+      "Read(/docs/preview/**)",
+      "Read(/docs/phases/archive/**)",
+      "Read(/public/assets/aistudio/**)",
+      "Read(/package-lock.json)",
+      "Read(/.patch-base.json)",
+      "Read(/dist/**)"
+    ]
+  }
+}

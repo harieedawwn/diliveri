@@ -1,0 +1,120 @@
+# Diliveri Runner — locked spec (v1 / MVP)
+
+Source: owner interview (Gemini GDD, 2026-12-17), edited by the tech lead. This file wins over the GDD.
+All numbers live in `src/runner/config/tuning.ts` and are tunable; the values here are starting values.
+
+## 1. Pitch
+Portrait-first 3D endless runner through an infinite Vietnamese city grid. **Signature: lane = turn choice.** At an intersection, left lane turns left, center goes straight, right lane turns right. Dodging and route-finding fight for the same lane.
+
+## 2. Core loop
+1. **Main screen**: courier idles at a street corner (the node where the last run ended). Cash at top. Two kraft order tickets: Standard (near) and Hard (longer, cargo trait, more pay). Big **Chạy** button, small **Cửa hàng** button. If an order is pending after a crash: primary **Tiếp tục đơn**, secondary **Đơn mới**.
+2. Tap Chạy → camera swings behind the courier, run starts (no loading screen). First 2.0 s: no obstacles.
+3. Auto-run, dodge, steer through intersections by lane, grab pickups, U-turn when needed.
+4. Reach the customer's drop point → auto parcel toss, ticket stamped, cash banked at once, next order (Standard) starts from the current street with no stop. Chain multiplier rises.
+5. Crash → short stamp overlay (~0.8 s) → main screen. Cash from finished orders stays banked.
+
+## 3. Controls
+| Action | Phone | PC | Notes |
+|---|---|---|---|
+| Lane left / right | swipe left / right | A D / ← → | 1 lane per swipe, buffered during jump/slide. At an intersection the lane at the commit line decides the turn. |
+| Jump | swipe up | W / ↑ / Space | cancels slide |
+| Slide / fast-fall | swipe down | S / ↓ | in air: fast-fall into slide |
+| U-turn | double-tap (2 taps < 250 ms, < 24 px drift each) | E / Shift | only on straight segments, not between commit line and turn end |
+| Pause | top-right button | Esc / P | |
+Single tap does nothing during a run. Swipe = ≥ 30 px travel within 300 ms; direction = dominant axis. Gesture is recognised on move (not on touchend) for low latency.
+
+## 4. City grid (pure, deterministic)
+- World seed is created once per save. Node `(i,j)` sits at world `(i*P, 0, j*P)`, pitch `P = L + W`, segment length `L = 75 m`, street width `W = 14 m` (3 lanes × 3 m + 2.5 m sidewalks). Lane centers: x = −3, 0, +3 relative to the segment axis.
+- Edge between neighbouring nodes. **Avenues**: every edge on row `j % 4 == 0` or column `i % 4 == 0` is always open → the graph is always connected.
+- Other edges: `baseOpen = hash(seed, edge) < 0.7`. Then **force open** an edge if either endpoint has fewer than 2 base-open edges (pick the endpoint's edge toward the nearest avenue). Every node therefore has ≥ 2 routable edges.
+- **Cul-de-sac**: a non-avenue, base-open, non-forced edge becomes a cul-de-sac with p = 0.12. Its open end is chosen by hash. From the open end it looks like a normal street, with a red/white `Đường cụt` sign at the entrance and a wall at `L − 8 m`. From the other end the edge is closed (solid building frontage). Cul-de-sacs are never routable.
+- Everything above is a pure function of `(seed, i, j)`, so running back down a street shows the same street.
+- A node with exactly straight-through exits and nothing else renders as a plain street (no visible junction).
+
+## 5. Turn resolution at the commit line (7 m before the node center)
+Exits = open directions except back. Desired by lane: 0 → left, 1 → straight, 2 → right.
+| Exits | Lane 0 | Lane 1 | Lane 2 |
+|---|---|---|---|
+| L + S + R | left | straight | right |
+| L + R (T, stem) | left | **crash** (wall) | right |
+| S + L | left | straight | straight |
+| S + R | straight | straight | right |
+| one exit (corner or straight) | follow it | follow it | follow it |
+A cul-de-sac opening counts as an exit. After a turn the courier lands in lane 1 of the new street; the camera yaws 90° in 0.35 s. Turning arc ≈ 0.4 s, controls locked during the arc.
+
+## 6. Route guidance
+- Router = BFS on routable edges (cul-de-sacs excluded), limited to the bounding box of player node and destination node extended by 4 nodes (avenues guarantee a path inside it).
+- 25 m before each junction: a painted road arrow in the best lane + an overhead sign showing the best exit. Tie-break: straight > left > right.
+- If the player is heading away (best move is to turn back), a pulsing U-turn arrow shows at top-center.
+- HUD distance = BFS path length in blocks (`4 khối`).
+- No minimap in v1.
+
+## 7. Orders and money
+- Order = destination segment (edge), drop distance `s` along it (25–55 m), building side. Delivery triggers when the courier passes `s` on that edge in either direction, any lane. No obstacles within ±8 m of `s`.
+- Distance (BFS blocks) when the order is created: Standard 3–4, Hard 5–7 (+1 per chained order, cap 8).
+- **Base pay**: Standard 100, Hard 180. Never lost.
+- **Tip**: Standard 80, Hard 150, drains 3/s (Hot Food 6/s) down to 0. Slowmo freezes the drain.
+- **Intact bonus** +40: no continue used and, for Fragile, no side-graze.
+- **Chain multiplier** on the whole payout: ×1.0 → ×1.25 → ×1.5 → ×2.0 cap; resets on continue.
+- Cargo traits v1: Standard; **Đồ nóng** (tip drain ×2); **Dễ vỡ** (side-graze = −40 tip and no intact bonus). Hard tickets carry a trait from order 3 on in chains.
+- Scarf color shows the trait: Standard red-kraft, Hot orange (+ light steam if cheap), Fragile pale cyan.
+
+## 8. Obstacles (7 kinds)
+| Kind | Look | Avoid | Hitbox class |
+|---|---|---|---|
+| `manhole` Nắp cống / ổ gà | dark hole + orange cones, 1–2 lanes | jump or lane | low (top 0.3 m, kills only on ground) |
+| `barrier` Rào công trình | waist-high yellow/black sawhorse, 1–2 lanes | jump or lane | low (top 1.0 m) |
+| `awning` Bạt chợ / biển thấp | striped tarp or sign across 1–2 lanes | slide or lane | overhead (bottom 1.1 m) |
+| `wires` Dây điện / dây phơi | sagging wires at head height, 1–2 lanes | slide or lane | overhead (bottom 1.1 m) |
+| `cart` Xe đẩy hàng rong | tall cart + umbrella, 1 lane | lane | full |
+| `truck` Xe tải nhỏ đậu | long blue/white mini-truck, 1 lane, 8 m long | lane | full |
+| `moto` Xe máy ngược chiều | scooter with headlight, 1 lane, moves toward player 6 m/s | lane | full, moving |
+Player: standing height 1.7 m, slide height 0.8 m (0.65 s), jump apex 1.6 m, airtime 0.7 s at base speed.
+
+**Spawner** (runs when a segment is entered; seeded by `hash(seed, edge, direction, visitCount)` so tests are deterministic):
+- Rows along the segment, gap in time ≥ 0.9 s at current speed (min 12 m).
+- Every row leaves ≥ 1 passable lane; consecutive rows keep a passable lane path that is reachable with ≤ 1 lane change per 0.3 s.
+- First 15 m after a turn: empty. Last 10 m before the commit line: empty. The last row before the commit line leaves the **route lane** passable (free, jumpable or slideable).
+- A `moto` row has no other row within 25 m.
+- U-turn: clear the current segment and respawn rows from 20 m ahead in the new direction.
+
+**Collision**: head-on with a full obstacle, a low obstacle while not airborne high enough, an overhead obstacle while not sliding, a T-stem wall, or a cul-de-sac wall → crash. **Side-graze** (lane change into an occupied slot): bounce back to the previous lane, camera shake, −15 tip; a second graze within 1.5 s → crash.
+
+## 9. Speed and difficulty
+- Speed: 12 m/s at run start, 14 m/s from order 2, ramps linearly toward a 20 m/s cap over ~3 min of run time.
+- Order 1: mostly `+` and corners, 1-lane obstacles. Order 2+: T-stems, 2-lane rows near junctions, `moto`. Order 3+: cul-de-sacs off wrong turns more likely (p 0.12 → 0.2), jump/slide combos near commit lines, traits.
+- Hard ticket starts at the order-2 difficulty.
+
+## 10. U-turn
+Charges: max 2, start with 2, +1 per 2 junctions passed. Cost: 1 charge + speed −20 % for 1.5 s. 0.6 s invulnerable during the 180° pivot (~0.35 s camera swing). With 0 charges the double-tap does nothing (pips flash).
+
+## 11. Pickups (auto on touch, one row slot, never on a crash-only line)
+| Pickup | Effect (tier 0) | Upgrade (tiers 1/2/3, price 250/600/1200) |
+|---|---|---|
+| **Khiên** | absorbs 1 crash: obstacle knocked away, 1.0 s invulnerable; expires after 15 s | duration 20/25/30 s |
+| **Flash** | 1.6× speed, phase through everything, 4.0 s; at the next junction auto-moves to the route lane; 1.0 s grace after | 5/6/7 s |
+| **Slowmo** | world and runner at 55 % speed for 5.0 s, tip drain frozen | 6.5/8/10 s |
+Spawn: ~1 pickup per 2 segments, never two active of the same kind.
+
+## 12. Crash and continue
+- Crash → order saved as pending, ticket stamped **Hàng móp**.
+- **Tiếp tục đơn**: spawn at the last junction passed (or the order's start node), lane 1, facing the street the player had entered; 2.0 s obstacle-free; tip × 0.5; intact bonus lost; chain resets to ×1.0; pickups cleared; U-turn charges = 1; base pay kept.
+- Max 2 continues per order; a 3rd crash cancels it and deals fresh tickets.
+- **Đơn mới** drops the pending order (no penalty beyond losing it).
+
+## 13. Shop (MVP)
+Pickup upgrades (§11) and the second courier (500). Couriers: female and male GLBs from `public/assets/characters/`; one unlocked at start (female), chosen on the main screen.
+
+## 14. Save (localStorage, key `diliveri.runner.v1`, versioned)
+`{ v, seed, cash, upgrades: {shield, flash, slowmo}, couriers: {owned[], selected}, lastNode, lastHeading, pending?: {order, tip, continuesUsed, respawnNode, respawnHeading}, best: {chain, runCash, delivered} }`. Corrupt or missing → fresh save; never throw.
+
+## 15. Tech
+- Same stack (Vite, React 19, R3F, three, zustand). New code in `src/runner/`; the old open-world game moves to `legacy/` (kept for its vehicles, worlds, cargo code; excluded from build and tests).
+- `core/` is pure TS with no three.js imports: grid, router, turns, spawner, collision, economy, orders, save. Every module has tests.
+- Rendering: pooled segment/junction pieces around the player only (current segment, next junction, its exits to the first 30 m, previous junction for U-turns). Fog hides the cut. No floating origin needed (< 10 km per run).
+- Phone budget: ≤ 120 draw calls, ≤ 200k triangles, DPR cap 1.75, one directional light, shadow only for the courier (blob or small shadow map). 60 fps target on a mid Android in portrait.
+- Animation: GLB clips `run`, `jump_start`, `air`, `land`, `idle`, `carry_idle`, `turn_lean`. **No slide clip exists**: slide = procedural crouch pose via the existing pose-layer code (a real clip is Later).
+- Character, materials and UI tokens are reused from the old code (`src/character/**`, `src/styles/**`, `materials.ts`, `audio/sound.ts`).
+
+## 16. Later (not MVP)
+Districts (night market, riverfront, overpasses), time-of-day, near-miss bonus, shortcut alleys, crossing traffic, weather, vehicles as pickups/rides (bicycle = 1-hit armor, van = plough + multi-order, gravboots, wings, moto, mech), remaining cargo traits (restless, float-leak, keep-moving, weight-shift), cosmetics, higher-tier tickets, stats stamp-book, minimap, real slide clip.
