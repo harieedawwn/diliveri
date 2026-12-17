@@ -1,0 +1,472 @@
+{
+  "version": 1,
+  "modules": [
+    {
+      "name": "SHP_A",
+      "family": "buildings",
+      "pack": "kit_street.glb",
+      "footprint": {
+        "w": 5.28,
+        "d": 12.886,
+        "h": 12.15
+      },
+      "tris": 1492,
+      "cap": 1500,
+      "notes": "Ochre 3-floor shophouse, tiled eave, vertical tank, Phở Bà Tư"
+    },
+    {
+      "name": "SHP_B",
+      "family": "buildings",
+      "pack": "kit_street.glb",
+      "footprint": {
+        "w": 5.22,
+        "d": 13.1,
+        "h": 12.2
+      },
+      "tris": 1486,
+      "cap": 1500,
+      "notes": "Terracotta 3-floor shophouse, laundry line, horiz tank, Bánh Mì 37"
+    },
+    {
+      "name": "SHP_C",
+      "family": "buildings",
+      "pack": "kit_street.glb",
+      "footprint": {
+        "w": 5.32,
+        "d": 13.05,
+        "h": 10.58
+      },
+      "tris": 1014,
+      "cap": 1500,
+      "notes": "Mint 2-floor colonial shophouse, pitched tiled roof, Tạp Hóa Minh Châu"
+    },
+    {
+      "name": "SHP_D",
+      "family": "buildings",
+      "pack": "kit_street.glb",
+      "footprint": {
+        "w": 5.22,
+        "d": 13.0,
+        "h": 12.48
+      },
+      "tris": 1180,
+      "cap": 1500,
+      "notes": "Cream 3-floor shophouse, concrete balustrades, Cà Phê Gió"
+    },
+    {
+      "name": "SHP_E",
+      "family": "buildings",
+      "pack": "kit_street.glb",
+      "footprint": {
+        "w": 5.1,
+        "d": 13.18,
+        "h": 12.95
+      },
+      "tris": 1070,
+      "cap": 1500,
+      "notes": "Peach 3-floor shophouse, green shutters, rooftop shed, Cơm Tấm Cô Ba"
+    },
+    {
+      "name": "SHP_F",
+      "family": "buildings",
+      "pack": "kit_street.glb",
+      "footprint": {
+        "w": 5.24,
+        "d": 13.15,
+        "h": 9.908
+      },
+      "tris": 808,
+      "cap": 1500,
+      "notes": "Sage 2-floor workshop shophouse, wide shutter, Sửa Xe Hùng"
+    },
+    {
+      "name": "SHP_HALF_A",
+      "family": "buildings",
+      "pack": "kit_street.glb",
+      "footprint": {
+        "w": 2.72,
+        "d": 12.95,
+        "h": 9.49
+      },
+      "tris": 636,
+      "cap": 900,
+      "notes": "2.5m cream narrow filler, Trà Đá"
+    },
+    {
+      "name": "SHP_HALF_B",
+      "family": "buildings",
+      "pack": "kit_street.glb",
+      "footprint": {
+        "w": 2.58,
+        "d": 12.7,
+        "h": 11.4
+      },
+      "tris": 578,
+      "cap": 900,
+      "notes": "2.5m ochre narrow filler"
+    },
+    {
+      "name": "ALLEY_GAP",
+      "family": "buildings",
+      "pack": "kit_street.glb",
+      "footprint": {
+        "w": 2.514,
+        "d": 12.06,
+        "h": 4.0
+      },
+      "tris": 156,
+      "cap": 300,
+      "notes": "2.5m dark alley mouth with overhead wires"
+    },
+    {
+      "name": "SHP_CORNER",
+      "family": "buildings",
+      "pack": "kit_street.glb",
+      "footprint": {
+        "w": 7.9,
+        "d": 8.13,
+        "h": 12.49
+      },
+      "tris": 1594,
+      "cap": 2500,
+      "notes": "7x7m junction corner building, two frontages"
+    },
+    {
+      "name": "WALL_CLOSED",
+      "family": "buildings",
+      "pack": "kit_street.glb",
+      "footprint": {
+        "w": 14.0,
+        "d": 1.33,
+        "h": 10.8
+      },
+      "tris": 702,
+      "cap": 800,
+      "notes": "14m T-junction closed frontage wall"
+    },
+    {
+      "name": "CULDESAC_END",
+      "family": "buildings",
+      "pack": "kit_street.glb",
+      "footprint": {
+        "w": 14.16,
+        "d": 1.56,
+        "h": 2.97
+      },
+      "tris": 270,
+      "cap": 600,
+      "notes": "14m dead-end wall + barrier + Đường Cụt sign"
+    },
+    {
+      "name": "ROAD_15",
+      "family": "ground",
+      "pack": "kit_street.glb",
+      "footprint": {
+        "w": 14.0,
+        "d": 15.0,
+        "h": 0.25
+      },
+      "tris": 144,
+      "cap": 400,
+      "notes": "14x15m 3-lane road + sidewalks + curbs + drains"
+    },
+    {
+      "name": "JUNCTION_X",
+      "family": "ground",
+      "pack": "kit_street.glb",
+      "footprint": {
+        "w": 14.0,
+        "d": 14.0,
+        "h": 0.25
+      },
+      "tris": 196,
+      "cap": 400,
+      "notes": "14x14m intersection box + 4 crosswalks"
+    },
+    {
+      "name": "POLE_WIRES",
+      "family": "props",
+      "pack": "kit_street.glb",
+      "footprint": {
+        "w": 2.68,
+        "d": 0.746,
+        "h": 9.0
+      },
+      "tris": 450,
+      "cap": 600,
+      "notes": "9m concrete power pole + streetlamp + meter boxes + wire coils",
+      "sockets": {
+        "wire_in": [
+          0.0,
+          7.85,
+          -0.15
+        ],
+        "wire_out": [
+          0.0,
+          7.85,
+          0.15
+        ]
+      }
+    },
+    {
+      "name": "WIRE_SPAN",
+      "family": "props",
+      "pack": "kit_street.glb",
+      "footprint": {
+        "w": 1.156,
+        "d": 25.01,
+        "h": 3.598
+      },
+      "tris": 160,
+      "cap": 200,
+      "notes": "25m catenary bundle of 5 sagging wires"
+    },
+    {
+      "name": "LAMP",
+      "family": "props",
+      "pack": "kit_street.glb",
+      "footprint": {
+        "w": 0.277,
+        "d": 1.97,
+        "h": 6.89
+      },
+      "tris": 126,
+      "cap": 600,
+      "notes": "Standalone streetlamp post"
+    },
+    {
+      "name": "TREE_PLANTER",
+      "family": "props",
+      "pack": "kit_street.glb",
+      "footprint": {
+        "w": 2.597,
+        "d": 2.175,
+        "h": 4.138
+      },
+      "tris": 224,
+      "cap": 600,
+      "notes": "Sidewalk planter box + branching tree"
+    },
+    {
+      "name": "SCOOTERS_PARKED",
+      "family": "props",
+      "pack": "kit_street.glb",
+      "footprint": {
+        "w": 2.595,
+        "d": 1.646,
+        "h": 1.026
+      },
+      "tris": 372,
+      "cap": 600,
+      "notes": "3 parked vintage scooters (red, cream, mint)"
+    },
+    {
+      "name": "PLANTS_POTS",
+      "family": "props",
+      "pack": "kit_street.glb",
+      "footprint": {
+        "w": 1.828,
+        "d": 0.818,
+        "h": 1.082
+      },
+      "tris": 140,
+      "cap": 600,
+      "notes": "Cluster of terracotta pots + bougainvillea"
+    },
+    {
+      "name": "STALL_SIDE",
+      "family": "props",
+      "pack": "kit_street.glb",
+      "footprint": {
+        "w": 3.01,
+        "d": 1.54,
+        "h": 2.45
+      },
+      "tris": 184,
+      "cap": 600,
+      "notes": "Sidewalk wooden fruit stall + striped awning"
+    },
+    {
+      "name": "LANTERN_STRING",
+      "family": "props",
+      "pack": "kit_street.glb",
+      "footprint": {
+        "w": 14.007,
+        "d": 0.38,
+        "h": 1.663
+      },
+      "tris": 254,
+      "cap": 300,
+      "notes": "14m cross-street catenary + 7 red lanterns"
+    },
+    {
+      "name": "AWNING_SIDE",
+      "family": "props",
+      "pack": "kit_street.glb",
+      "footprint": {
+        "w": 5.0,
+        "d": 2.485,
+        "h": 1.195
+      },
+      "tris": 40,
+      "cap": 200,
+      "notes": "5x2.5m striped market awning"
+    },
+    {
+      "name": "OBS_MANHOLE",
+      "family": "obstacles",
+      "pack": "kit_obstacles.glb",
+      "footprint": {
+        "w": 2.64,
+        "d": 2.64,
+        "h": 0.941
+      },
+      "tris": 584,
+      "cap": 1200,
+      "notes": "Open manhole + 4 cones + hazard tape (low)"
+    },
+    {
+      "name": "OBS_BARRIER",
+      "family": "obstacles",
+      "pack": "kit_obstacles.glb",
+      "footprint": {
+        "w": 2.76,
+        "d": 0.802,
+        "h": 1.213
+      },
+      "tris": 372,
+      "cap": 1200,
+      "notes": "Yellow/black sawhorse + 2 amber lamps (low)"
+    },
+    {
+      "name": "OBS_AWNING",
+      "family": "obstacles",
+      "pack": "kit_obstacles.glb",
+      "footprint": {
+        "w": 2.92,
+        "d": 2.07,
+        "h": 2.25
+      },
+      "tris": 292,
+      "cap": 800,
+      "notes": "1-lane blue/white overhead tarp, bottom >= 1.45m"
+    },
+    {
+      "name": "OBS_AWNING_2L",
+      "family": "obstacles",
+      "pack": "kit_obstacles.glb",
+      "footprint": {
+        "w": 5.92,
+        "d": 2.07,
+        "h": 2.25
+      },
+      "tris": 292,
+      "cap": 800,
+      "notes": "2-lane blue/white overhead tarp, bottom >= 1.45m"
+    },
+    {
+      "name": "OBS_WIRES",
+      "family": "obstacles",
+      "pack": "kit_obstacles.glb",
+      "footprint": {
+        "w": 3.04,
+        "d": 0.85,
+        "h": 3.6
+      },
+      "tris": 344,
+      "cap": 800,
+      "notes": "1-lane sagging wires + laundry line, bottom >= 1.40m"
+    },
+    {
+      "name": "OBS_WIRES_2L",
+      "family": "obstacles",
+      "pack": "kit_obstacles.glb",
+      "footprint": {
+        "w": 6.04,
+        "d": 0.85,
+        "h": 3.6
+      },
+      "tris": 380,
+      "cap": 800,
+      "notes": "2-lane sagging wires + laundry line, bottom >= 1.40m"
+    },
+    {
+      "name": "OBS_CART",
+      "family": "obstacles",
+      "pack": "kit_obstacles.glb",
+      "footprint": {
+        "w": 2.04,
+        "d": 2.285,
+        "h": 2.392
+      },
+      "tris": 540,
+      "cap": 1500,
+      "notes": "Fruit vendor cart + tilted umbrella (full)"
+    },
+    {
+      "name": "OBS_TRUCK",
+      "family": "obstacles",
+      "pack": "kit_obstacles.glb",
+      "footprint": {
+        "w": 2.223,
+        "d": 5.66,
+        "h": 2.4
+      },
+      "tris": 968,
+      "cap": 2500,
+      "notes": "Light-blue/white mini flatbed + crates (full)"
+    },
+    {
+      "name": "OBS_MOTO",
+      "family": "obstacles",
+      "pack": "kit_obstacles.glb",
+      "footprint": {
+        "w": 0.76,
+        "d": 1.92,
+        "h": 1.797
+      },
+      "tris": 700,
+      "cap": 2000,
+      "notes": "Oncoming scooter + rider + emissive headlight (full)"
+    },
+    {
+      "name": "PU_SHIELD",
+      "family": "pickups",
+      "pack": "kit_pickups.glb",
+      "footprint": {
+        "w": 0.76,
+        "d": 0.25,
+        "h": 0.96
+      },
+      "tris": 84,
+      "cap": 600,
+      "notes": "Gold shield with teal emissive trim (spins at y=1.0m)"
+    },
+    {
+      "name": "PU_FLASH",
+      "family": "pickups",
+      "pack": "kit_pickups.glb",
+      "footprint": {
+        "w": 0.6,
+        "d": 0.23,
+        "h": 1.0
+      },
+      "tris": 48,
+      "cap": 600,
+      "notes": "Faceted glowing gold lightning bolt (spins at y=1.0m)"
+    },
+    {
+      "name": "PU_SLOWMO",
+      "family": "pickups",
+      "pack": "kit_pickups.glb",
+      "footprint": {
+        "w": 0.7,
+        "d": 0.7,
+        "h": 0.96
+      },
+      "tris": 336,
+      "cap": 600,
+      "notes": "Teal/brass hourglass with sand (spins at y=1.0m)"
+    }
+  ]
+}

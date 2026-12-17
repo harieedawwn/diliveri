@@ -217,3 +217,28 @@ def glide(p):
         pose[f"wing.{s}"] = rot if s == "L" else mirror(rot)
     secondary(pose, p, 10, -55, 2, bounce=0.6)
     return pose, {"hips": (0, 0.012 * w, 0)}
+
+
+def slide_hold(p):
+    """Feet-first baseball slide hold pose: hips ~0.35m, torso leaned back ~60 deg."""
+    w = math.sin(TAU * p)
+    pose = {}
+    # Front leg (L) straight forward, back leg (R) bent/tucked under
+    l_leg = {"thigh": (86 + 2 * w, 0, -4), "shin": (-8, 0, 0), "foot": (-22, 0, 0), "toe": (6, 0, 0)}
+    r_leg = {"thigh": (58, 14, -14), "shin": (-108, 0, 0), "foot": (-18, 0, 0), "toe": (8, 0, 0)}
+    # Balance arm (L) forward, trailing arm (R) reaching back near ground
+    l_arm = {"upper_arm": (26, -8, -8 + 2 * w), "forearm": (42, 0, 0), "hand": (6, 0, -4), "shoulder": (0, 0, 4)}
+    r_arm = {"upper_arm": (-34, -10, -14), "forearm": (18, 0, 0), "hand": (-32, 0, 0), "shoulder": (0, 0, -4)}
+    for b, rot in {**l_leg, **l_arm}.items():
+        pose[f"{b}.L"] = rot
+    for b, rot in {**r_leg, **r_arm}.items():
+        pose[f"{b}.R"] = mirror(rot)
+    pose["hips"] = (-56, -10, -8)
+    pose["spine"] = (-6, 6, 4)
+    pose["chest"] = (8, 8, 4)
+    pose["neck"] = (22, 0, 0)
+    pose["head"] = (28 + 1.5 * w, -4, 4)
+    secondary(pose, p, 12, -48, 1, bounce=0.6)
+    add(pose, "pack", (-10, 0, 0))
+    return pose, {"hips": (0.0, -0.43 + 0.008 * w, 0.04)}
+

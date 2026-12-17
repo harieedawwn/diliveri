@@ -29,3 +29,58 @@
 - Facebook in-app browser: left-to-right edge swipe can close the page — keep swipe handling `preventDefault` + `touch-action: none` and test in-app. iOS 26.x web haptics are not available; do not rely on them.
 - Licences: CC0 / CC-BY 4.0 only in this public repo (details: docs/spec/art-kit.md §1).
 - UNVERIFIED in the report (do not rely on): exact benchmark ms figures, per-pack tri counts.
+
+# Art kit build notes (2026-12-17)
+
+## Build pipeline
+- Atlases: `python tools/blender/kit/atlas.py` (system Python 3.14 + Pillow 13 + NumPy; renders `public/assets/runner/kit_atlas.png` and `sign_atlas.png` 1024×1024 using `art-src/fonts/BeVietnamPro-*.ttf`).
+- Geometry, AO bake (`COLOR_0`, Cycles CPU 16 samples + gentle y=0 warm grounding), glTF export, `gltf-transform optimize --compress meshopt --texture-compress webp`, manifest (`kit_manifest.json`), and §7 previews (`docs/preview/kit-*.png`):
+  `blender --background --python tools/blender/kit/build_all.py` (Blender 5.2.2 LTS).
+- Exported GLB sizes: `kit_street.glb` **392.3 KB** (23 meshes), `kit_obstacles.glb` **133.7 KB** (9 meshes), `kit_pickups.glb` **37.5 KB** (3 meshes) — **563.5 KB** total.
+- Full 75 m test street (`docs/preview/kit-street-test.png`): **43,434 tris** (cap ≤ 120,000).
+
+## Module triangle counts (35 / 35 under cap)
+| Module | Pack | Tris | Cap | Status |
+|---|---|---:|---:|---|
+| `SHP_A` | `kit_street.glb` | 1,492 | 1,500 | OK |
+| `SHP_B` | `kit_street.glb` | 1,486 | 1,500 | OK |
+| `SHP_C` | `kit_street.glb` | 1,014 | 1,500 | OK |
+| `SHP_D` | `kit_street.glb` | 1,180 | 1,500 | OK |
+| `SHP_E` | `kit_street.glb` | 1,070 | 1,500 | OK |
+| `SHP_F` | `kit_street.glb` | 808 | 1,500 | OK |
+| `SHP_HALF_A` | `kit_street.glb` | 636 | 900 | OK |
+| `SHP_HALF_B` | `kit_street.glb` | 578 | 900 | OK |
+| `ALLEY_GAP` | `kit_street.glb` | 156 | 300 | OK |
+| `SHP_CORNER` | `kit_street.glb` | 1,594 | 2,500 | OK |
+| `WALL_CLOSED` | `kit_street.glb` | 702 | 800 | OK |
+| `CULDESAC_END` | `kit_street.glb` | 270 | 600 | OK |
+| `ROAD_15` | `kit_street.glb` | 144 | 400 | OK |
+| `JUNCTION_X` | `kit_street.glb` | 196 | 400 | OK |
+| `POLE_WIRES` | `kit_street.glb` | 450 | 600 | OK |
+| `WIRE_SPAN` | `kit_street.glb` | 160 | 200 | OK |
+| `LAMP` | `kit_street.glb` | 126 | 600 | OK |
+| `TREE_PLANTER` | `kit_street.glb` | 224 | 600 | OK |
+| `SCOOTERS_PARKED` | `kit_street.glb` | 372 | 600 | OK |
+| `PLANTS_POTS` | `kit_street.glb` | 140 | 600 | OK |
+| `STALL_SIDE` | `kit_street.glb` | 184 | 600 | OK |
+| `LANTERN_STRING` | `kit_street.glb` | 254 | 300 | OK |
+| `AWNING_SIDE` | `kit_street.glb` | 40 | 200 | OK |
+| `OBS_MANHOLE` | `kit_obstacles.glb` | 584 | 1,200 | OK |
+| `OBS_BARRIER` | `kit_obstacles.glb` | 372 | 1,200 | OK |
+| `OBS_AWNING` | `kit_obstacles.glb` | 292 | 800 | OK |
+| `OBS_AWNING_2L` | `kit_obstacles.glb` | 292 | 800 | OK |
+| `OBS_WIRES` | `kit_obstacles.glb` | 344 | 800 | OK |
+| `OBS_WIRES_2L` | `kit_obstacles.glb` | 380 | 800 | OK |
+| `OBS_CART` | `kit_obstacles.glb` | 540 | 1,500 | OK |
+| `OBS_TRUCK` | `kit_obstacles.glb` | 968 | 2,500 | OK |
+| `OBS_MOTO` | `kit_obstacles.glb` | 700 | 2,000 | OK |
+| `PU_SHIELD` | `kit_pickups.glb` | 84 | 600 | OK |
+| `PU_FLASH` | `kit_pickups.glb` | 48 | 600 | OK |
+| `PU_SLOWMO` | `kit_pickups.glb` | 336 | 600 | OK |
+
+## Gotchas
+- `bmesh.ops.bevel` replaces the original cube faces with new shrunken faces that are NOT listed in `ret["faces"]`; snapshot `before = set(bm.faces)` before `create_cube` and diff `bm.faces` after `bevel` so every face gets UVs.
+- Blender's glTF importer sets `rotation_mode = 'QUATERNION'` on imported armatures; set `rotation_mode = 'XYZ'` before assigning `rotation_euler`.
+- Blender 5.2 bundled Python does not ship `PIL`; keep `PIL` imports inside texture-generation functions in `atlas.py` so UV lookup helpers remain importable inside Blender.
+- Static street kit pieces use `MI_Kit` (+ `MI_Sign` on signboards); emissive accents on `OBS_BARRIER` (amber lamps), `OBS_MOTO` (headlight disc), and `PU_*` (glowing trims) use separate un-textured emissive materials (`KHR_materials_emissive_strength`).
+- Courier `slide` clip added in `tools/blender/courier/anim_poses.py` + `anims.py`: 0.6 s (18 frames @ 30 fps), `"hold_frames": [4, 14]` in `public/assets/characters/clips.json`; all other clips kept unchanged.

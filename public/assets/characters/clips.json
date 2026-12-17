@@ -60,6 +60,16 @@
       "speed_mps": 2.653,
       "stride_m": 1.5918
     },
+    "slide": {
+      "duration": 0.6,
+      "fps": 30,
+      "frames": 18,
+      "hold_frames": [
+        4,
+        14
+      ],
+      "loop": false
+    },
     "turn_lean": {
       "contact_frames": {
         "L": 0,
@@ -88,13 +98,13 @@
   "note": "In-place loops, 30 fps. stride_m = metres travelled per full cycle (two steps); speed_mps = stride_m / duration. turn_lean leans to the character's left; mirror for right turns.",
   "variants": {
     "female": {
-      "bytes": 1871188,
+      "bytes": 1896584,
       "file": "courier_female.glb",
       "tris": 37786,
       "wing_tris": 4800
     },
     "male": {
-      "bytes": 1768888,
+      "bytes": 1791868,
       "file": "courier_male.glb",
       "tris": 33084,
       "wing_tris": 4800

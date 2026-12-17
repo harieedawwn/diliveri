@@ -42,6 +42,15 @@ def _land_seq():
     return [(0, ext), (3, P.crouch(0.9, -0.3)), (8, P.crouch(0.35, -0.1)), (16, P.idle(0.0))]
 
 
+def _slide_pose(f):
+    """0.6s (18f @ 30fps) baseball slide with loop-holdable middle frames [4, 14]."""
+    if f <= 4:
+        return blend([(0, P.crouch(0.55, 0.5)), (4, P.slide_hold(0.0))], f)
+    if f <= 14:
+        return P.slide_hold((f - 4) / 10.0)
+    return blend([(14, P.slide_hold(1.0)), (18, P.crouch(0.45, 0.2))], f)
+
+
 # name: (frames, loop, pose_fn(frame) -> (pose, loc))
 CLIPS = {
     "idle": (72, True, lambda f: P.idle(f / 72)),
@@ -54,6 +63,7 @@ CLIPS = {
     "land": (16, False, lambda f: blend(_land_seq(), f)),
     "carry_idle": (72, True, lambda f: P.idle(f / 72, carry=True)),
     "glide": (48, True, lambda f: P.glide(f / 48)),
+    "slide": (18, False, _slide_pose),
 }
 GAIT_CLIPS = ("walk", "jog", "run", "turn_lean")
 
@@ -106,6 +116,8 @@ def build_all(arm, variant):
             m["stride_m"] = s
             m["speed_mps"] = round(s / (frames / FPS), 3)
             m["contact_frames"] = {"L": 0, "R": frames // 2}
+        if name == "slide":
+            m["hold_frames"] = [4, 14]
         meta[name] = m
     arm.animation_data.action = bpy.data.actions["idle"]
     bpy.context.scene.frame_set(0)
