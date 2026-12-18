@@ -5,6 +5,7 @@ import { CoinSlot, placeCoins } from './coins';
 import { isPassable, reachable, Row } from './obstacles';
 export * from './obstacles';
 import { composeRows } from './patterns/compose';
+import { laneAllowed, Theme, themeOf } from './patterns/rules';
 import { Edge } from './grid';
 import { hash32, mulberry32 } from './hash';
 import { Lane } from './turns';
@@ -21,7 +22,7 @@ export interface SpawnParams {
   deadEnd?: boolean; // cul-de-sac: wall at L - 8, rows stop before it
   activePickups?: readonly PickupKind[];
 }
-export interface SpawnResult { rows: Row[]; pickups: PickupSlot[]; coins: CoinSlot[] }
+export interface SpawnResult { rows: Row[]; pickups: PickupSlot[]; coins: CoinSlot[]; theme: Theme }
 
 const LANES: Lane[] = [0, 1, 2];
 /** Drop lane in travel terms: door on the left of travel = lane 0, right = lane 2. `side` is relative to the edge's first->second. */
@@ -37,21 +38,23 @@ export function spawnSegment(p: SpawnParams): SpawnResult {
   const zMax = GRID.segmentLength - turnWindow(p.speed) - (p.deadEnd ? GRID.culDeSacWallFromEnd : 0);
   const dz = p.dropS === undefined ? null : dropZ(p.dropS, p.direction);
   const start = Math.max(SPAWN.emptyAfterTurn, p.startZ ?? 0);
-  const rows = composeRows({ speed: p.speed, orderIndex: p.orderIndex, start, zMax, dropZ: dz, dropLane: p.dropLane }, rng);
-  fixRouteLane(rows, p, rng, dz);
-  if (dz !== null && p.dropLane !== undefined) fixDropLane(rows, p, dz, rng);
+  const theme = themeOf(p.seed, p.edge);
+  const rows = composeRows({ theme, speed: p.speed, orderIndex: p.orderIndex, start, zMax, dropZ: dz, dropLane: p.dropLane }, rng);
+  fixRouteLane(rows, p, rng, dz, theme);
+  if (dz !== null && p.dropLane !== undefined) fixDropLane(rows, p, dz, rng, theme);
   const pickups = placePickups(rng, rows, p, zMax, dz);
   const coins = placeCoins(rows, { speed: p.speed, routeLane: p.deadEnd ? null : p.routeLane, start, end: GRID.segmentLength - 6 });
-  return { rows, pickups, coins };
+  return { rows, pickups, coins, theme };
 }
 
 /** The last row must keep the route lane passable: move a blocker off it, else drop the row. */
-function fixRouteLane(rows: Row[], p: SpawnParams, rng: () => number, dz: number | null): void {
+function fixRouteLane(rows: Row[], p: SpawnParams, rng: () => number, dz: number | null, theme: Theme): void {
   if (p.routeLane === null || p.deadEnd) return;
   for (let last = rows[rows.length - 1]; last && !isPassable(last, p.routeLane); last = rows[rows.length - 1]) {
     const prev = rows[rows.length - 2];
     const inZone = dz !== null && last.z < dz + ORDERS.dropClearRadius && last.z + last.len > dz - ORDERS.dropClearRadius;
-    const options = LANES.filter((l) => l !== p.routeLane && !(inZone && l === p.dropLane));
+    const options = LANES.filter((l) => l !== p.routeLane && !(inZone && l === p.dropLane) && laneAllowed(last.kind, l, theme));
+    if (!options.length) { rows.pop(); continue; }
     const lane = pickN(rng, options);
     const moved: Row = { ...last, lanes: [lane] };
     if (last.lanes.length === 1 && (!prev || reachable(prev, moved, p.speed))) rows[rows.length - 1] = moved;
@@ -60,12 +63,13 @@ function fixRouteLane(rows: Row[], p: SpawnParams, rng: () => number, dz: number
 }
 
 /** The last row before the drop zone must leave the drop lane passable: move its blocker, else drop the row. */
-function fixDropLane(rows: Row[], p: SpawnParams, dz: number, rng: () => number): void {
+function fixDropLane(rows: Row[], p: SpawnParams, dz: number, rng: () => number, theme: Theme): void {
   const idx = rows.reduce((b, r, k) => (r.z + r.len <= dz - ORDERS.dropClearRadius ? k : b), -1);
   if (idx < 0 || isPassable(rows[idx], p.dropLane!)) return;
   const prev = rows[idx - 1], next = rows[idx + 1];
-  const moved: Row = { ...rows[idx], lanes: [pickN(rng, LANES.filter((l) => l !== p.dropLane && !(idx === rows.length - 1 && !p.deadEnd && l === p.routeLane)))] };
-  if (rows[idx].lanes.length === 1 && (!prev || reachable(prev, moved, p.speed)) && (!next || reachable(moved, next, p.speed))) rows[idx] = moved;
+  const options = LANES.filter((l) => l !== p.dropLane && !(idx === rows.length - 1 && !p.deadEnd && l === p.routeLane) && laneAllowed(rows[idx].kind, l, theme));
+  const moved: Row = { ...rows[idx], lanes: options.length ? [pickN(rng, options)] : [] };
+  if (options.length && rows[idx].lanes.length === 1 && (!prev || reachable(prev, moved, p.speed)) && (!next || reachable(moved, next, p.speed))) rows[idx] = moved;
   else rows.splice(idx, 1);
 }
 
