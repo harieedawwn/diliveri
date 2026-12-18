@@ -12,7 +12,8 @@ import {
   type ResourceTracker,
 } from './courierAttachments';
 import { MechExoFrame } from './MechExoFrame';
-import type { CharacterMotionSnapshot, CharacterRig, OneShotClip } from './types';
+import { MenuLook } from './menuLook';
+import type { CharacterMotionSnapshot, CharacterRig, MenuClip, OneShotClip } from './types';
 
 const _up = new THREE.Vector3(0, 1, 0);
 const _quat = new THREE.Quaternion();
@@ -45,6 +46,7 @@ export class GltfCourierRig implements CharacterRig {
   private readonly bootGlowMat: THREE.MeshStandardMaterial;
   private readonly bootHaloMat: THREE.MeshBasicMaterial;
   private readonly mechExo: MechExoFrame;
+  private readonly menuLook: MenuLook;
 
   private wingsObj: THREE.Object3D | null = null;
   private wingMat: THREE.MeshStandardMaterial | null = null;
@@ -136,6 +138,7 @@ export class GltfCourierRig implements CharacterRig {
     this.bootHaloMat = boots.haloMat;
 
     this.mechExo = new MechExoFrame(buildMechAdapters(this.bones));
+    this.menuLook = new MenuLook(this.modelScene, this.clonedGlbMats);
   }
 
   setGender(_gender: CourierGender): void {
@@ -173,8 +176,18 @@ export class GltfCourierRig implements CharacterRig {
     else this.anim.standUp();
   }
 
+  setMenuClip(name: MenuClip | null, fade?: number): void {
+    this.anim.playMenu(name, fade);
+    this.menuLook.setPhone(name === 'walk_phone');
+  }
+
+  setHappyEyes(w: number): void { this.menuLook.setHappy(w); }
+
+  setDim(k: number): void { this.menuLook.setDim(k); }
+
   update(dt: number, motion: CharacterMotionSnapshot): void {
     this.clock += dt;
+    this.menuLook.update(dt);
 
     this.group.position.set(motion.x, motion.y, motion.z);
     _quat.setFromAxisAngle(_up, motion.yaw);

@@ -50,6 +50,9 @@ export const CLIPS_META = {
   stumble: { frames: 14, fps: 30, duration: 0.4667, loop: false },
   fall: { frames: 36, fps: 30, duration: 1.2, loop: false },
   cheer: { frames: 36, fps: 30, duration: 1.2, loop: false },
+  walk_phone: { frames: 72, fps: 30, duration: 2.4, loop: true, stride_m: 1.8315, speed_mps: 0.763 },
+  pose_evan: { frames: 180, fps: 30, duration: 6.0, loop: true },
+  pose_navy: { frames: 180, fps: 30, duration: 6.0, loop: true },
 } as const satisfies Record<string, ClipMeta>;
 
 export type CourierClipName = keyof typeof CLIPS_META;

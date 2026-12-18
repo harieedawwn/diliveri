@@ -10,7 +10,7 @@ import {
   type GaitWeights,
 } from './gaitMath';
 import { CLIPS_META, type CourierClipName } from './models';
-import type { CharacterMotionSnapshot } from './types';
+import type { CharacterMotionSnapshot, MenuClip } from './types';
 
 export { computeEffectiveStride, computeGaitCycleRate, computeGaitWeights, type GaitWeights };
 
@@ -26,7 +26,7 @@ function upperClip(name: string, source: THREE.AnimationClip, bones: Set<string>
   return new THREE.AnimationClip(name, source.duration, tracks);
 }
 
-type State = 'idle' | 'loco' | 'jump' | 'air' | 'slide' | 'slideOut' | 'fall' | 'cheer';
+type State = 'idle' | 'loco' | 'jump' | 'air' | 'slide' | 'slideOut' | 'fall' | 'cheer' | 'menu';
 /** Upper-body one-shots layered over the run (legs keep running). */
 export type OverlayClip = 'toss' | 'stumble';
 
@@ -68,7 +68,7 @@ export class CourierAnimController {
       act.setEffectiveWeight(0);
       this.actions.set(name, act);
     };
-    for (const n of ['idle', 'jog', 'run', 'air'] as const) add(n, false);
+    for (const n of ['idle', 'jog', 'run', 'air', 'walk', 'walk_phone', 'pose_evan', 'pose_navy'] as const) add(n, false);
     for (const n of ['jump_start', 'land', 'slide'] as const) add(n, true);
     for (const n of ['fall', 'cheer'] as const) add(n, true);
     const carrySrc = byName.get('carry_idle');
@@ -120,6 +120,14 @@ export class CourierAnimController {
     this.go('cheer', 'cheer', ANIM.fadeSlow, { reset: true });
   }
 
+  /** Menu scenes (P22): one full-body loop, no run state machine; null = back to idle/run. */
+  playMenu(name: MenuClip | null, fade: number = ANIM.fadeSlow): void {
+    if (name === null) { if (this.state === 'menu') this.go('idle', 'idle', fade); return; }
+    this.dropOverlay();
+    if (this.state === 'menu' && this.cur === this.actions.get(name)) return;
+    this.go('menu', name, fade, { reset: name !== 'walk_phone' && name !== 'walk' });
+  }
+
   /** Crash ended (continue or back to the main screen). */
   standUp(): void {
     if (this.state === 'fall') this.go('idle', 'idle', ANIM.fadeSlow);
@@ -150,8 +158,8 @@ export class CourierAnimController {
     const sliding = Boolean(motion.sliding) && motion.grounded;
     this.stateT += dt;
 
-    if (this.state === 'fall') {
-      // held on the last frame until standUp()
+    if (this.state === 'fall' || this.state === 'menu') {
+      // fall: held on the last frame until standUp(); menu: driven by playMenu()
     } else if (motion.justJumped) {
       this.go('jump', 'jump_start', ANIM.fade, { reset: true, timeScale: ANIM.jumpStartScale });
     } else if (motion.justLanded && !sliding) {
@@ -205,7 +213,7 @@ export class CourierAnimController {
       k = Math.min(1, this.overlayT / ANIM.fadeFast, Math.max(0, (d - this.overlayT) / ANIM.fadeSlow));
       if (this.overlayT >= d) { this.dropOverlay(); k = 0; } else this.overlay.setEffectiveWeight(k * ANIM.overlayWeight);
     }
-    const wantCarry = this.hasParcel && motion.grounded && !sliding && this.state !== 'fall';
+    const wantCarry = this.hasParcel && motion.grounded && !sliding && this.state !== 'fall' && this.state !== 'menu';
     this.wCarry = dampScalar(this.wCarry, wantCarry ? 0.85 : 0, 10, dt);
     this.actions.get('carry_arms')?.setEffectiveWeight(this.wCarry * (1 - k));
     this.mixer.update(dt);

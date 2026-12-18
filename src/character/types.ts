@@ -77,6 +77,12 @@ export interface CharacterRig {
   setGender(gender: CourierGender): void;
   /** One-shot clips (art kit v2): toss/stumble layer over the run, fall holds its last frame, stand ends it. */
   playClip?(name: OneShotClip): void;
+  /** Menu scenes (P22): full-body loop that replaces the run state machine; null hands control back. */
+  setMenuClip?(name: MenuClip | null, fade?: number): void;
+  /** Menu scenes: `eyes_happy` morph target (0..1), eased over 0.25 s. */
+  setHappyEyes?(w: number): void;
+  /** Menu scenes: material brightness (1 = normal), for the courier standing back in the picker. */
+  setDim?(k: number): void;
   getScarfAnchor(outPos: THREE.Vector3, outBackDir: THREE.Vector3): void;
   getMechNozzles?(
     outLeft: THREE.Vector3,
@@ -88,6 +94,8 @@ export interface CharacterRig {
 
 // Shared small types (copied from the legacy game types).
 export type CourierGender = 'female' | 'male';
+/** Full-body loops used only by the 3D menu scenes. */
+export type MenuClip = 'walk_phone' | 'pose_evan' | 'pose_navy' | 'walk' | 'idle';
 export type OneShotClip = 'toss' | 'stumble' | 'fall' | 'cheer' | 'stand';
 export type VehicleKind = 'bike' | 'moto' | 'van';
 export type RoadsideIncidentType = 'creature_stall' | 'pressure_pull' | 'float_rollback';
