@@ -1,21 +1,15 @@
 // Obstacle and pickup spawner for one segment (spec §8, §9, §11). Pure, seeded.
 // z = metres from the segment entry in the travel direction; the commit line is at z = segmentLength.
-import { GRID, OBSTACLE, ORDERS, PICKUPS, SPAWN, SPEED } from '../config/tuning';
+import { GRID, ORDERS, PICKUPS, SPAWN } from '../config/tuning';
+import { CoinSlot, placeCoins } from './coins';
+import { isPassable, reachable, Row } from './obstacles';
+export * from './obstacles';
+import { composeRows } from './patterns/compose';
 import { Edge } from './grid';
 import { hash32, mulberry32 } from './hash';
 import { Lane } from './turns';
 
-export type ObstacleKind = 'manhole' | 'barrier' | 'awning' | 'wires' | 'cart' | 'truck' | 'moto';
-export type HitClass = 'low' | 'overhead' | 'full';
 export type PickupKind = 'shield' | 'flash' | 'slowmo';
-/** Registry: kind -> hitbox class and length along travel. */
-export const OBSTACLES: Record<ObstacleKind, { cls: HitClass; len: number }> = {
-  manhole: { cls: 'low', len: 1.5 }, barrier: { cls: 'low', len: 1 },
-  awning: { cls: 'overhead', len: 1.5 }, wires: { cls: 'overhead', len: 0.5 },
-  cart: { cls: 'full', len: 1.5 }, truck: { cls: 'full', len: OBSTACLE.truckLength },
-  moto: { cls: 'full', len: 1.5 },
-};
-export interface Row { z: number; kind: ObstacleKind; lanes: Lane[]; len: number; moving?: boolean }
 export interface PickupSlot { z: number; lane: Lane; kind: PickupKind }
 export interface SpawnParams {
   seed: number; edge: Edge; direction: 1 | -1; visitCount: number; speed: number;
@@ -27,65 +21,28 @@ export interface SpawnParams {
   deadEnd?: boolean; // cul-de-sac: wall at L - 8, rows stop before it
   activePickups?: readonly PickupKind[];
 }
-export interface SpawnResult { rows: Row[]; pickups: PickupSlot[] }
+export interface SpawnResult { rows: Row[]; pickups: PickupSlot[]; coins: CoinSlot[] }
 
 const LANES: Lane[] = [0, 1, 2];
-/** A lane is passable in a row if free, or the blocker is low (jump) or overhead (slide). */
-export const isPassable = (r: Row, lane: Lane): boolean => !r.lanes.includes(lane) || OBSTACLES[r.kind].cls !== 'full';
-export const passableLanes = (r: Row): Lane[] => LANES.filter((l) => isPassable(r, l));
-export const rowGap = (speed: number): number => Math.max(SPAWN.minGapMeters, SPAWN.minGapSeconds * speed);
-/** Consecutive rows are linked if some passable lane pair is within the lane changes available in the gap. */
-export function reachable(prev: Row, next: Row, speed: number): boolean {
-  const changes = Math.floor((next.z - (prev.z + prev.len)) / speed / SPAWN.laneChangeSeconds);
-  return passableLanes(prev).some((p) => passableLanes(next).some((q) => Math.abs(p - q) <= changes));
-}
 /** Drop lane in travel terms: door on the left of travel = lane 0, right = lane 2. `side` is relative to the edge's first->second. */
 export const dropLaneOf = (side: 'L' | 'R', direction: 1 | -1): Lane => ((side === 'L' ? 1 : -1) * direction > 0 ? 0 : 2);
 export const dropZ = (dropS: number, direction: 1 | -1): number => (direction > 0 ? dropS : GRID.segmentLength - dropS);
 
-const BASE_KINDS: ObstacleKind[] = ['manhole', 'barrier', 'awning', 'wires', 'cart', 'truck'];
 const pickN = <T>(rng: () => number, a: readonly T[]): T => a[Math.floor(rng() * a.length)];
-
-function makeRow(rng: () => number, z: number, p: SpawnParams, prev: Row | undefined): Row {
-  const tier = p.orderIndex;
-  const kinds = tier + 1 >= SPEED.motoFromOrder ? [...BASE_KINDS, 'moto' as const] : BASE_KINDS;
-  let kind = pickN(rng, kinds);
-  if (tier + 1 >= SPEED.comboFromOrder && z >= 45 && prev && rng() < 0.6) { // jump/slide combo near the commit line
-    const want = OBSTACLES[prev.kind].cls === 'low' ? ['awning', 'wires'] : ['manhole', 'barrier'];
-    if (OBSTACLES[prev.kind].cls !== 'full') kind = pickN(rng, want) as ObstacleKind;
-  }
-  const two = tier + 1 >= SPEED.twoLaneFromOrder && z >= 40 && OBSTACLES[kind].cls !== 'full' && rng() < 0.4;
-  const first = pickN(rng, LANES);
-  const lanes: Lane[] = [first];
-  if (two) lanes.push(pickN(rng, LANES.filter((l) => l !== first)));
-  return { z, kind, lanes: lanes.sort() as Lane[], len: OBSTACLES[kind].len, moving: kind === 'moto' || undefined };
-}
+/** Obstacle-free metres before the commit line: the turn window (v2 §3). */
+export const turnWindow = (speed: number): number => Math.max(SPAWN.turnWindowMin, speed * SPAWN.turnWindowSeconds);
 
 export function spawnSegment(p: SpawnParams): SpawnResult {
   const rng = mulberry32(hash32(p.seed, 5, p.edge.i, p.edge.j, p.edge.v, p.direction, p.visitCount));
-  const zMax = GRID.segmentLength - SPAWN.emptyBeforeCommit - (p.deadEnd ? GRID.culDeSacWallFromEnd : 0);
+  const zMax = GRID.segmentLength - turnWindow(p.speed) - (p.deadEnd ? GRID.culDeSacWallFromEnd : 0);
   const dz = p.dropS === undefined ? null : dropZ(p.dropS, p.direction);
-  const gap = rowGap(p.speed);
-  const rows: Row[] = [];
-  let cursor = Math.max(SPAWN.emptyAfterTurn, p.startZ ?? 0);
-  let first = true;
-  const R = ORDERS.dropClearRadius;
-  for (let guard = 0; guard < 60; guard++) {
-    let z = cursor + rng() * (first ? 10 : 8);
-    const prev = rows[rows.length - 1];
-    const row = makeRow(rng, z, p, prev);
-    if (row.kind === 'moto' && prev) z = row.z = Math.max(z, prev.z + prev.len + OBSTACLE.motoClear);
-    if (row.z + row.len > zMax) { if (row.kind === 'moto' || row.z > zMax) break; cursor += 3; continue; }
-    if (dz !== null && row.z < dz + R && row.z + row.len > dz - R && (p.dropLane === undefined || row.lanes.includes(p.dropLane))) { cursor = Math.max(cursor, dz + R + 0.01); continue; }
-    if (prev && !reachable(prev, row, p.speed)) { cursor += 4; continue; }
-    rows.push(row);
-    first = false;
-    cursor = row.z + row.len + gap;
-    if (row.kind === 'moto') cursor = Math.max(cursor, row.z + row.len + OBSTACLE.motoClear); // edge to edge, both sides
-  }
+  const start = Math.max(SPAWN.emptyAfterTurn, p.startZ ?? 0);
+  const rows = composeRows({ speed: p.speed, orderIndex: p.orderIndex, start, zMax, dropZ: dz, dropLane: p.dropLane }, rng);
   fixRouteLane(rows, p, rng, dz);
   if (dz !== null && p.dropLane !== undefined) fixDropLane(rows, p, dz, rng);
-  return { rows, pickups: placePickups(rng, rows, p, zMax, dz) };
+  const pickups = placePickups(rng, rows, p, zMax, dz);
+  const coins = placeCoins(rows, { speed: p.speed, routeLane: p.deadEnd ? null : p.routeLane, start, end: GRID.segmentLength - 6 });
+  return { rows, pickups, coins };
 }
 
 /** The last row must keep the route lane passable: move a blocker off it, else drop the row. */
@@ -107,7 +64,7 @@ function fixDropLane(rows: Row[], p: SpawnParams, dz: number, rng: () => number)
   const idx = rows.reduce((b, r, k) => (r.z + r.len <= dz - ORDERS.dropClearRadius ? k : b), -1);
   if (idx < 0 || isPassable(rows[idx], p.dropLane!)) return;
   const prev = rows[idx - 1], next = rows[idx + 1];
-  const moved: Row = { ...rows[idx], lanes: [pickN(rng, LANES.filter((l) => l !== p.dropLane))] };
+  const moved: Row = { ...rows[idx], lanes: [pickN(rng, LANES.filter((l) => l !== p.dropLane && !(idx === rows.length - 1 && !p.deadEnd && l === p.routeLane)))] };
   if (rows[idx].lanes.length === 1 && (!prev || reachable(prev, moved, p.speed)) && (!next || reachable(moved, next, p.speed))) rows[idx] = moved;
   else rows.splice(idx, 1);
 }

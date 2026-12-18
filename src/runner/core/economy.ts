@@ -1,5 +1,5 @@
 // Tip, payout, graze and continue rules (spec §7, §8, §12). Pure.
-import { COLLISION, CONTINUE, ORDERS } from '../config/tuning';
+import { COINS, COLLISION, CONTINUE, ORDERS } from '../config/tuning';
 
 export type OrderKind = 'standard' | 'hard';
 export type Trait = 'standard' | 'hot' | 'fragile';
@@ -38,3 +38,6 @@ export function applyContinue(m: RunMoney): RunMoney | null {
 }
 /** Chain after a delivery (cap is applied by chainMultiplier). */
 export const nextChain = (chain: number): number => chain + 1;
+
+/** Tip coins: cash banked straight away, not tied to the order tip (spec v2 §8). */
+export const coinCash = (n: number): number => n * COINS.value;

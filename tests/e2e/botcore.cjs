@@ -1,6 +1,6 @@
 // Scripted courier bot (classic script: loaded by node via require, and injected into the page as-is).
 // botStep(sim, K) steers by sim.seg.guide (core/router) and dodges by reading sim.seg.rows. No allocation limits here.
-// K = { entry, pitch, cls: {kind: 'low'|'overhead'|'full'}, motoSpeed, exitsOf(sim) -> {left, straight, right} }
+// K = { entry, pitch, cls: {kind: 'low'|'overhead'|'full'}, motoSpeed, exitsOf(sim) -> {left, straight, right}, dropAhead?(sim) -> {lane, z} | null }
 function botStep(sim, K) {
   if (sim.phase !== 'run' || sim.idle) return;
   const seg = sim.seg, z = sim.d - K.entry, v = sim.speed;
@@ -21,8 +21,9 @@ function botStep(sim, K) {
       }
     }
   }
-  // U-turn when the destination is behind us (once per segment, only with charges)
-  if (seg.guide.move === 'back' && sim.charges > 0 && sim.turn === 'pending' && sim.pivotT <= 0 && sim.d > K.entry + 12 && sim.d < K.entry + 40) {
+  const drop = K.dropAhead ? K.dropAhead(sim) : null; // { lane, z } of an undelivered drop on this street
+  // U-turn when the destination is behind us (once per segment, only with charges); never past an undelivered drop
+  if (seg.guide.move === 'back' && !(drop && drop.z > z - 5) && sim.charges > 0 && sim.turn === 'pending' && sim.pivotT <= 0 && sim.d > K.entry + 12 && sim.d < K.entry + 40) {
     sim.input('uturn');
     return;
   }
@@ -37,6 +38,7 @@ function botStep(sim, K) {
       want = e.straight ? 1 : e.left ? 0 : 2;
     }
   }
+  if (drop && sim.turn === 'pending' && drop.z - z < 28 && drop.z - z > -3) want = drop.lane;
   if (blocked[want]) {
     const order = want === 1 ? [0, 2] : want === 0 ? [1, 2] : [1, 0];
     const alt = order.find((l) => !blocked[l]);

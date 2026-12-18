@@ -6,6 +6,7 @@ import type { PickupKind } from '../core/spawner';
 import { distanceBlocks } from '../core/router';
 import { checkDrop, checkPickups } from '../systems/events';
 import { Powerups } from '../systems/powerups';
+import { collectCoins } from '../core/coins';
 import { checkCollision, culDeSacWallZ, hitsWall, PlayerBody, resolveGraze } from '../core/collision';
 import { speedAt } from '../core/speed';
 import { Lane } from '../core/turns';
@@ -47,6 +48,7 @@ export class RunSim {
   onDeliver: (() => void) | null = null;
   onPickup: ((k: PickupKind) => void) | null = null;
   onShield: (() => void) | null = null;
+  onCoin: ((n: number) => void) | null = null;
   onGraze: (() => void) | null = null;
   // Outputs, world space
   x = 0; z = 0; yaw = 0; travelYaw = 0; yawRate = 0; lat = 0;
@@ -195,6 +197,8 @@ export class RunSim {
     this.place();
     checkDrop(this);
     checkPickups(this);
+    const got = collectCoins(this.seg.coins, this.d - ENTRY_D, this.lat);
+    if (got) this.onCoin?.(got);
   }
 
   /** Flash: drift to the route lane before the junction (spec §11). */

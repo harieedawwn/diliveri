@@ -10,3 +10,4 @@
 - P13 PARTIAL (2026-12-17): shared look shader patch (bend/fog/rim), sky dome, glow cards, lighting, hFov camera; taste pass + e2e + deploy remain.
 - P13 DONE (2026-12-17): look pass finished (rim fix, sheets, e2e 11 pass); bot test 29/40 failing on baseline noted.
 - 2026-12-18 P15: turn card, heading-up minimap (hold to enlarge, 0.65x time, multi-touch safe), minimap position setting, free courier picker; save v2.
+- P14 · city variety (sealed junction runs, mix test), 35-pattern library + composer, forgiving hitboxes, wires->gate, tip coins (+1 cash, instanced discs)

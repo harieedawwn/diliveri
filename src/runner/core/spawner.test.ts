@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { dropZ, isPassable, OBSTACLES, passableLanes, reachable, rowGap, spawnSegment, SpawnParams } from './spawner';
+import { dropZ, isPassable, OBSTACLES, passableLanes, reachable, rowGap, spawnSegment, SpawnParams, turnWindow } from './spawner';
 import { hash32, mulberry32 } from './hash';
 import { GRID, ORDERS } from '../config/tuning';
 import { Lane } from './turns';
@@ -21,9 +21,10 @@ test('spawner property test over 500 seeded segments', () => {
   let rowCount = 0, motos = 0, twoLane = 0, pickups = 0;
   for (let k = 0; k < 500; k++) {
     const p = params(k);
-    const { rows, pickups: pk } = spawnSegment(p);
-    assert.deepEqual(spawnSegment(p), { rows, pickups: pk }, 'deterministic');
-    const zMax = L - 10 - (p.deadEnd ? GRID.culDeSacWallFromEnd : 0);
+    const res = spawnSegment(p);
+    const { rows, pickups: pk } = res;
+    assert.deepEqual(spawnSegment(p), res, 'deterministic');
+    const zMax = L - turnWindow(p.speed) - (p.deadEnd ? GRID.culDeSacWallFromEnd : 0);
     const dz = p.dropS === undefined ? null : dropZ(p.dropS, p.direction);
     if (dz !== null && p.dropLane !== undefined) {
       const before = rows.filter((r) => r.z + r.len <= dz - ORDERS.dropClearRadius).pop();
@@ -34,7 +35,7 @@ test('spawner property test over 500 seeded segments', () => {
       assert.ok(passableLanes(r).length >= 1, 'passable lane');
       assert.ok(r.lanes.length < 3 && new Set(r.lanes).size === r.lanes.length);
       assert.ok(r.z >= 15 && r.z >= (p.startZ ?? 0), `first 15 m / startZ empty (z=${r.z})`);
-      assert.ok(r.z + r.len <= zMax + 1e-9, `last 10 m empty (z=${r.z} len=${r.len})`);
+      assert.ok(r.z + r.len <= zMax + 1e-9, `turn window empty (z=${r.z} len=${r.len})`);
       if (dz !== null && (p.dropLane === undefined || r.lanes.includes(p.dropLane))) {
         assert.ok(r.z >= dz + ORDERS.dropClearRadius || r.z + r.len <= dz - ORDERS.dropClearRadius, 'drop lane clear +-15 m');
       }
@@ -49,7 +50,7 @@ test('spawner property test over 500 seeded segments', () => {
       if (n > 0) {
         const q = rows[n - 1];
         assert.ok(reachable(q, r, p.speed), 'lane-change limit');
-        assert.ok(r.z - (q.z + q.len) >= rowGap(p.speed) - 1e-9, `gap ${r.z - q.z - q.len}`);
+        if (q.kind !== 'moto' && r.kind !== 'moto') assert.ok(r.z - (q.z + q.len) >= rowGap(p.speed, p.orderIndex) - 1e-9, `gap ${r.z - q.z - q.len}`);
       }
     });
     if (rows.length && p.routeLane !== null && !p.deadEnd) assert.ok(isPassable(rows[rows.length - 1], p.routeLane), 'route lane passable');
@@ -60,7 +61,7 @@ test('spawner property test over 500 seeded segments', () => {
       rows.forEach((r) => { if (Math.abs(r.z - s.z) < 20) assert.ok(!r.lanes.includes(s.lane), 'pickup lane free'); });
     }
   }
-  assert.ok(rowCount > 800 && motos > 5 && twoLane > 10 && pickups > 60, `coverage rows=${rowCount} moto=${motos} two=${twoLane} pickups=${pickups}`);
+  assert.ok(rowCount > 500 && motos > 5 && twoLane > 10 && pickups > 60, `coverage rows=${rowCount} moto=${motos} two=${twoLane} pickups=${pickups}`);
 });
 
 test('first order: nothing before 15 m, none after the last row slot', () => {

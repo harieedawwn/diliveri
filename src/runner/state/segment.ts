@@ -15,10 +15,11 @@ export const headingYaw = (h: Heading): number => Math.atan2(FWD[h].x, FWD[h].z)
 
 export interface SimRow { z: number; kind: ObstacleKind; lanes: Lane[]; len: number; moving: boolean }
 export interface SimPickup { z: number; lane: Lane; kind: PickupKind; taken: boolean }
+export interface SimCoin { z: number; lane: number; taken: boolean }
 export interface Guide { move: Move | null; lane: Lane | null; plain: boolean }
 export interface Seg {
   from: Node; heading: Heading; far: Node; edge: Edge; key: string; dir: 1 | -1;
-  rows: SimRow[]; pickups: SimPickup[]; deadEnd: boolean; guide: Guide; blocks: number;
+  rows: SimRow[]; pickups: SimPickup[]; coins: SimCoin[]; deadEnd: boolean; guide: Guide; blocks: number;
 }
 
 const LANE_FOR: Record<Exclude<Move, 'back'>, Lane> = { left: 0, straight: 1, right: 2 };
@@ -58,6 +59,7 @@ export function makeSeg(from: Node, heading: Heading, o: SegOpts): Seg {
   o.visits.set(vk, visitCount + 1);
   const rows: SimRow[] = [];
   const pickups: SimPickup[] = [];
+  const coins: SimCoin[] = [];
   if (!o.noRows) {
     const res = spawnSegment({
       seed: o.seed, edge, direction: dir, visitCount, speed: o.speed, routeLane: guide.lane,
@@ -65,10 +67,11 @@ export function makeSeg(from: Node, heading: Heading, o: SegOpts): Seg {
       dropS: o.drop && o.drop.key === key ? o.drop.dropS : undefined,
       dropLane: o.drop && o.drop.key === key ? dropLaneOf(o.drop.side, dir) : undefined, activePickups: o.active,
     });
+    for (const c of res.coins) coins.push({ z: c.z, lane: c.lane, taken: false });
     for (const p of res.pickups) pickups.push({ ...p, taken: false });
     for (const r of res.rows) rows.push({ z: r.z, kind: r.kind, lanes: r.lanes, len: r.len, moving: !!r.moving });
   }
-  return { from, heading, far, edge, key, dir, rows, pickups, deadEnd, guide, blocks: blocksTo(o.seed, far, o.dest, o.edge ?? null) };
+  return { from, heading, far, edge, key, dir, rows, pickups, coins, deadEnd, guide, blocks: blocksTo(o.seed, far, o.dest, o.edge ?? null) };
 }
 
 /** Result at the commit line for the lane the courier is in. */

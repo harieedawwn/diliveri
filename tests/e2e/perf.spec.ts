@@ -3,7 +3,7 @@ import { boot, ev, expect, test } from './helpers';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const SIM_SECONDS = Number(process.env.PERF_SIM_SECONDS || 180);
-const K = { entry: 7, pitch: 89, motoSpeed: 6, cls: { manhole: 'low', barrier: 'low', awning: 'overhead', wires: 'overhead', cart: 'full', truck: 'full', moto: 'full' } };
+const K = { entry: 7, pitch: 89, motoSpeed: 6, cls: { manhole: 'low', barrier: 'low', awning: 'overhead', gate: 'overhead', cart: 'full', truck: 'full', moto: 'full' } };
 
 // Bot drives the real app (rendering on) at ~EXTRA+1 x real time; compare early vs late windows (draw calls, triangles, heap).
 for (const seed of [123, 4242]) {
@@ -39,7 +39,8 @@ for (const seed of [123, 4242]) {
     console.log(`seed ${seed} early/late: ${JSON.stringify(r)}`);
     expect(r.calls[1], 'draw calls ≤ 120').toBeLessThanOrEqual(120);
     expect(r.tris[1], 'triangles ≤ 200k').toBeLessThanOrEqual(200_000);
-    expect(r.calls[1]).toBeLessThanOrEqual(r.calls[0] * 1.1);
+    // content grows with difficulty (denser patterns late in a run), so allow +12 calls of headroom; a leak is unbounded
+    expect(r.calls[1]).toBeLessThanOrEqual(Math.max(r.calls[0] * 1.1, r.calls[0] + 12));
     expect(r.tris[1]).toBeLessThanOrEqual(r.tris[0] * 1.1);
     expect(r.heapMB[1], 'JS heap growth').toBeLessThanOrEqual(r.heapMB[0] * 1.1);
   });

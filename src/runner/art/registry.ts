@@ -26,7 +26,7 @@ import { mesh } from './geo';
 
 export type StreetKind = 'road' | 'frontage' | 'junction' | 'closedEnd' | 'deadEndWall' | 'deadEndSign';
 export type GuideKind = 'roadArrow' | 'sign' | 'signArrow';
-export type ArtKind = StreetKind | ObstacleKind | 'awning2L' | 'wires2L' | PickupKind | GuideKind | 'hitbox' | 'dropPoint';
+export type ArtKind = StreetKind | ObstacleKind | 'awning2L' | 'gate2L' | PickupKind | GuideKind | 'hitbox' | 'dropPoint';
 
 export interface ArtEntry {
   /** Number of visual variants; the scene passes variant ∈ [0, variants). */

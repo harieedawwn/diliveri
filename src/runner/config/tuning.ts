@@ -72,10 +72,14 @@ export const OBSTACLE = {
 } as const;
 
 export const SPAWN = {
-  minGapSeconds: 0.9, // time between rows at current speed
-  minGapMeters: 12,
+  minGapSeconds: 0.7, // reaction time between rows at current speed (v2 §8)
+  minGapSecondsLate: 0.55, // ... from the 4th order
+  lateGapFromIndex: 3, // order index (0-based) where minGapSecondsLate starts
+  minGapMeters: 8,
+  turnWindowMin: 18, // v2 §3: obstacle-free metres before the commit line = max(this, speed x turnWindowSeconds)
+  turnWindowSeconds: 1.1,
   emptyAfterTurn: 15, // empty metres after entering a segment
-  emptyBeforeCommit: 10, // empty metres before the commit line
+  emptyBeforeCommit: 10, // legacy minimum, superseded by the turn window (still read by the e2e bot)
   laneChangeSeconds: 0.3, // one lane change per this
   uTurnRespawnAhead: 20, // after a U-turn respawn rows from this far ahead
   firstSecondsClear: 2.0, // run start / continue: no obstacles
@@ -83,6 +87,10 @@ export const SPAWN = {
 
 /** §8 Collision */
 export const COLLISION = {
+  hitWidthScale: 0.8, // v2 §8: courier collider is 80 % of its width ...
+  hitShiftBack: 0.3, // ... and sits this much further back (m)
+  lowTrim: 0.1, // low obstacles are 10 cm shorter for collision
+  overheadExtra: 0.1, // overhead clearance +10 cm
   grazeTipLoss: 15, // tip lost on a side graze
   fragileGrazeTipLoss: 40, // Dễ vỡ: tip lost on a side graze
   grazeCrashWindow: 1.5, // second graze within this = crash (s)
@@ -197,4 +205,17 @@ export const LOOK = {
   sunPos: [-28, 22, 16] as readonly [number, number, number],
   exposure: 1.05,
   glowMax: 64, // glow cards in the single InstancedMesh
+} as const;
+
+/** P14 tip coins (`xu tip`, spec v2 §8). */
+export const COINS = {
+  value: 1, // cash per coin
+  spacing: 3.5, // m between coins along a line
+  hitMargin: 1.2, // m: never closer than this (along z) to an obstacle in its lane
+  magnet: 1.0, // m: lateral pull radius
+  radiusZ: 1.2, // m along the street: touch window
+  maxLive: 96, // instances in WorldView's coin mesh
+  drawAhead: 85, // m: coins further than this ahead are not drawn
+  drawBehind: 8,
+  spin: 3, // rad/s
 } as const;

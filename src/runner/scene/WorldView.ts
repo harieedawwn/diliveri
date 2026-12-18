@@ -1,13 +1,14 @@
 // Three.js side of the world: pooled street pieces, obstacles and route guides, synced from RunSim.
 // sync() allocates only when sim.version changes (segment entered, turn committed, U-turn).
 import * as THREE from 'three';
-import { GRID, OBSTACLE, ORDERS, PLAYER, ROUTE } from '../config/tuning';
+import { COINS, GRID, OBSTACLE, ORDERS, PLAYER, ROUTE } from '../config/tuning';
 import { edgeKey, left, right } from '../core/grid';
 import { dropLaneOf, dropZ, OBSTACLES } from '../core/spawner';
 import type { RunSim } from '../state/RunSim';
 import { headingYaw, HALF_W, Seg, SimPickup, SimRow } from '../state/segment';
 import type { ArtKind } from '../art/registry';
 import { ArtPool } from './ArtPool';
+import { makeCoinMesh } from '../art/props';
 import { GlowCards } from '../art/shaders/glowCards';
 import { streetPoint, visiblePieces } from './layout';
 
@@ -42,6 +43,12 @@ export class WorldView {
   private playerHit: THREE.Object3D | null = null;
   private version = -1;
   private tmp = { x: 0, z: 0, yaw: 0 };
+  private coins = makeCoinMesh(COINS.maxLive);
+  private coinM = new THREE.Matrix4();
+  private coinQ = new THREE.Quaternion();
+  private coinP = new THREE.Vector3();
+  private coinS = new THREE.Vector3(1, 1, 1);
+  private coinAxis = new THREE.Vector3(0, 1, 0);
   private glow = new GlowCards();
   private lanterns: number[] = []; // flat x,y,z of lantern glow cards of the visible road pieces
 
@@ -51,6 +58,7 @@ export class WorldView {
     for (const m of this.markers) { m.visible = false; this.group.add(m); }
     this.parcel.visible = false; this.group.add(this.parcel);
     this.group.add(this.glow.mesh);
+    this.group.add(this.coins);
   }
   private add(o: THREE.Object3D): THREE.Object3D { if (!o.parent) this.group.add(o); return o; }
 
@@ -65,6 +73,7 @@ export class WorldView {
       o.position.y = PICK_Y + 0.14 * Math.sin(sim.time * 3 + k); o.rotation.y += 0.03;
     }
     this.drawGlow(sim);
+    this.drawCoins(sim);
     if (this.playerHit) {
       const h = sim.sliding ? PLAYER.slideHeight : PLAYER.standHeight;
       this.playerHit.position.set(sim.x, sim.y, sim.z);
@@ -117,7 +126,7 @@ export class WorldView {
     for (const seg of sim.next ? [sim.seg, sim.next] : [sim.seg]) {
       for (const row of seg.rows) for (let n = 0; n < row.lanes.length; n++) {
         const lane = row.lanes[n];
-        const wide = (row.kind === 'awning' || row.kind === 'wires') && row.lanes.length === 2 && row.lanes[1] - row.lanes[0] === 1;
+        const wide = (row.kind === 'awning' || row.kind === 'gate') && row.lanes.length === 2 && row.lanes[1] - row.lanes[0] === 1;
         if (wide && n === 1) { // the 2-lane model of the first lane covers this one; keep only the debug hitbox
           if (this.debug) this.obstacles.push(this.placeRow({ obj: null, hit: this.add(this.pool.acquire('hitbox')), row, seg, x: (lane - 1) * GRID.laneWidth, hx: (lane - 1) * GRID.laneWidth }));
           continue;
@@ -157,6 +166,27 @@ export class WorldView {
       streetPoint(seg, z, (lane - 1) * (HALF_W - 0.2), this.tmp);
       door.position.set(this.tmp.x, 1.2, this.tmp.z); door.rotation.set(0, this.tmp.yaw, 0); door.visible = true;
     }
+  }
+
+  /** Coins: one InstancedMesh; only coins within view are written (matrices only, no allocation). */
+  private drawCoins(sim: RunSim): void {
+    let n = 0;
+    const segs = sim.next ? [sim.seg, sim.next] : [sim.seg];
+    for (let s = 0; s < segs.length && n < COINS.maxLive; s++) {
+      const seg = segs[s], here = seg === sim.seg, cs = seg.coins;
+      for (let k = 0; k < cs.length && n < COINS.maxLive; k++) {
+        const c = cs[k];
+        if (c.taken) continue;
+        const rel = here ? c.z - (sim.d - HALF_W) : c.z + GRID.pitch - sim.d;
+        if (rel < -COINS.drawBehind || rel > COINS.drawAhead) continue;
+        streetPoint(seg, c.z, (c.lane - 1) * GRID.laneWidth, this.tmp);
+        this.coinQ.setFromAxisAngle(this.coinAxis, this.tmp.yaw + sim.time * COINS.spin + k);
+        this.coinP.set(this.tmp.x, 1.0, this.tmp.z);
+        this.coins.setMatrixAt(n++, this.coinM.compose(this.coinP, this.coinQ, this.coinS));
+      }
+    }
+    this.coins.count = n;
+    this.coins.instanceMatrix.needsUpdate = true;
   }
 
   /** Parcel arc from the courier to the door, once per delivery (per frame; no allocation). */

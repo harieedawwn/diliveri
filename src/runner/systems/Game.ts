@@ -1,7 +1,7 @@
 // Delivery loop and meta rules (spec §2, §7, §11–§14): orders, tip, chain, payout, crash/continue, shop, save.
 // Pure TS (no React/three): the UI reads `view()`; RunSim reports events through callbacks.
 import { CONTINUE, PICKUPS } from '../config/tuning';
-import { applyContinue, applyGraze, chainMultiplier, drainTip, nextChain, OrderKind, payout } from '../core/economy';
+import { applyContinue, applyGraze, chainMultiplier, coinCash, drainTip, nextChain, OrderKind, payout } from '../core/economy';
 import { Heading, Node } from '../core/grid';
 import { createOrder, createTickets, difficultyTier, Order } from '../core/orders';
 import { freshSave, loadSave, MinimapPos, Save, writeSave } from '../core/save';
@@ -33,6 +33,7 @@ export class Game {
     sim.onDeliver = () => this.delivered();
     sim.onGraze = () => this.grazed();
     sim.onPickup = () => this.sfx('pickup');
+    sim.onCoin = (n) => this.coined(n);
     this.toMain();
   }
 
@@ -89,6 +90,13 @@ export class Game {
     const r = this.run;
     if (!r || this.screen !== 'run') return;
     r.tip = drainTip(r.tip, r.order.kind, r.order.trait, dt, this.sim.power.slowT > 0);
+  }
+  private coined(n: number): void {
+    const r = this.run;
+    if (!r) return;
+    const c = coinCash(n);
+    this.save.cash += c; r.runCash += c;
+    this.sfx('pickup');
   }
   private grazed(): void {
     const r = this.run;

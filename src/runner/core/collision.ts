@@ -1,6 +1,6 @@
 // Player vs obstacle boxes (spec §8). Pure.
 import { COLLISION, GRID, OBSTACLE, PLAYER } from '../config/tuning';
-import { OBSTACLES, Row } from './spawner';
+import { OBSTACLES, Row } from './obstacles';
 
 export type CollisionResult = 'none' | 'graze' | 'crash';
 export interface PlayerBody {
@@ -18,8 +18,8 @@ export const lateralX = (b: PlayerBody): number => ((b.laneFrom + (b.laneTo - b.
 export function lethal(kind: Row['kind'], y: number, sliding: boolean): boolean {
   const cls = OBSTACLES[kind].cls;
   if (cls === 'full') return true;
-  if (cls === 'low') return y < (OBSTACLE.lowTop[kind] ?? 1.0);
-  return y + (sliding ? PLAYER.slideHeight : PLAYER.standHeight) > OBSTACLE.overheadBottom;
+  if (cls === 'low') return y < (OBSTACLE.lowTop[kind] ?? 1.0) - COLLISION.lowTrim;
+  return y + (sliding ? PLAYER.slideHeight : PLAYER.standHeight) > OBSTACLE.overheadBottom + COLLISION.overheadExtra;
 }
 
 /**
@@ -30,10 +30,11 @@ export function checkCollision(b: PlayerBody, rows: readonly Row[]): CollisionRe
   const x = lateralX(b);
   let worst: CollisionResult = 'none';
   for (const r of rows) {
-    if (b.z + PLAYER.halfDepth < r.z || b.z - PLAYER.halfDepth > r.z + r.len) continue;
+    const zc = b.z - COLLISION.hitShiftBack; // collider sits back from the courier's nose
+    if (zc + PLAYER.halfDepth < r.z || zc - PLAYER.halfDepth > r.z + r.len) continue;
     if (!lethal(r.kind, b.y, b.sliding)) continue;
     for (const lane of r.lanes) {
-      if (Math.abs(x - (lane - 1) * GRID.laneWidth) >= OBSTACLE.halfWidth + PLAYER.halfWidth) continue;
+      if (Math.abs(x - (lane - 1) * GRID.laneWidth) >= OBSTACLE.halfWidth + PLAYER.halfWidth * COLLISION.hitWidthScale) continue;
       const moving = b.laneFrom !== b.laneTo && b.t > 0 && b.t < 1;
       const res: CollisionResult = moving && lane !== b.laneFrom ? 'graze' : 'crash';
       if (rank[res] > rank[worst]) worst = res;

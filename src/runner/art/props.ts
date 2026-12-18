@@ -2,12 +2,14 @@
 // centred on its footprint, so it is shifted by len/2. `moto` faces -Z (toward the courier).
 import * as THREE from 'three';
 import { OBSTACLES, type ObstacleKind } from '../core/spawner';
+import { glowMat, paint } from './geo';
 import { kitObject } from './kit';
 import type { ArtEntry } from './registry';
 
-const MODEL: Record<ObstacleKind | 'awning2L' | 'wires2L', string> = {
-  manhole: 'OBS_MANHOLE', barrier: 'OBS_BARRIER', awning: 'OBS_AWNING', wires: 'OBS_WIRES', cart: 'OBS_CART',
-  truck: 'OBS_TRUCK', moto: 'OBS_MOTO', awning2L: 'OBS_AWNING_2L', wires2L: 'OBS_WIRES_2L',
+// P14: gate is a placeholder on the awning meshes until art v2 brings its own model.
+const MODEL: Record<ObstacleKind | 'awning2L' | 'gate2L', string> = {
+  manhole: 'OBS_MANHOLE', barrier: 'OBS_BARRIER', awning: 'OBS_AWNING', gate: 'OBS_AWNING', cart: 'OBS_CART',
+  truck: 'OBS_TRUCK', moto: 'OBS_MOTO', awning2L: 'OBS_AWNING_2L', gate2L: 'OBS_AWNING_2L',
 };
 const LEN = (k: keyof typeof MODEL): number => OBSTACLES[k.replace('2L', '') as ObstacleKind].len;
 
@@ -23,3 +25,12 @@ export const OBSTACLE_ART = Object.fromEntries(
     },
   } satisfies ArtEntry]),
 ) as unknown as Record<keyof typeof MODEL, ArtEntry>;
+
+/** Tip coin placeholder (art v2 brings a model): one InstancedMesh of gold discs, matrices written by WorldView. */
+export function makeCoinMesh(max: number): THREE.InstancedMesh {
+  const geo = paint(new THREE.CylinderGeometry(0.32, 0.32, 0.07, 14).rotateX(Math.PI / 2), 0xf2c230);
+  const m = new THREE.InstancedMesh(geo, glowMat, max);
+  m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  m.frustumCulled = false; m.count = 0;
+  return m;
+}

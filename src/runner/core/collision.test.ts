@@ -19,8 +19,8 @@ test('low: jump clears barrier at 1.0 m, manhole at 0.3 m', () => {
 });
 test('overhead: slide clears, standing crashes, jumping crashes', () => {
   assert.equal(checkCollision(body(), [row('awning', [1])]), 'crash');
-  assert.equal(checkCollision(body({ sliding: true }), [row('wires', [1])]), 'none');
-  assert.equal(checkCollision(body({ y: 1.0 }), [row('wires', [1])]), 'crash');
+  assert.equal(checkCollision(body({ sliding: true }), [row('gate', [1])]), 'none');
+  assert.equal(checkCollision(body({ y: 1.0 }), [row('gate', [1])]), 'crash');
   assert.ok(lethal('awning', 0, false) && !lethal('awning', 0, true));
 });
 test('lane change into an occupied slot = graze; leaving an occupied lane = crash', () => {

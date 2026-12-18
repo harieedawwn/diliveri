@@ -2,7 +2,7 @@
 import { createRequire } from 'node:module';
 import { GRID, OBSTACLE, ORDERS, SPAWN, UTURN } from '../../src/runner/config/tuning';
 import { edgeEnds, edgeState, exits } from '../../src/runner/core/grid';
-import { dropLaneOf, OBSTACLES, passableLanes, reachable, Row } from '../../src/runner/core/spawner';
+import { dropLaneOf, dropZ, OBSTACLES, passableLanes, reachable, Row } from '../../src/runner/core/spawner';
 import { RunSim } from '../../src/runner/state/RunSim';
 import { HALF_W, P, Seg } from '../../src/runner/state/segment';
 import { Game } from '../../src/runner/systems/Game';
@@ -11,6 +11,11 @@ const { botStep } = createRequire(import.meta.url)('./botcore.cjs') as { botStep
 export const BOT_K = {
   entry: HALF_W, pitch: P, motoSpeed: OBSTACLE.motoSpeed,
   exitsOf: (sim: RunSim) => exits(sim.seed, sim.seg.far, sim.seg.heading),
+  dropAhead: (sim: RunSim) => {
+    const o = sim.order;
+    if (!o || sim.dropDone || `${o.edge.i},${o.edge.j},${o.edge.v}` !== sim.seg.key) return null;
+    return { lane: dropLaneOf(o.side, sim.seg.dir), z: dropZ(o.dropS, sim.seg.dir) };
+  },
   cls: Object.fromEntries(Object.entries(OBSTACLES).map(([k, v]) => [k, v.cls])),
 };
 export const memStorage = () => { const m = new Map<string, string>(); return { m, getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) }; };
