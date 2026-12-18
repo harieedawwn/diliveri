@@ -114,7 +114,7 @@ test('Dễ vỡ graze costs 40 tip and the intact bonus; plain graze costs 15', 
   assert.equal(game.run!.intact, false);
 });
 
-test('shop: upgrade prices 250/600/1200, second courier 500, cash and save follow', () => {
+test('shop: upgrade prices 250/600/1200, cash and save follow', () => {
   const { game, store } = make();
   game.save.cash = 3000;
   assert.ok(game.buyUpgrade('shield'));
@@ -122,10 +122,12 @@ test('shop: upgrade prices 250/600/1200, second courier 500, cash and save follo
   assert.ok(game.buyUpgrade('shield') && game.buyUpgrade('shield'));
   assert.equal(game.buyUpgrade('shield'), false); // max tier
   assert.equal(game.sim.power.duration('shield'), PICKUPS.shield.seconds[3]);
-  assert.ok(game.buyCourier('male'));
+  game.selectCourier('male'); // both couriers are free (v2)
   assert.equal(game.save.couriers.selected, 'male');
-  assert.equal(game.buyCourier('male'), false);
+  game.setMinimapPos('bl');
   assert.match(store.getItem('diliveri.runner.v1')!, /"male"/);
   const again = new Game(new RunSim(1), store);
   assert.equal(again.save.upgrades.shield, 3);
+  assert.equal(again.save.settings.minimap, 'bl');
+  assert.equal(again.save.couriers.selected, 'male');
 });

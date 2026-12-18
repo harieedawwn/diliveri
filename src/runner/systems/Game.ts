@@ -1,10 +1,10 @@
 // Delivery loop and meta rules (spec §2, §7, §11–§14): orders, tip, chain, payout, crash/continue, shop, save.
 // Pure TS (no React/three): the UI reads `view()`; RunSim reports events through callbacks.
-import { CONTINUE, PICKUPS, SHOP } from '../config/tuning';
+import { CONTINUE, PICKUPS } from '../config/tuning';
 import { applyContinue, applyGraze, chainMultiplier, drainTip, nextChain, OrderKind, payout } from '../core/economy';
 import { Heading, Node } from '../core/grid';
 import { createOrder, createTickets, difficultyTier, Order } from '../core/orders';
-import { freshSave, loadSave, Save, writeSave } from '../core/save';
+import { freshSave, loadSave, MinimapPos, Save, writeSave } from '../core/save';
 import type { CrashReason, RunSim } from '../state/RunSim';
 import type { GameView, HudSnapshot, PendingView } from '../state/store';
 
@@ -20,6 +20,8 @@ export class Game {
   tickets: { standard: Order | null; hard: Order | null } = { standard: null, hard: null };
   run: RunState | null = null;
   screen: GameView['screen'] = 'main';
+  /** World-time multiplier for the minimap hold (spec v2 §6); the scene multiplies its frame dt by this. */
+  timeScale = 1;
   cancelled = false; crashReason: CrashReason | null = null;
   stamp: { amount: number; mult: number; key: number } | null = null;
   private nonce = 0; private stampKey = 0;
@@ -45,7 +47,7 @@ export class Game {
   /** Show the main screen: courier idles at the corner where the last run ended. */
   toMain(): void {
     const sim = this.sim, s = this.save;
-    this.screen = 'main'; this.run = null; sim.seed = s.seed;
+    this.screen = 'main'; this.run = null; this.timeScale = 1; sim.seed = s.seed;
     sim.obstacles = false; sim.tier = 0; sim.setOrder(null);
     sim.reset(s.lastNode, s.lastHeading); sim.idle = true;
     this.newTickets();
@@ -147,16 +149,11 @@ export class Game {
     this.save.cash -= price; this.save.upgrades[k]++;
     this.persist(); this.emit(); return true;
   }
-  buyCourier(c: (typeof COURIERS)[number]): boolean {
-    const s = this.save;
-    if (s.couriers.owned.includes(c) || s.cash < SHOP.secondCourierPrice) return false;
-    s.cash -= SHOP.secondCourierPrice; s.couriers.owned.push(c); s.couriers.selected = c;
-    this.persist(); this.emit(); return true;
-  }
+  /** Both couriers are free (v2): the choice is saved and the scene swaps the rig. */
   selectCourier(c: (typeof COURIERS)[number]): void {
-    if (!this.save.couriers.owned.includes(c)) return;
     this.save.couriers.selected = c; this.persist(); this.emit();
   }
+  setMinimapPos(p: MinimapPos): void { this.save.settings.minimap = p; this.persist(); this.emit(); }
   openShop(on: boolean): void { this.screen = on ? 'shop' : 'main'; this.emit(); }
   resetSave(): void { this.save = freshSave(this.save.seed); this.sim.power.upgrades = this.save.upgrades; this.persist(); this.toMain(); }
 
@@ -168,7 +165,7 @@ export class Game {
     const s = this.save;
     this.publish({
       screen: this.screen, cash: s.cash, tickets: this.tickets, pending: this.pendingView(), courier: s.couriers.selected,
-      owned: [...s.couriers.owned], upgrades: { ...s.upgrades }, crashReason: this.crashReason, cancelled: this.cancelled, stamp: this.stamp,
+      minimapPos: s.settings.minimap, upgrades: { ...s.upgrades }, crashReason: this.crashReason, cancelled: this.cancelled, stamp: this.stamp,
     });
   }
   /** Fill the run part of the HUD snapshot (called a few times per second). */

@@ -1,6 +1,6 @@
-// Shop (§13): three pickup upgrade rows (tiers 1–3) and the second courier.
+// Shop (§13): three pickup upgrade rows (tiers 1–3). Couriers are free and picked on the main screen.
 import { formatMoney, VI } from '../../content/vi';
-import { PICKUPS, SHOP } from '../config/tuning';
+import { PICKUPS } from '../config/tuning';
 import type { Game } from '../systems/Game';
 import { useRunStore } from '../state/store';
 
@@ -9,7 +9,7 @@ const KINDS = ['shield', 'flash', 'slowmo'] as const;
 const SECONDS = { shield: PICKUPS.shield.seconds, flash: PICKUPS.flash.seconds, slowmo: PICKUPS.slowmo.seconds };
 
 export function ShopScreen({ game }: { game: Game }) {
-  const { cash, upgrades, owned, courier } = useRunStore();
+  const { cash, upgrades } = useRunStore();
   const buy = (fn: () => boolean) => { if (fn()) game.sfx('pickup'); else game.sfx('graze'); };
   return (
     <div className="rn-modal" data-testid="shop-panel">
@@ -31,14 +31,6 @@ export function ShopScreen({ game }: { game: Game }) {
             </div>
           );
         })}
-        <div className="rn-item" data-testid="up-courier">
-          <div><h3>{T.secondCourier}</h3><p>{T.secondCourierNote}</p></div>
-          {owned.includes('male') ? (
-            <button type="button" className="dl-btn dl-btn-ghost" onClick={() => game.selectCourier('male')} aria-pressed={courier === 'male'}>{courier === 'male' ? T.picked : T.pick}</button>
-          ) : (
-            <button type="button" className="dl-btn dl-btn-primary" disabled={cash < SHOP.secondCourierPrice} onClick={() => buy(() => game.buyCourier('male'))}>{T.buy} {formatMoney(SHOP.secondCourierPrice)}</button>
-          )}
-        </div>
         <button type="button" className="dl-btn dl-btn-ghost" data-testid="shop-back" onClick={() => { game.sfx('button'); game.openShop(false); }}>{T.back}</button>
       </div>
     </div>

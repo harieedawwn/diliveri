@@ -128,10 +128,9 @@ export const CONTINUE = {
 } as const;
 
 /** §13 Shop */
-export const SHOP = { secondCourierPrice: 500 } as const;
 
 /** §14 Save */
-export const SAVE = { key: 'diliveri.runner.v1', version: 1 } as const;
+export const SAVE = { key: 'diliveri.runner.v1', version: 2 } as const;
 
 /** §15 Tech budgets */
 export const BUDGET = { maxDrawCalls: 120, maxTriangles: 200_000, dprCap: 1.75 } as const;

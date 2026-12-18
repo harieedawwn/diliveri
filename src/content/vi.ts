@@ -23,7 +23,7 @@ export const VI = {
     base: 'Cước',
     tip: 'Tiền boa',
     noTicket: 'Chưa có đơn gần đây.',
-    courierPick: 'Người giao',
+    courierPick: 'Chọn người giao',
     courier: { female: 'Nữ', male: 'Nam' },
     trait: { standard: '', hot: 'Đồ nóng', fragile: 'Dễ vỡ' },
     traitNote: { standard: '', hot: 'Boa tụt nhanh gấp đôi.', fragile: 'Quệt xe là mất boa.' },
@@ -62,8 +62,15 @@ export const VI = {
       flash: { name: 'Flash', note: 'Lao nhanh, xuyên mọi thứ.' },
       slowmo: { name: 'Slowmo', note: 'Mọi thứ chậm lại, boa đứng yên.' },
     },
-    secondCourier: 'Người giao nam',
-    secondCourierNote: 'Thêm một người chạy đơn.',
+    // Navigation (v2 §6)
+    nav: {
+      left: 'Rẽ trái', right: 'Rẽ phải', straight: 'Đi thẳng', uturn: 'Quay đầu',
+      then: { left: 'rồi rẽ trái', right: 'rồi rẽ phải', uturn: 'rồi quay đầu' },
+      meters: (m: number) => `${m} m`,
+      map: 'Bản đồ', mapHold: 'Giữ để xem rộng',
+    },
+    settings: { minimap: 'Bản đồ', mapTop: 'Góc trên', mapBottom: 'Góc dưới' },
+    courierSub: { female: 'Chị shipper', male: 'Anh shipper' },
     hint: 'Vuốt trái/phải đổi làn · lên nhảy · xuống trượt · chạm đúp quay đầu',
   },
 } as const;

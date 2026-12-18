@@ -30,6 +30,7 @@ export function CrashStamp() {
 
 export function PauseScreen({ game, onToMain }: { game: Game; onToMain: () => void }) {
   const soundOn = useRunStore((s) => s.soundOn);
+  const mapPos = useRunStore((s) => s.minimapPos);
   const patch = useRunStore.getState().patch;
   const toggle = () => { sound.setMuted(soundOn); patch({ soundOn: !soundOn }); try { localStorage.setItem('diliveri.runner.sound', soundOn ? '0' : '1'); } catch { /* private mode */ } };
   return (
@@ -39,6 +40,9 @@ export function PauseScreen({ game, onToMain }: { game: Game; onToMain: () => vo
         <button type="button" className="dl-btn dl-btn-primary" data-testid="resume" onClick={() => { game.sfx('button'); patch({ paused: false }); }}>{T.resume}</button>
         <button type="button" className="dl-btn dl-btn-ghost" data-testid="to-main" onClick={() => { game.sfx('button'); onToMain(); }}>{T.toMain}</button>
         <button type="button" className="dl-btn dl-btn-ghost" data-testid="sound" aria-pressed={soundOn} onClick={toggle}>{soundOn ? T.soundOn : T.soundOff}</button>
+        <button type="button" className="dl-btn dl-btn-ghost" data-testid="map-pos" aria-pressed={mapPos === 'bl'} onClick={() => { game.sfx('button'); game.setMinimapPos(mapPos === 'tl' ? 'bl' : 'tl'); }}>
+          {T.settings.minimap}: {mapPos === 'tl' ? T.settings.mapTop : T.settings.mapBottom}
+        </button>
       </div>
     </div>
   );

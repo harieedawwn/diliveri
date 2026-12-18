@@ -17,7 +17,7 @@ export interface HudSnapshot {
 export interface GameView {
   screen: Screen; paused: boolean; soundOn: boolean;
   cash: number; tickets: { standard: Order | null; hard: Order | null }; pending: PendingView | null;
-  courier: 'female' | 'male'; owned: Array<'female' | 'male'>; upgrades: Upgrades;
+  courier: 'female' | 'male'; minimapPos: 'tl' | 'bl'; upgrades: Upgrades;
   crashReason: CrashReason | null; cancelled: boolean; stamp: StampView | null;
 }
 interface RunStore extends GameView {
@@ -31,7 +31,7 @@ export const EMPTY_HUD: HudSnapshot = {
 };
 export const useRunStore = create<RunStore>((set) => ({
   screen: 'main', paused: false, soundOn: true, cash: 0, tickets: { standard: null, hard: null }, pending: null,
-  courier: 'female', owned: ['female'], upgrades: { shield: 0, flash: 0, slowmo: 0 },
+  courier: 'female', minimapPos: 'tl', upgrades: { shield: 0, flash: 0, slowmo: 0 },
   crashReason: null, cancelled: false, stamp: null,
   hud: EMPTY_HUD,
   setHud: (hud) => set({ hud }),

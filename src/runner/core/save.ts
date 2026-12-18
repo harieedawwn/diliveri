@@ -3,22 +3,26 @@ import { SAVE } from '../config/tuning';
 import { Heading, HEADINGS, Node } from './grid';
 import type { Order } from './orders';
 
+export type MinimapPos = 'tl' | 'bl';
 export interface Save {
   v: number; seed: number; cash: number;
   upgrades: { shield: number; flash: number; slowmo: number };
   couriers: { owned: Array<'female' | 'male'>; selected: 'female' | 'male' };
+  settings: { minimap: MinimapPos };
   lastNode: Node; lastHeading: Heading;
   pending?: { order: Order; tip: number; continuesUsed: number; respawnNode: Node; respawnHeading: Heading };
   best: { chain: number; runCash: number; delivered: number };
 }
 export type Migration = (old: Record<string, unknown>) => Record<string, unknown>;
-/** Migrations keyed by the version they upgrade FROM. Empty until v2 exists. */
-export const MIGRATIONS: Record<number, Migration> = {};
+/** Migrations keyed by the version they upgrade FROM. v1 -> v2 (P15): both couriers free, minimap setting. */
+export const MIGRATIONS: Record<number, Migration> = {
+  1: (old) => ({ ...old, couriers: { owned: ['female', 'male'], selected: isObj(old.couriers) ? old.couriers.selected : 'female' }, settings: { minimap: 'tl' } }),
+};
 
 export function freshSave(seed: number = Math.floor(Math.random() * 2 ** 31)): Save {
   return {
     v: SAVE.version, seed, cash: 0, upgrades: { shield: 0, flash: 0, slowmo: 0 },
-    couriers: { owned: ['female'], selected: 'female' }, lastNode: { i: 0, j: 0 }, lastHeading: 'N',
+    couriers: { owned: ['female', 'male'], selected: 'female' }, settings: { minimap: 'tl' }, lastNode: { i: 0, j: 0 }, lastHeading: 'N',
     best: { chain: 0, runCash: 0, delivered: 0 },
   };
 }
@@ -49,14 +53,15 @@ export function migrate(obj: Record<string, unknown>, migrations: Record<number,
 function sanitize(o: Record<string, unknown>, f: Save): Save {
   const up = isObj(o.upgrades) ? o.upgrades : {};
   const cs = isObj(o.couriers) ? o.couriers : {};
-  const owned = Array.isArray(cs.owned) ? [...new Set(cs.owned.map(courier).filter((c): c is 'female' | 'male' => !!c))] : [];
-  if (!owned.includes('female')) owned.unshift('female');
+  const owned: Array<'female' | 'male'> = ['female', 'male']; // both couriers are free (v2)
   const sel = courier(cs.selected);
   const best = isObj(o.best) ? o.best : {};
+  const st = isObj(o.settings) ? o.settings : {};
   const out: Save = {
     v: SAVE.version, seed: int(o.seed, f.seed, 0, 2 ** 31), cash: int(o.cash, 0, 0),
     upgrades: { shield: int(up.shield, 0, 0, 3), flash: int(up.flash, 0, 0, 3), slowmo: int(up.slowmo, 0, 0, 3) },
     couriers: { owned, selected: sel && owned.includes(sel) ? sel : 'female' },
+    settings: { minimap: st.minimap === 'bl' ? 'bl' : 'tl' },
     lastNode: node(o.lastNode, f.lastNode), lastHeading: heading(o.lastHeading, 'N'),
     best: { chain: int(best.chain, 0, 0), runCash: int(best.runCash, 0, 0), delivered: int(best.delivered, 0, 0) },
   };

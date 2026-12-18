@@ -4,17 +4,20 @@ import { formatMoney, VI } from '../../content/vi';
 import { BUDGET, UTURN } from '../config/tuning';
 import type { Game } from '../systems/Game';
 import { useRunStore } from '../state/store';
+import { Minimap } from './Minimap';
+import { TurnCard } from './TurnCard';
 
 const T = VI.runner;
 const fill = (v: number, max: number) => ({ transform: `scaleX(${Math.max(0, Math.min(1, max > 0 ? v / max : 0))})` });
 
 export function Hud({ game, debug }: { game: Game; debug: boolean }) {
   const h = useRunStore((s) => s.hud);
+  const pos = useRunStore((s) => s.minimapPos);
   const low = h.tip / h.tipMax < 0.25;
   const pips = Array.from({ length: UTURN.maxCharges }, (_, k) => <i key={k} className={`rn-pip ${k < h.charges ? 'on' : ''}`} />);
   const chips = ([['shield', h.shield, h.shieldMax], ['flash', h.flash, h.flashMax], ['slowmo', h.slow, h.slowMax]] as const).filter((c) => c[1] > 0);
   return (
-    <div className="rn-layer" data-testid="hud" style={{ pointerEvents: 'none' }}>
+    <div className="rn-layer" data-testid="hud" data-map={pos} style={{ pointerEvents: 'none' }}>
       <div className="rn-hud">
         <div className="rn-strip dl-paper" style={{ boxShadow: 'var(--shadow-paper)' }}>
           <div className="rn-row">
@@ -34,6 +37,8 @@ export function Hud({ game, debug }: { game: Game; debug: boolean }) {
         <button type="button" className="dl-btn dl-btn-ghost rn-ghost rn-pausebtn" aria-label={T.pause} data-testid="pause" style={{ pointerEvents: 'auto' }}
           onClick={() => { game.sfx('button'); useRunStore.getState().patch({ paused: true }); }}>{T.pause}</button>
       </div>
+      <TurnCard game={game} />
+      <Minimap game={game} />
       {chips.length > 0 && (
         <div className="rn-chips">
           {chips.map(([k, v, max]) => (
@@ -41,7 +46,7 @@ export function Hud({ game, debug }: { game: Game; debug: boolean }) {
           ))}
         </div>
       )}
-      {h.dropHint && <div className="rn-uturn" style={{ top: 150 }} data-testid="drop-hint"><span className="dl-stamp dl-stamp-ok">{T.dropSide[h.dropHint]}</span></div>}
+      {h.dropHint && <div className="rn-uturn" style={{ top: 178 }} data-testid="drop-hint"><span className="dl-stamp dl-stamp-ok">{T.dropSide[h.dropHint]}</span></div>}
       {h.uturnHint && <div className="rn-uturn"><span className="dl-stamp">{T.uturnHint}</span></div>}
       {debug && <div className="rn-note" style={{ marginTop: 'auto', color: h.calls > BUDGET.maxDrawCalls ? 'var(--color-stamp)' : undefined }}>{h.fps.toFixed(0)} fps · {h.calls} dc · {(h.tris / 1000).toFixed(0)}k tri</div>}
     </div>

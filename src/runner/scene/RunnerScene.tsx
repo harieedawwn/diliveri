@@ -45,10 +45,10 @@ export function RunnerScene({ sim, game, debug, onWorld }: { sim: RunSim; game: 
   useFrame((state, rawDt) => {
     const dt = Math.min(rawDt, 1 / 20);
     const paused = useRunStore.getState().paused;
-    const gdt = paused ? 0 : dt * sim.power.timeScale; // Slowmo scales the world and the runner, not the HUD clock
+    const gdt = paused ? 0 : dt * sim.power.timeScale * game.timeScale; // Slowmo / minimap hold scale the world and the runner, not the HUD clock
     if (!paused) {
       sim.step(gdt);
-      game.tick(dt);
+      game.tick(dt * game.timeScale);
       if (sim.justJumped) game.sfx('jump');
       if (sim.justLanded) game.sfx('land');
     }

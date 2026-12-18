@@ -15,7 +15,7 @@ test('round trip incl. a pending order', () => {
 test('garbage -> fresh save, never throws', () => {
   for (const raw of [null, '', 'not json', '[]', '"x"', '123', '{"v":99}', '{"v":"a"}', '{"v":1,"cash":"lots","upgrades":5,"couriers":[],"pending":{"order":1}}']) {
     const s = parseSave(raw, () => 5);
-    assert.equal(s.v, 1);
+    assert.equal(s.v, 2);
     assert.equal(s.cash >= 0, true);
     assert.ok(s.couriers.owned.includes('female'));
     assert.equal(s.pending, undefined);
@@ -28,6 +28,20 @@ test('values are clamped', () => {
   assert.deepEqual(s.upgrades, { shield: 3, flash: 0, slowmo: 2 });
   assert.equal(s.lastHeading, 'N');
   assert.deepEqual(s.couriers, { owned: ['female', 'male'], selected: 'male' });
+});
+test('v1 save migrates to v2: both couriers free, minimap defaults top-left, progress kept', () => {
+  const v1 = { v: 1, seed: 7, cash: 321, upgrades: { shield: 1, flash: 0, slowmo: 0 }, couriers: { owned: ['female'], selected: 'female' },
+    lastNode: { i: 2, j: 3 }, lastHeading: 'E', best: { chain: 2, runCash: 50, delivered: 4 } };
+  const s = parseSave(JSON.stringify(v1));
+  assert.equal(s.v, 2); assert.equal(s.cash, 321); assert.deepEqual(s.lastNode, { i: 2, j: 3 }); assert.equal(s.best.delivered, 4);
+  assert.deepEqual(s.couriers, { owned: ['female', 'male'], selected: 'female' });
+  assert.deepEqual(s.settings, { minimap: 'tl' });
+});
+test('minimap setting round-trips and bad values fall back to top-left', () => {
+  const s = freshSave(1); s.settings.minimap = 'bl';
+  assert.equal(parseSave(serializeSave(s)).settings.minimap, 'bl');
+  assert.equal(parseSave(JSON.stringify({ ...s, settings: { minimap: 'zz' } })).settings.minimap, 'tl');
+  assert.equal(parseSave(JSON.stringify({ ...s, settings: 5 })).settings.minimap, 'tl');
 });
 test('migration stub chains from old versions; gaps and future versions fail', () => {
   const m = { 1: (o: Record<string, unknown>) => ({ ...o, cash: 5 }), 2: (o: Record<string, unknown>) => ({ ...o, extra: 1 }) };
@@ -50,7 +64,7 @@ test('blocked storage (getter throws) loads a fresh save and writes nothing, nev
   const had = Object.getOwnPropertyDescriptor(g, 'localStorage');
   Object.defineProperty(g, 'localStorage', { configurable: true, get() { throw new Error('SecurityError'); } });
   try {
-    assert.equal(loadSave().v, 1);
+    assert.equal(loadSave().v, 2);
     assert.equal(writeSave(freshSave(1)), false);
   } finally { if (had) Object.defineProperty(g, 'localStorage', had); else delete g.localStorage; }
 });

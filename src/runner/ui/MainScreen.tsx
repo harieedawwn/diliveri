@@ -1,4 +1,4 @@
-// Main screen: cash, two order tickets (or the pending one), Chạy / Cửa hàng, courier picker.
+// Main screen: cash, two order tickets (or the pending one), courier picker, Chạy / Cửa hàng.
 import { useState } from 'react';
 import { formatMoney, VI } from '../../content/vi';
 import type { Order, OrderKind } from '../systems/types';
@@ -21,7 +21,7 @@ export function TicketBody({ o, dented }: { o: Order; dented?: boolean }) {
 }
 
 export function MainScreen({ game }: { game: Game }) {
-  const { cash, tickets, pending, courier, owned } = useRunStore();
+  const { cash, tickets, pending, courier } = useRunStore();
   const [kind, setKind] = useState<OrderKind>('standard');
   const pick = (k: OrderKind) => { setKind(k); game.sfx('button'); };
   const noTicket = !tickets.standard && !tickets.hard;
@@ -62,15 +62,15 @@ export function MainScreen({ game }: { game: Game }) {
           </>
         )}
       </div>
-      {owned.length > 1 && (
-        <div className="rn-couriers" data-testid="couriers">
-          <span className="rn-note">{T.courierPick}</span>
-          {owned.map((c) => (
-            <button key={c} type="button" className="dl-btn dl-btn-ghost rn-ghost" aria-pressed={courier === c} onClick={() => { game.sfx('button'); game.selectCourier(c); }}
-              style={courier === c ? { background: 'var(--color-stamp-tint)' } : undefined}>{T.courier[c]}</button>
-          ))}
-        </div>
-      )}
+      <div className="rn-couriers" data-testid="couriers" role="radiogroup" aria-label={T.courierPick}>
+        {(['female', 'male'] as const).map((c) => (
+          <button key={c} type="button" role="radio" aria-checked={courier === c} data-testid={`courier-${c}`} className="dl-paper-hi rn-courier"
+            onClick={() => { game.sfx('button'); game.selectCourier(c); }}>
+            <span className="rn-avatar" aria-hidden="true" data-c={c} />
+            <span><b>{T.courier[c]}</b><small>{courier === c ? T.picked : T.courierSub[c]}</small></span>
+          </button>
+        ))}
+      </div>
       {pending && <div style={{ marginTop: 6 }}><button type="button" className="dl-btn dl-btn-ghost rn-small rn-ghost" style={{ width: '100%' }} onClick={() => { game.sfx('button'); game.openShop(true); }}>{T.shop}</button></div>}
     </div>
   );

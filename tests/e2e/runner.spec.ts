@@ -24,7 +24,7 @@ test('corrupt localStorage: fresh save, no errors, tickets dealt', async ({ page
     await page.waitForFunction(() => (window as any).__runner?.game, null, { timeout: 30_000 });
     await page.waitForSelector('[data-testid=main]');
     const s = await ev(page, () => { const g = (window as any).__runner.game; return { v: g.save.v, cash: g.save.cash, std: !!g.tickets.standard, hard: !!g.tickets.hard, screen: g.screen }; });
-    expect(s.v, raw.slice(0, 30)).toBe(1);
+    expect(s.v, raw.slice(0, 30)).toBe(2);
     expect(Number.isInteger(s.cash) && s.cash >= 0).toBe(true);
     expect([s.std, s.hard, s.screen]).toEqual([true, true, 'main']);
   }
