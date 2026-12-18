@@ -78,16 +78,19 @@ test.describe('touch (390x844)', () => {
   test('turn swipe in the window, late grace after the commit line, double-tap U-turn and its cooldown', async ({ page, errs }) => {
     await boot(page); await startRun(page);
     const cdp = await page.context().newCDPSession(page);
-    // inside the window, from the middle lane: arms the turn, no lane change
+    // v5 (lane-based): from the middle lane a swipe right inside the window is a LANE CHANGE, not a turn ...
     await atJunction(page, PLUS, P - 20, 1);
     await freeze(page, true);
     await touchSwipe(cdp, 90, 0);
-    expect(await ev(page, () => { const s = (window as any).__runner.sim; return [s.armed, s.laneB]; }), 'window swipe').toEqual(['right', 1]);
+    expect(await ev(page, () => { const s = (window as any).__runner.sim; return [s.armed, s.laneB]; }), 'first swipe = lane change').toEqual([null, 2]);
+    // ... and swiping right again (now changing into / standing in the right lane) turns
+    await touchSwipe(cdp, 90, 0);
+    expect(await ev(page, () => { const s = (window as any).__runner.sim; return [s.armed, s.laneB]; }), 'second swipe = turn').toEqual(['right', 2]);
     // late grace: just past the commit line the commit has not happened yet and a swipe still counts
-    await atJunction(page, PLUS, P - 6.5, 1);
+    await atJunction(page, PLUS, P - 6.5, 0);
     await freeze(page, true);
     await touchSwipe(cdp, -90, 0);
-    expect(await ev(page, () => { const s = (window as any).__runner.sim; return [s.turn, s.armed]; }), 'late swipe').toEqual(['pending', 'left']);
+    expect(await ev(page, () => { const s = (window as any).__runner.sim; return [s.turn, s.armed]; }), 'late swipe from the edge lane').toEqual(['pending', 'left']);
     // double-tap = U-turn; a second one right after is queued, not lost
     await atJunction(page, PLUS, 30, 1);
     await freeze(page, true);
