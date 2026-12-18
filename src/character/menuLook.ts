@@ -5,9 +5,6 @@ import * as THREE from 'three';
 
 const EYES_EASE_S = 0.25;
 const PHONE_LAMBDA = 14;
-const ARM_SIDE_KEEP = 0.3; // walk_phone: share of the left upper arm's sideways swing that stays (1 = clip as authored)
-const _d = new THREE.Vector3(), _d2 = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _side = new THREE.Vector3();
-const _q = new THREE.Quaternion(), _pi = new THREE.Quaternion(), _pq = new THREE.Quaternion(), _wq = new THREE.Quaternion();
 
 interface MorphSlot { mesh: THREE.Mesh; index: number }
 
@@ -52,22 +49,6 @@ export class MenuLook {
   }
 
   private current(): number { return this.eyesFrom + (this.eyesTo - this.eyesFrom) * smooth(Math.min(1, this.eyesT)); }
-
-  /** Post-mixer, walk_phone only: the clip throws the left arm out sideways; pull its direction toward the body's side plane. */
-  fixArm(arm: THREE.Bone | undefined, fore: THREE.Bone | undefined, body: THREE.Object3D): void {
-    if (!arm || !fore || !arm.parent || this.phoneScale < 0.02) return;
-    fore.updateWorldMatrix(true, false);
-    arm.getWorldPosition(_a); fore.getWorldPosition(_b);
-    _d.subVectors(_b, _a).normalize();
-    body.getWorldQuaternion(_wq);
-    _side.set(1, 0, 0).applyQuaternion(_wq);
-    const lat = _d.dot(_side);
-    _d2.copy(_d).addScaledVector(_side, -lat * (1 - ARM_SIDE_KEEP * (1 - this.phoneScale))).normalize();
-    _q.setFromUnitVectors(_d, _d2);
-    arm.parent.getWorldQuaternion(_pq);
-    _pi.copy(_pq).invert();
-    arm.quaternion.premultiply(_pi.multiply(_q).multiply(_pq)); // world rotation q expressed in the parent's frame
-  }
 
   update(dt: number): void {
     if (this.phone) {

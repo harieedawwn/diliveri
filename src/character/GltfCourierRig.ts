@@ -195,7 +195,6 @@ export class GltfCourierRig implements CharacterRig {
 
     this.anim.update(dt, motion);
     this.overrides.apply(dt, motion, this.bodyRoot, this.modelScene, this.wingsObj, this.wingMat);
-    this.menuLook.fixArm(this.bones.upper_arm_L, this.bones.forearm_L, this.group);
 
     const rideBlend = Math.max(0, Math.min(1, motion.mountBlend));
     const holdInHands =

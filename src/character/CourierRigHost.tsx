@@ -33,18 +33,19 @@ export function CourierRigHost({ gender, parcelCount, rigRef, onRigReady }: Cour
     rig.setParcelCount(parcelCount);
   }, [rig, parcelCount]);
 
+  // onRigReady changes identity (undefined <-> callback) whenever the selected courier changes; it must never
+  // re-run the mount/dispose effect, or the same memoized rig is disposed (mixer actions cleared) and re-added frozen (P25): it gets its own effect.
   useEffect(() => {
     scene.add(rig.group);
     rigRef.current = rig;
-    onRigReady?.(rig);
     return () => {
-      if (rigRef.current === rig) {
-        rigRef.current = null;
-      }
+      if (rigRef.current === rig) rigRef.current = null;
       scene.remove(rig.group);
       rig.dispose();
     };
-  }, [scene, rig, rigRef, onRigReady]);
+  }, [scene, rig, rigRef]);
+
+  useEffect(() => { if (onRigReady) onRigReady(rig); }, [rig, onRigReady]); // announce again when this courier becomes the selected one
 
   return null;
 }
