@@ -39,9 +39,12 @@ test('HUD shows turn card + minimap; hold with one finger while another swipes: 
 
 test('minimap auto-closes after 4 s; setting moves it to the bottom and is saved; courier picker swaps and saves', async ({ page, errs }) => {
   await boot(page);
+  await page.getByTestId('tab-picker').click();
   expect(await page.getByTestId('couriers').locator('button').count()).toBe(2);
   await page.getByTestId('courier-male').click();
   expect(await ev(page, () => (window as any).__runner.game.save.couriers.selected)).toBe('male');
+  await page.getByTestId('picker-ok').click();
+  await page.waitForSelector('[data-testid=run]');
   await startRun(page);
   const cdp = await page.context().newCDPSession(page);
   const b = (await page.getByTestId('minimap').boundingBox())!;
@@ -50,7 +53,7 @@ test('minimap auto-closes after 4 s; setting moves it to the bottom and is saved
   await expect.poll(() => page.getByTestId('minimap').getAttribute('data-big'), { timeout: 7000 }).toBe('0');
   await touch(cdp, 'touchEnd', []);
   await page.getByTestId('pause').click();
-  await page.getByTestId('map-pos').click();
+  await page.getByTestId('map-pos').getByRole('radio').nth(1).click();
   await page.getByTestId('resume').click();
   const m = (await page.getByTestId('minimap').boundingBox())!;
   expect(m.y + m.height).toBeGreaterThan(844 - 30);

@@ -2,22 +2,25 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { sound } from '../audio/sound';
-import { BUDGET, CAMERA, CONTINUE } from './config/tuning';
+import { BUDGET, CAMERA } from './config/tuning';
 import { attachInput } from './input/gestures';
 import { RunnerScene } from './scene/RunnerScene';
 import type { WorldView } from './scene/WorldView';
 import { exits } from './core/grid';
 import { RunSim } from './state/RunSim';
 import { findJunction } from './state/segment';
-import { useRunStore } from './state/store';
+import { Tab, useRunStore } from './state/store';
 import { Game } from './systems/Game';
+import { EndRun } from './ui/EndRun';
 import { Hud } from './ui/Hud';
-import { MainScreen } from './ui/MainScreen';
-import { CrashStamp, DeliveredStamp, PauseScreen } from './ui/Overlays';
-import { ShopScreen } from './ui/ShopScreen';
+import { MO } from './ui/motion';
+import { DeliveredToast, PauseScreen } from './ui/Overlays';
+import { Presence } from './ui/Presence';
+import { Shell } from './ui/Shell';
 
 const SOUND_KEY = 'diliveri.runner.sound';
-const SFX = { pickup: 'pickup', deliver: 'deliver', crash: 'crash', graze: 'graze', button: 'ui_tap', jump: 'jump', land: 'land', swipe: 'swipe', slide: 'slide' } as const;
+const SFX = { pickup: 'pickup', deliver: 'deliver', crash: 'crash', graze: 'graze', button: 'ui_tap', jump: 'jump', land: 'land', swipe: 'swipe', slide: 'slide', tick: 'coin_tick' } as const;
+const TABS: ReadonlySet<string> = new Set<Tab>(['main', 'orders', 'picker', 'shop', 'settings']);
 
 function params() {
   const q = new URLSearchParams(window.location.search);
@@ -72,12 +75,6 @@ export default function RunnerApp() {
     return () => { off(); window.removeEventListener('keydown', key); document.removeEventListener('visibilitychange', hide); };
   }, [sim, game, seed]);
 
-  useEffect(() => {
-    if (screen !== 'crash') return;
-    const t = window.setTimeout(() => game.toMain(), CONTINUE.stampSeconds * 1000);
-    return () => window.clearTimeout(t);
-  }, [screen, game]);
-
   const onWorld = useCallback((w: WorldView) => { worldRef.current = w; }, []);
 
   return (
@@ -85,11 +82,10 @@ export default function RunnerApp() {
       <Canvas dpr={[1, BUDGET.dprCap]} camera={{ fov: CAMERA.fov, near: 0.1, far: CAMERA.far }} gl={{ antialias: false, powerPreference: 'high-performance' }}>
         <RunnerScene sim={sim} game={game} debug={debug} onWorld={onWorld} />
       </Canvas>
-      {screen === 'main' && <MainScreen game={game} />}
-      {screen === 'run' && <Hud game={game} debug={debug} />}
-      {screen === 'run' && <DeliveredStamp />}
-      {screen === 'crash' && <CrashStamp />}
-      {screen === 'shop' && <ShopScreen game={game} />}
+      <Presence show={TABS.has(screen)} exitMs={MO.exit}>{(st) => <Shell game={game} tab={(TABS.has(screen) ? screen : 'main') as Tab} state={st} />}</Presence>
+      <Presence show={screen === 'run'} exitMs={MO.hudOut}>{(st) => <Hud game={game} debug={debug} state={st} />}</Presence>
+      {screen === 'run' && <DeliveredToast />}
+      <EndRun game={game} />
       {screen === 'run' && paused && <PauseScreen game={game} onToMain={toMain} />}
     </div>
   );

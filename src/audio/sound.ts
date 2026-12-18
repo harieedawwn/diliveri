@@ -14,6 +14,7 @@ export type SoundEvent =
   | 'pickup'
   | 'deliver'
   | 'ui_tap'
+  | 'coin_tick'
   | 'bump'
   | 'cargo_scratch'
   | 'cargo_pat'
@@ -420,6 +421,10 @@ class SoundEngine {
         break;
       case 'ui_tap':
         this.playTone(now, 'sine', 520, 610, 0.055, 0.06);
+        break;
+      case 'coin_tick': // end-of-run count-up: a dry counter click with a faint metal ring, quiet so 12 in a row never grate
+        this.playFilteredNoise(now, 0.014, 3400 * jitter, 0.022);
+        this.playTone(now, 'triangle', 1320 * jitter, 1250 * jitter, 0.035, 0.022);
         break;
       case 'pickup':
         this.playTone(now, 'triangle', 392, 523.25, 0.11, 0.08);

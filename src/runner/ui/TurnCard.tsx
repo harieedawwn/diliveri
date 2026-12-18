@@ -35,7 +35,7 @@ export function TurnCard({ game }: { game: Game }) {
   }, [game]);
   const title = T[v.action];
   return (
-    <div className="rn-turn dl-paper-hi" data-testid="turn-card" data-action={v.action} aria-live="off" style={{ boxShadow: 'var(--shadow-paper)' }}>
+    <div className="rn-turn gm-pill" data-testid="turn-card" data-action={v.action} aria-live="off">
       <span className="rn-turn-arrow"><Arrow a={v.action} size={34} /></span>
       <span className="rn-turn-text">
         <b data-testid="turn-title">{title}</b>

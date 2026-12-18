@@ -1,48 +1,32 @@
-// Stamps (delivered, crash) and the pause panel.
-import { VI } from '../../content/vi';
+// Delivery toast (small "Đã giao" stamp + amount near the top, never stops the run) and the pause panel.
+import { formatMoney, VI } from '../../content/vi';
 import type { Game } from '../systems/Game';
 import { useRunStore } from '../state/store';
-import { sound } from '../../audio/sound';
+import { Btn } from './Kit';
+import { SettingsRows } from './SettingsScreen';
 
 const T = VI.runner;
 
-export function DeliveredStamp() {
+export function DeliveredToast() {
   const s = useRunStore((x) => x.stamp);
   if (!s) return null;
   return (
-    <div className="rn-delivered" key={s.key} data-testid="delivered">
-      <div className="dl-stamp dl-stamp-ok rn-bigstamp">{T.delivered}<small>{T.deliveredLine(s.amount, s.mult)}</small></div>
-    </div>
-  );
-}
-
-export function CrashStamp() {
-  const { crashReason, pending, cancelled } = useRunStore();
-  return (
-    <div className="rn-center" data-testid="crash">
-      <div className="dl-stamp rn-bigstamp">
-        {crashReason ? T.crashed[crashReason] : ''}
-        <small>{cancelled ? T.cancelled : pending ? T.dented : ''}</small>
-      </div>
+    <div className="rn-toast" key={s.key} data-testid="delivered">
+      <span className="dl-stamp dl-stamp-ok rn-toast-stamp">{T.delivered}</span>
+      <span className="gm-pill rn-toast-amt"><b className="gm-num">+{formatMoney(s.amount)}</b>{s.mult > 1 && <small>x{s.mult}</small>}</span>
     </div>
   );
 }
 
 export function PauseScreen({ game, onToMain }: { game: Game; onToMain: () => void }) {
-  const soundOn = useRunStore((s) => s.soundOn);
-  const mapPos = useRunStore((s) => s.minimapPos);
   const patch = useRunStore.getState().patch;
-  const toggle = () => { sound.setMuted(soundOn); patch({ soundOn: !soundOn }); try { localStorage.setItem('diliveri.runner.sound', soundOn ? '0' : '1'); } catch { /* private mode */ } };
   return (
-    <div className="rn-modal" data-testid="pause-panel">
-      <div className="rn-panel dl-paper-hi dl-clip" style={{ boxShadow: 'var(--shadow-lift)', borderRadius: 'var(--radius-plate)' }}>
-        <h2 className="dl-head">{T.pauseTitle}</h2>
-        <button type="button" className="dl-btn dl-btn-primary" data-testid="resume" onClick={() => { game.sfx('button'); patch({ paused: false }); }}>{T.resume}</button>
-        <button type="button" className="dl-btn dl-btn-ghost" data-testid="to-main" onClick={() => { game.sfx('button'); onToMain(); }}>{T.toMain}</button>
-        <button type="button" className="dl-btn dl-btn-ghost" data-testid="sound" aria-pressed={soundOn} onClick={toggle}>{soundOn ? T.soundOn : T.soundOff}</button>
-        <button type="button" className="dl-btn dl-btn-ghost" data-testid="map-pos" aria-pressed={mapPos === 'bl'} onClick={() => { game.sfx('button'); game.setMinimapPos(mapPos === 'tl' ? 'bl' : 'tl'); }}>
-          {T.settings.minimap}: {mapPos === 'tl' ? T.settings.mapTop : T.settings.mapBottom}
-        </button>
+    <div className="rn-modal" data-testid="pause-panel" data-mo="enter">
+      <div className="rn-pause mo-stagger">
+        <h2 className="gm-out gm-h2" style={{ ['--i' as string]: 0 }}>{T.pauseTitle}</h2>
+        <Btn size="md" icon="play" iconAfter data-testid="resume" style={{ ['--i' as string]: 1 }} onClick={() => { game.sfx('button'); patch({ paused: false }); }}>{T.resume}</Btn>
+        <SettingsRows game={game} from={2} />
+        <Btn tone="navy" size="md" data-testid="to-main" style={{ ['--i' as string]: 4 }} onClick={() => { game.sfx('button'); onToMain(); }}>{T.toMain}</Btn>
       </div>
     </div>
   );

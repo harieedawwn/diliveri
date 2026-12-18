@@ -1,10 +1,12 @@
-/* Diliveri UI tokens — locked in P03. Docs: docs/DESIGN.md. Change here, nowhere else. */
+/* Diliveri UI tokens (P03 kraft set + P18 game set). Docs: docs/DESIGN.md. Change here, nowhere else. */
 @import "@fontsource/barlow-condensed/vietnamese-500.css";
 @import "@fontsource/barlow-condensed/vietnamese-600.css";
 @import "@fontsource/barlow-condensed/vietnamese-700.css";
 @import "@fontsource/barlow-condensed/latin-500.css";
 @import "@fontsource/barlow-condensed/latin-600.css";
 @import "@fontsource/barlow-condensed/latin-700.css";
+@import "@fontsource/barlow-condensed/vietnamese-800.css";
+@import "@fontsource/barlow-condensed/latin-800.css";
 @import "@fontsource/jetbrains-mono/vietnamese-500.css";
 @import "@fontsource/jetbrains-mono/vietnamese-700.css";
 @import "@fontsource/jetbrains-mono/latin-500.css";
@@ -39,6 +41,28 @@
   --color-metal-3: #57514a;
   --color-metal-hi: #8e857a;
 
+  /* Game set (P18, Gemini mockups): navy pills, warm-yellow bevelled CTA, mint confirm, tomato hazard, cream outlined type */
+  --color-navy: #0e2244;
+  --color-navy-2: #163463;
+  --color-navy-3: #24497f;
+  --color-navy-line: #4a6fa8;
+  --color-cta: #ffc21a;
+  --color-cta-2: #ff9f0a;
+  --color-cta-dk: #b45c00;
+  --color-mint: #3fbf6f;
+  --color-mint-2: #2fa85b;
+  --color-mint-dk: #1d7038;
+  --color-tomato: #e8452c;
+  --color-tomato-dk: #9e2412;
+  --color-cream: #fff6e0;
+  --color-cream-2: #f3dfb4;
+  --color-outline: #1b1305;
+  --color-bill: #4fb86a;
+  --color-bill-dk: #2c7a41;
+  --color-bill-hi: #bde8c4;
+  --color-sky: #3fa0e8;
+  --color-cardboard: #c9965e;
+
   --font-display: "Barlow Condensed", "Be Vietnam Pro", system-ui, sans-serif;
   --font-body: "Be Vietnam Pro", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
@@ -50,6 +74,9 @@
   --shadow-paper: 0 1px 0 rgb(255 255 255 / 0.5) inset, 0 2px 0 rgb(38 33 29 / 0.18), 0 8px 18px -8px rgb(38 33 29 / 0.45);
   --shadow-lift: 0 3px 0 rgb(38 33 29 / 0.28), 0 14px 28px -10px rgb(38 33 29 / 0.55);
   --shadow-press: 0 1px 0 rgb(38 33 29 / 0.3);
+  --shadow-card: 0 4px 0 rgb(27 19 5 / 0.55), 0 12px 24px -10px rgb(0 0 0 / 0.55);
+  --radius-pill: 12px;
+  --radius-card: 14px;
 }
 
 :root {
@@ -59,7 +86,10 @@
   --space-4: 16px;
   --space-6: 24px;
   --tap: 44px;
-  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in: cubic-bezier(0.55, 0, 0.75, 0.2);
+  --navy-80: rgb(14 34 68 / 0.8);
+  --bevel: 5px;
   /* Tiny SVG textures (no PNGs): paper fibre noise + perforation */
   --tex-noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .3 0 0 0 0 .22 0 0 0 0 .14 0 0 0 .13 0'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");
   --tex-fibre: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.012 .3' numOctaves='3'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .25 0 0 0 0 .15 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23f)'/%3E%3C/svg%3E");

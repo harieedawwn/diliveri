@@ -131,3 +131,19 @@ test('shop: upgrade prices 250/600/1200, cash and save follow', () => {
   assert.equal(again.save.settings.minimap, 'bl');
   assert.equal(again.save.couriers.selected, 'male');
 });
+
+test('end of run publishes the wallet before the run and what it earned; last run kept for the receipt; tabs only off-run', () => {
+  const store = mem(), sim = new RunSim(123), seen: Array<{ before: number; earned: number }> = [];
+  const game = new Game(sim, store, () => {}, (p) => { if (p.endRun) seen.push(p.endRun); });
+  game.save.cash = 1000;
+  game.startRun('standard');
+  game.openTab('shop'); assert.equal(game.screen, 'run'); // no tab switch mid-run
+  game.delivered();
+  const earned = game.run!.runCash;
+  game.forceCrash();
+  assert.equal(game.screen, 'crash');
+  assert.deepEqual(seen.at(-1) && { before: seen.at(-1)!.before, earned: seen.at(-1)!.earned }, { before: 1000, earned });
+  assert.equal(game.save.cash, 1000 + earned);
+  assert.deepEqual(game.lastRun, { delivered: 1, orderCash: earned, coinCash: 0, bestMult: 1, earned });
+  game.toMain(); game.openTab('picker'); assert.equal(game.screen, 'picker');
+});

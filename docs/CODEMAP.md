@@ -2,7 +2,7 @@
 Format: path (under src/) · lines · purpose · exports. Tests sit beside: character/animController runner/anim/locomotion runner/art/streetLayout runner/core/coins runner/core/collision runner/core/economy runner/core/grid runner/core/gridMix runner/core/hash runner/core/orders runner/core/patterns/patterns runner/core/save runner/core/spawner runner/core/turns runner/nav/route runner/scene/cameraLimits runner/state/RunSim runner/state/turning runner/systems/Game runner/systems/powerups
 
 App.tsx · 6 ·  · App
-audio/sound.ts · 658 · Soft synthesized WebAudio sound events for Diliveri. · SoundEvent, sound
+audio/sound.ts · 663 · Soft synthesized WebAudio sound events for Diliveri. · SoundEvent, sound
 character/CourierRigHost.tsx · 51 ·  · CourierRigHostProps, CourierRigHost
 character/GltfCourierRig.ts · 273 ·  · GltfCourierRig
 character/MechExoFrame.ts · 391 ·  · MechBoneAnchors, MechExoFrame
@@ -17,10 +17,10 @@ character/poseLayers.ts · 149 ·  · AddBoneEulerFn, SlerpRestEulerFn, WingLagS
 character/rigBones.ts · 61 ·  · RigBones, BONE_NAMES, collectRigBones
 character/softTexture.ts · 14 ·  · createSoftRadialTexture
 character/types.ts · 94 ·  · CharacterMotionSnapshot, CharacterRig, CourierGender, OneShotClip, VehicleKind, RoadsideIncidentType
-content/vi.ts · 81 · Nguồn chữ duy nhất cho giao diện người chơi. Giọng: ngắn, khô, bình thản (docs/bible.md). · VI, formatMoney
+content/vi.ts · 85 · Nguồn chữ duy nhất cho giao diện người chơi. Giọng: ngắn, khô, bình thản (docs/bible.md). · VI, formatMoney
 index.css · 53 · 
 main.tsx · 6 · 
-runner/RunnerApp.tsx · 97 · Runner root: canvas + input + screens. ?seed=123 fixes the city, ?debug=1 shows hitboxes and the perf line. · RunnerApp
+runner/RunnerApp.tsx · 93 · Runner root: canvas + input + screens. ?seed=123 fixes the city, ?debug=1 shows hitboxes and the perf line. · RunnerApp
 runner/anim/locomotion.ts · 26 · Run playback from speed (spec v2 Animation): world speed -> character speed -> clip time scale from the clip's · Tier, charSpeed, pickTier, tierTimeScale, footSlide
 runner/anim/safeCrossFade.ts · 17 · The only way clips change (spec v2 Animation; research round 2): enable, full weight, effective time scale and · safeCrossFade
 runner/art/geo.ts · 87 · Shared helpers for the street art kit: coloured primitives merged into one vertex-coloured mesh per object · Part, litMat, glowMat, paint, box, cyl, ball, wheel, …
@@ -67,18 +67,28 @@ runner/scene/warm.ts · 20 · Uploads every street variant to the GPU once at bo
 runner/state/RunSim.ts · 298 · Per-frame run simulation (plain TS, no React, no three). step() allocates nothing; segment changes do. · Action, CrashReason, COMMIT_D, RunSim
 runner/state/junctionInput.ts · 33 · Hybrid swipe-turn inputs for the junction ahead (spec v2 §3): arm, buffer in the air, Flash auto-arm. · turnSwipe, releaseTurnBuffer, flashSteer
 runner/state/segment.ts · 90 · Segment bookkeeping for the run simulation: which street the courier is on, its obstacle rows and the · P, HALF_W, FWD, RIGHT, headingYaw, SimRow, SimPickup, SimCoin, …
-runner/state/store.ts · 40 · Screen + HUD state (zustand). The simulation lives in RunSim and the rules in systems/Game; this only mirrors · Screen, PendingView, StampView, HudSnapshot, GameView, EMPTY_HUD, useRunStore
+runner/state/store.ts · 46 · Screen + HUD state (zustand). The simulation lives in RunSim and the rules in systems/Game; this only mirrors · Screen, Tab, PendingView, StampView, EndRunView, LastRunView, HudSnapshot, GameView, …
 runner/state/turnArc.ts · 41 · Quarter-circle turn arc (spec v2 §3): all three lanes share one centre, so the lane is kept (left stays left) · TurnArc
-runner/systems/Game.ts · 192 · Delivery loop and meta rules (spec §2, §7, §11–§14): orders, tip, chain, payout, crash/continue, shop, save. · RunState, Sfx, Game
+runner/systems/Game.ts · 205 · Delivery loop and meta rules (spec §2, §7, §11–§14): orders, tip, chain, payout, crash/continue, shop, save. · RunState, Sfx, Game
 runner/systems/events.ts · 38 · Per-frame world events checked by RunSim: delivery drop point and pickup touch. Pure functions over the sim. · checkDrop, dropHint, checkPickups
 runner/systems/powerups.ts · 48 · Pickup timers (spec §11). Pure; RunSim owns one instance and ticks it with scaled time. · Upgrades, Powerups
 runner/systems/types.ts · 4 · Type re-exports so UI and store import one place.
-runner/ui/Hud.tsx · 55 · Run HUD: one kraft strip on top (blocks left, tip bar, trait, U-turn pips, cash), pause top-right, · Hud
-runner/ui/MainScreen.tsx · 78 · Main screen: cash, two order tickets (or the pending one), courier picker, Chạy / Cửa hàng. · TicketBody, MainScreen
+runner/ui/EndRun.tsx · 64 · End of run = money count, nothing else (spec v3 "End of run"). The courier falls and the HUD fades (RunnerApp) · EndRun
+runner/ui/Hud.tsx · 59 · Run HUD (hud.jpg): top band = yellow pause · tip pill with draining bar · cash pill; under it the minimap squa · Hud
+runner/ui/Kit.tsx · 37 · Small shared UI pieces: bevelled button (the face sinks on press; transform only), navy cash pill, screen head · Btn, CashPill, ScreenTitle
+runner/ui/MainScreen.tsx · 69 · Main tab (main.jpg): logo, two order tickets (or the pending order), last-run line, big CHẠY above the dock. · MiniTicket, MainScreen
 runner/ui/Minimap.tsx · 62 · Minimap (spec v2 §6): canvas redrawn ~20 fps from refs, not React state. Press-and-hold enlarges it and slows  · mapSize, Minimap
-runner/ui/Overlays.tsx · 50 · Stamps (delivered, crash) and the pause panel. · DeliveredStamp, CrashStamp, PauseScreen
-runner/ui/ShopScreen.tsx · 39 · Shop (§13): three pickup upgrade rows (tiers 1–3). Couriers are free and picked on the main screen. · ShopScreen
+runner/ui/OrdersScreen.tsx · 56 · ĐƠN tab: the tickets in full (pay, tip, trait note) and the last run's receipt (delivered-receipt.jpg, kraft). · OrdersScreen
+runner/ui/Overlays.tsx · 34 · Delivery toast (small "Đã giao" stamp + amount near the top, never stops the run) and the pause panel. · DeliveredToast, PauseScreen
+runner/ui/PickerScreen.tsx · 58 · NHÂN VẬT tab (courier-picker.jpg): two portrait cards, the chosen one gold with a stamp; Xác nhận returns to t · PickerScreen
+runner/ui/Presence.tsx · 34 · Mount/unmount with an exit animation, and a keyed screen switch that lets the old screen leave while the new o · Presence, ScreenSwitch
+runner/ui/SettingsScreen.tsx · 52 · CÀI ĐẶT tab + the same rows inside the pause panel: sound on/off, minimap corner. · SettingsRows, SettingsScreen
+runner/ui/Shell.tsx · 47 · Menu shell (spec v3 UI): cash pill top-right, one tab screen at a time (cross-switch), bottom 5-tab dock. · Shell
+runner/ui/ShopScreen.tsx · 45 · NÂNG CẤP tab (upgrades.jpg): one navy card per pickup: icon tile, name, note, tier dots, yellow price button. · ShopScreen
 runner/ui/TurnCard.tsx · 48 · Turn card (spec v2 §6): big arrow + distance to the next junction, chained turn underneath. React state change · TurnCard
+runner/ui/icons.tsx · 37 · UI icons: a registry of small SVG drawings on a 24 grid (no emoji, no icon font). Stroke icons use currentColo · IconName, Icon
+runner/ui/motion.ts · 47 · One small motion helper for the runner UI (spec v3 "Motion rules"): WAAPI on transform + opacity only, · MO, EASE_OUT, EASE_IN, reducedMotion, animate, wait, countUp
 styles/components.css · 211 · Diegetic UI kit: kraft paper, tickets, rubber stamps, worn metal, keycaps. Uses tokens.css only.
-styles/runner.css · 103 · Runner UI: portrait first. Kraft paper, tickets, stamps. Classes rn-*; tokens from tokens.css.
-styles/tokens.css · 68 · Diliveri UI tokens — locked in P03. Docs: docs/DESIGN.md. Change here, nowhere else.
+styles/game.css · 102 · Game kit (P18, Gemini mockups): outlined display type, bevelled buttons, navy pills/cards, dock, motion states
+styles/runner.css · 175 · Runner screens (P18, Gemini mockups). Classes rn-*; kit in game.css (gm-*, motion); tokens in tokens.css.
+styles/tokens.css · 98 · Diliveri UI tokens (P03 kraft set + P18 game set). Docs: docs/DESIGN.md. Change here, nowhere else.

@@ -1,77 +1,68 @@
-// Main screen: cash, two order tickets (or the pending one), courier picker, Chạy / Cửa hàng.
-import { useState } from 'react';
+// Main tab (main.jpg): logo, two order tickets (or the pending order), last-run line, big CHẠY above the dock.
 import { formatMoney, VI } from '../../content/vi';
 import type { Order, OrderKind } from '../systems/types';
 import type { Game } from '../systems/Game';
 import { useRunStore } from '../state/store';
+import { Icon } from './icons';
+import { Btn } from './Kit';
 
 const T = VI.runner;
 
-export function TicketBody({ o, dented }: { o: Order; dented?: boolean }) {
+/** Compact kraft ticket: icon, kind, base pay tag, distance and trait. */
+export function MiniTicket({ o }: { o: Order }) {
   return (
     <>
-      <h3>{T.ticket[o.kind]}</h3>
-      <span className="rn-mono">{T.blocksN(o.blocks)}</span>
-      <p>{T.base} {formatMoney(o.base)} · {T.tip} {formatMoney(o.tipMax)}</p>
-      {o.trait !== 'standard' && <span className={`dl-stamp rn-trait ${o.trait === 'hot' ? '' : 'dl-stamp-ok'}`}>{T.trait[o.trait]}</span>}
-      {o.trait !== 'standard' && <p>{T.traitNote[o.trait]}</p>}
-      {dented && <span className="dl-stamp rn-stampdent">{T.dented}</span>}
+      <Icon name={o.kind === 'hard' ? 'scooter' : 'box'} size={40} />
+      <b className="rn-tk-name">{T.ticket[o.kind]}</b>
+      <span className={`rn-price ${o.kind === 'hard' ? 'hard' : ''}`}>{formatMoney(o.base)}</span>
+      <small className="rn-tk-sub">{T.blocksN(o.blocks)}{o.trait !== 'standard' ? ` · ${T.trait[o.trait]}` : ''}</small>
     </>
   );
 }
 
 export function MainScreen({ game }: { game: Game }) {
-  const { cash, tickets, pending, courier } = useRunStore();
-  const [kind, setKind] = useState<OrderKind>('standard');
-  const pick = (k: OrderKind) => { setKind(k); game.sfx('button'); };
+  const { tickets, pending, lastRun, chosen } = useRunStore();
+  const patch = useRunStore.getState().patch;
+  const pick = (k: OrderKind) => { patch({ chosen: k }); game.sfx('button'); };
   const noTicket = !tickets.standard && !tickets.hard;
-  const chosen: OrderKind = tickets[kind] ? kind : tickets.standard ? 'standard' : 'hard';
+  const kind: OrderKind = tickets[chosen] ? chosen : tickets.standard ? 'standard' : 'hard';
   return (
-    <div className="rn-layer" data-testid="main">
-      <div className="rn-scrim" />
-      <div className="rn-cash dl-paper-hi">
-        <span className="dl-label">{T.cash}</span><b data-testid="cash">{formatMoney(cash)}</b>
+    <div className="rn-screen" data-testid="main">
+      <div className="rn-head">
+        <Btn tone="navy" size="sm" icon="gear" className="gm-square" aria-label={T.tabs.settings} onClick={() => { game.sfx('button'); game.openTab('settings'); }} />
       </div>
-      <div className="rn-spacer" />
-      {pending ? (
-        <div className="dl-ticket rn-ticket rn-static" data-testid="pending-ticket">
-          <TicketBody o={pending.order} dented />
-          <p>{T.continuesLeft(pending.continuesLeft)}</p>
-        </div>
-      ) : (
-        <div className="rn-tickets">
-          {(['standard', 'hard'] as const).map((k) => tickets[k] && (
-            <button key={k} type="button" className={`dl-ticket rn-ticket ${tickets[k]!.trait !== 'standard' ? 'dl-ticket-note' : ''}`}
-              aria-pressed={chosen === k} data-testid={`ticket-${k}`} onClick={() => pick(k)}>
-              <TicketBody o={tickets[k]!} />
-            </button>
-          ))}
-          {noTicket && <p className="rn-note">{T.noTicket}</p>}
-        </div>
-      )}
-      <div className="rn-actions">
+      <h1 className="gm-out rn-logo">{VI.brand}</h1>
+      <div className="mo-stagger rn-tickets">
         {pending ? (
-          <>
-            <button type="button" className="dl-btn dl-btn-primary" data-testid="continue" onClick={() => { game.sfx('button'); game.startPending(); }}>{T.continueOrder}</button>
-            <button type="button" className="dl-btn dl-btn-ghost rn-small rn-ghost" data-testid="new-order" onClick={() => { game.sfx('button'); game.dropPending(); }}>{T.newOrder}</button>
-          </>
-        ) : (
-          <>
-            <button type="button" className="dl-btn dl-btn-primary" data-testid="run" disabled={noTicket} onClick={() => { game.sfx('button'); game.startRun(chosen); }}>{T.run}</button>
-            <button type="button" className="dl-btn dl-btn-ghost rn-small rn-ghost" data-testid="shop" onClick={() => { game.sfx('button'); game.openShop(true); }}>{T.shop}</button>
-          </>
-        )}
-      </div>
-      <div className="rn-couriers" data-testid="couriers" role="radiogroup" aria-label={T.courierPick}>
-        {(['female', 'male'] as const).map((c) => (
-          <button key={c} type="button" role="radio" aria-checked={courier === c} data-testid={`courier-${c}`} className="dl-paper-hi rn-courier"
-            onClick={() => { game.sfx('button'); game.selectCourier(c); }}>
-            <span className="rn-avatar" aria-hidden="true" data-c={c} />
-            <span><b>{T.courier[c]}</b><small>{courier === c ? T.picked : T.courierSub[c]}</small></span>
+          <div className="dl-ticket rn-tk rn-tk-pending" data-testid="pending-ticket" style={{ ['--i' as string]: 0 }}>
+            <span className="rn-tk-kicker">{T.pendingTitle}</span>
+            <MiniTicket o={pending.order} />
+            <span className="rn-tk-left">{T.continuesLeft(pending.continuesLeft)}</span>
+          </div>
+        ) : (['standard', 'hard'] as const).map((k, i) => tickets[k] && (
+          <button key={k} type="button" className={`dl-ticket rn-tk ${tickets[k]!.trait !== 'standard' ? 'dl-ticket-note' : ''}`} style={{ ['--i' as string]: i }}
+            aria-pressed={kind === k} data-testid={`ticket-${k}`} onClick={() => pick(k)}>
+            <MiniTicket o={tickets[k]!} />
           </button>
         ))}
+        {!pending && noTicket && <p className="rn-note">{T.noTicket}</p>}
       </div>
-      {pending && <div style={{ marginTop: 6 }}><button type="button" className="dl-btn dl-btn-ghost rn-small rn-ghost" style={{ width: '100%' }} onClick={() => { game.sfx('button'); game.openShop(true); }}>{T.shop}</button></div>}
+      <div className="rn-spacer" />
+      {lastRun && lastRun.earned > 0 && !pending && (
+        <button type="button" className="rn-lastrun gm-pill" data-testid="last-run" onClick={() => { game.sfx('button'); game.openTab('orders'); }}>
+          {T.lastRunLine(lastRun.earned, lastRun.delivered)}
+        </button>
+      )}
+      <div className="rn-cta">
+        {pending ? (
+          <>
+            <Btn size="md" icon="play" iconAfter data-testid="continue" onClick={() => { game.sfx('button'); game.startPending(); }}>{T.continueOrder}</Btn>
+            <Btn tone="navy" size="md" data-testid="new-order" onClick={() => { game.sfx('button'); game.dropPending(); }}>{T.newOrder}</Btn>
+          </>
+        ) : (
+          <Btn size="xl" icon="play" iconAfter data-testid="run" disabled={noTicket} onClick={() => { game.sfx('button'); game.startRun(kind); }}>{T.run}</Btn>
+        )}
+      </div>
     </div>
   );
 }

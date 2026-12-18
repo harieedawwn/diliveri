@@ -1,0 +1,101 @@
+/* Game kit (P18, Gemini mockups): outlined display type, bevelled buttons, navy pills/cards, dock, motion states.
+   Classes gm-* (kit) and mo-* / [data-mo] (motion). Tokens in tokens.css. Kraft (dl-*) stays for tickets/receipts. */
+@layer components {
+  /* Chunky outlined display type: cream fill, dark stroke drawn under the fill, hard drop shadow */
+  .gm-out {
+    font-family: var(--font-display); font-weight: 800; text-transform: uppercase; letter-spacing: 0.02em; line-height: 1;
+    color: var(--color-cream); -webkit-text-stroke: var(--stroke, 4px) var(--color-outline); paint-order: stroke fill;
+    text-shadow: 0 3px 0 var(--color-outline);
+  }
+  .gm-num { font-family: var(--font-display); font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: 0.01em; }
+  .gm-h2 { margin: 0; font-size: clamp(26px, 8vw, 34px); --stroke: 5px; color: var(--color-cta); }
+
+  /* Bevelled button: the outer box is the bevel, the face sits on top and sinks on press (transform only) */
+  .gm-btn {
+    --face-a: var(--color-cta); --face-b: var(--color-cta-2); --bev: var(--color-cta-dk); --ink: var(--color-cream);
+    position: relative; display: inline-flex; padding: 0 0 var(--bevel); border: 2.5px solid var(--color-outline);
+    border-radius: var(--radius-card); background: var(--bev); cursor: pointer; color: var(--ink); font: inherit;
+    box-shadow: 0 3px 0 rgb(27 19 5 / 0.35); -webkit-tap-highlight-color: transparent; min-height: var(--tap); min-width: var(--tap);
+  }
+  .gm-face {
+    flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 18px;
+    border-radius: calc(var(--radius-card) - 3px); background: linear-gradient(180deg, var(--face-a), var(--face-b));
+    box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.45), inset 0 -2px 0 rgb(0 0 0 / 0.08);
+    transition: transform var(--press, 110ms) var(--ease-out);
+  }
+  .gm-btn:active:not(:disabled) .gm-face, .gm-btn[data-pressed='1'] .gm-face { transform: translateY(3px); }
+  .gm-btn:focus-visible { outline: 3px solid var(--color-cream); outline-offset: 2px; }
+  .gm-btn:disabled { cursor: default; filter: grayscale(0.85) brightness(0.8); }
+  .gm-label { font-family: var(--font-display); font-weight: 800; text-transform: uppercase; letter-spacing: 0.03em; line-height: 1;
+    -webkit-text-stroke: var(--stroke, 4px) var(--color-outline); paint-order: stroke fill; text-shadow: 0 2px 0 var(--color-outline); white-space: nowrap; }
+  .gm-btn svg { flex: none; filter: drop-shadow(0 2px 0 var(--color-outline)); }
+  .gm-xl .gm-face { min-height: 62px; padding: 0 30px; } .gm-xl .gm-label { font-size: 34px; --stroke: 6px; }
+  .gm-md .gm-face { min-height: 46px; } .gm-md .gm-label { font-size: 22px; }
+  .gm-sm .gm-face { min-height: 36px; padding: 0 12px; } .gm-sm .gm-label { font-size: 17px; --stroke: 3px; }
+  .gm-square .gm-face { padding: 0; width: 40px; }
+  .gm-mint { --face-a: #52cf7f; --face-b: var(--color-mint-2); --bev: var(--color-mint-dk); }
+  .gm-navy { --face-a: var(--color-navy-3); --face-b: var(--color-navy-2); --bev: #07142c; }
+  .gm-cream { --face-a: var(--color-cream); --face-b: var(--color-cream-2); --bev: #b99a62; --ink: var(--color-navy); }
+  .gm-cream .gm-label { -webkit-text-stroke: 0; text-shadow: none; }
+  .gm-money .gm-label { text-transform: none; font-variant-numeric: tabular-nums; } /* money keeps its lowercase đ */
+
+  /* Navy translucent pill (HUD + headers) and navy card */
+  .gm-pill {
+    display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px 4px 6px; min-height: 40px; border-radius: var(--radius-pill);
+    background: var(--navy-80); border: 2px solid rgb(255 255 255 / 0.14); box-shadow: 0 3px 0 rgb(27 19 5 / 0.45); color: var(--color-cream);
+  }
+  .gm-cash b { font-size: 22px; -webkit-text-stroke: 3px var(--color-outline); paint-order: stroke fill; }
+  .gm-card {
+    isolation: isolate; position: relative; border-radius: var(--radius-card); color: var(--color-cream);
+    background: linear-gradient(180deg, var(--color-navy-2), var(--color-navy)); border: 2.5px solid var(--color-outline);
+    box-shadow: inset 0 0 0 2px var(--color-navy-line), var(--shadow-card);
+  }
+  .gm-tile { flex: none; display: grid; place-items: center; width: 56px; height: 56px; border-radius: 12px; background: var(--color-navy); border: 2px solid var(--color-navy-line); }
+  .gm-titlerow { display: flex; align-items: center; gap: 10px; min-width: 0; }
+
+  /* Bottom dock: 5 tabs, the active one is a raised yellow key */
+  .gm-dock {
+    display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; padding: 6px 6px max(6px, env(safe-area-inset-bottom));
+    background: linear-gradient(180deg, var(--color-navy-2), var(--color-navy)); border-top: 2.5px solid var(--color-outline);
+    box-shadow: inset 0 2px 0 var(--color-navy-line);
+  }
+  .gm-tab {
+    position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 64px; min-width: 0;
+    border: 0; border-radius: 12px; background: transparent; color: var(--color-cream-2); cursor: pointer; font: inherit; padding: 4px 2px;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .gm-tab span { font-family: var(--font-display); font-weight: 800; text-transform: uppercase; font-size: clamp(12px, 3.6vw, 15px); letter-spacing: 0.02em; line-height: 1; white-space: nowrap; }
+  .gm-tab::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: 12px; opacity: 0; transform: translateY(4px);
+    background: linear-gradient(180deg, var(--color-cta), var(--color-cta-2)); border: 2.5px solid var(--color-outline);
+    box-shadow: 0 4px 0 var(--color-cta-dk); transition: opacity var(--mo-in) var(--ease-out), transform var(--mo-in) var(--ease-out); }
+  .gm-tab { isolation: isolate; transition: transform var(--mo-in) var(--ease-out); }
+  .gm-tab[aria-current='page'] { color: var(--color-navy); transform: translateY(-10px); }
+  .gm-tab[aria-current='page']::before { inset: -4px -2px -6px; }
+  .gm-tab svg { width: clamp(26px, 8vw, 32px); height: auto; }
+  .gm-tab[aria-current='page']::before { opacity: 1; transform: none; }
+  .gm-tab:active svg { transform: translateY(2px); }
+  .gm-tab:focus-visible { outline: 3px solid var(--color-cream); outline-offset: -3px; }
+
+  /* Motion states (one vocabulary; durations from --mo-*). Enter: rise + fade in, ease-out. Exit: fade + sink, ease-in. */
+  :root { --mo-in: 420ms; --mo-out: 280ms; --mo-step: 70ms; }
+  [data-mo='enter'] { animation: mo-in var(--mo-in) var(--ease-out) both; }
+  [data-mo='enter'][data-delay='1'] { animation-delay: 120ms; }
+  [data-mo='exit'] { animation: mo-out var(--mo-out) var(--ease-in) both; pointer-events: none !important; }
+  [data-mo] .mo-stagger > * { animation: mo-in var(--mo-in) var(--ease-out) both; animation-delay: calc(var(--i, 0) * var(--mo-step) + 80ms); }
+  [data-mo='exit'] .mo-stagger > * { animation: none; }
+  [data-mo='hud'] { animation: mo-fade var(--mo-in) var(--ease-out) both; }
+  [data-mo='hud-exit'] { animation: mo-fade-out 300ms var(--ease-in) both; pointer-events: none !important; }
+  @keyframes mo-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+  @keyframes mo-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(10px); } }
+  @keyframes mo-fade { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes mo-fade-out { from { opacity: 1; } to { opacity: 0; } }
+  .mo-screen { position: absolute; inset: 0; display: flex; flex-direction: column; min-height: 0; }
+
+  /* Reduced motion: crossfades only (beats the global 0.01ms rule for these opacity-only fades) */
+  @media (prefers-reduced-motion: reduce) {
+    [data-mo='enter'], [data-mo] .mo-stagger > *, [data-mo='hud'] { animation: mo-fade 300ms linear both !important; }
+    [data-mo='exit'], [data-mo='hud-exit'] { animation: mo-fade-out 240ms linear both !important; }
+    .gm-face, .gm-tab, .gm-tab::before { transition: none !important; }
+    .gm-btn:active .gm-face, .gm-tab[aria-current='page'] { transform: none; }
+  }
+}

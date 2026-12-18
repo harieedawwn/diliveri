@@ -6,14 +6,18 @@ import { Heading, Node } from '../core/grid';
 import { createOrder, createTickets, difficultyTier, Order } from '../core/orders';
 import { freshSave, loadSave, MinimapPos, Save, writeSave } from '../core/save';
 import type { CrashReason, RunSim } from '../state/RunSim';
-import type { GameView, HudSnapshot, PendingView } from '../state/store';
+import type { EndRunView, GameView, HudSnapshot, LastRunView, PendingView, Tab } from '../state/store';
+
+type Publish = (p: Partial<GameView> & { endRun?: EndRunView | null }) => void;
 
 export interface RunState {
   order: Order; tip: number; intact: boolean; continuesUsed: number; chain: number; orderIdx: number; runCash: number; delivered: number;
+  orderCash: number; coinCash: number; bestMult: number;
 }
-export type Sfx = (e: 'pickup' | 'deliver' | 'crash' | 'graze' | 'button' | 'jump' | 'land' | 'swipe' | 'slide') => void;
+export type Sfx = (e: 'pickup' | 'deliver' | 'crash' | 'graze' | 'button' | 'jump' | 'land' | 'swipe' | 'slide' | 'tick') => void;
 type Storage = Parameters<typeof loadSave>[0];
 const COURIERS = ['female', 'male'] as const;
+const FRESH = { orderCash: 0, coinCash: 0, bestMult: 1 };
 
 export class Game {
   save: Save;
@@ -24,9 +28,11 @@ export class Game {
   timeScale = 1;
   cancelled = false; crashReason: CrashReason | null = null;
   stamp: { amount: number; mult: number; key: number } | null = null;
-  private nonce = 0; private stampKey = 0;
+  /** Last finished run (receipt on the main screen); kept in memory only. */
+  lastRun: LastRunView | null = null;
+  private nonce = 0; private stampKey = 0; private endKey = 0;
 
-  constructor(readonly sim: RunSim, private storage?: Storage, readonly sfx: Sfx = () => {}, private publish: (p: Partial<GameView>) => void = () => {}) {
+  constructor(readonly sim: RunSim, private storage?: Storage, readonly sfx: Sfx = () => {}, private publish: Publish = () => {}) {
     this.save = storage === undefined ? loadSave() : loadSave(storage);
     sim.power.upgrades = this.save.upgrades;
     sim.onCrash = (r) => this.crashed(r);
@@ -65,7 +71,7 @@ export class Game {
   startRun(kind: OrderKind): boolean {
     const order = this.tickets[kind];
     if (!order) return false;
-    this.run = { order, tip: order.tipMax, intact: true, continuesUsed: 0, chain: 0, orderIdx: 0, runCash: 0, delivered: 0 };
+    this.run = { order, tip: order.tipMax, intact: true, continuesUsed: 0, chain: 0, orderIdx: 0, runCash: 0, delivered: 0, ...FRESH };
     delete this.save.pending; this.persist();
     this.begin(this.save.lastNode, this.save.lastHeading);
     return true;
@@ -76,7 +82,7 @@ export class Game {
     if (!p) return false;
     const m = applyContinue({ tip: p.tip, intact: true, chain: 0, continuesUsed: p.continuesUsed });
     if (!m) return false;
-    this.run = { order: p.order, tip: m.tip, intact: m.intact, continuesUsed: m.continuesUsed, chain: m.chain, orderIdx: 0, runCash: 0, delivered: 0 };
+    this.run = { order: p.order, tip: m.tip, intact: m.intact, continuesUsed: m.continuesUsed, chain: m.chain, orderIdx: 0, runCash: 0, delivered: 0, ...FRESH };
     this.save.lastNode = p.respawnNode; this.save.lastHeading = p.respawnHeading;
     this.persist();
     this.begin(p.respawnNode, p.respawnHeading, CONTINUE.uTurnCharges);
@@ -95,7 +101,7 @@ export class Game {
     const r = this.run;
     if (!r) return;
     const c = coinCash(n);
-    this.save.cash += c; r.runCash += c;
+    this.save.cash += c; r.runCash += c; r.coinCash += c;
     this.sfx('pickup');
   }
   private grazed(): void {
@@ -110,7 +116,7 @@ export class Game {
     const r = this.run, sim = this.sim;
     if (!r) return;
     const amount = payout(r.order.kind, r.tip, r.intact, r.chain), mult = chainMultiplier(r.chain);
-    this.save.cash += amount; r.runCash += amount; r.delivered++;
+    this.save.cash += amount; r.runCash += amount; r.orderCash += amount; r.delivered++; r.bestMult = Math.max(r.bestMult, mult);
     const b = this.save.best;
     b.delivered++; b.runCash = Math.max(b.runCash, r.runCash); b.chain = Math.max(b.chain, r.chain + 1);
     this.save.lastNode = sim.seg.from; this.save.lastHeading = sim.seg.heading;
@@ -122,7 +128,7 @@ export class Game {
       next = createOrder({ seed: this.save.seed, from: sim.seg.far, kind: 'standard', orderIndex: r.orderIdx, chain: r.chain, nonce: ++this.nonce });
     }
     this.sfx('deliver'); this.persist();
-    if (!next) { this.screen = 'main'; this.toMain(); return; }
+    if (!next) { this.keepLastRun(r); this.screen = 'main'; this.toMain(); return; }
     r.order = next; r.tip = next.tipMax; r.intact = true; r.continuesUsed = 0;
     sim.tier = difficultyTier('standard', r.orderIdx);
     sim.setOrder(next);
@@ -139,9 +145,15 @@ export class Game {
       if (r.continuesUsed >= CONTINUE.maxPerOrder) { delete this.save.pending; this.cancelled = true; }
       else this.save.pending = { order: r.order, tip: r.tip, continuesUsed: r.continuesUsed, respawnNode: node, respawnHeading: heading };
       this.save.best.runCash = Math.max(this.save.best.runCash, r.runCash);
+      this.keepLastRun(r);
     }
+    const earned = r ? r.runCash : 0;
     this.run = null; this.persist();
     this.emit();
+    this.publish({ endRun: { before: this.save.cash - earned, earned, key: ++this.endKey } });
+  }
+  private keepLastRun(r: RunState): void {
+    this.lastRun = { delivered: r.delivered, orderCash: r.orderCash, coinCash: r.coinCash, bestMult: r.bestMult, earned: r.runCash };
   }
   /** Test/QA hook: crash right now. */
   forceCrash(reason: CrashReason = 'obstacle'): void { this.sim.phase = 'crashed'; this.crashed(reason); }
@@ -162,7 +174,8 @@ export class Game {
     this.save.couriers.selected = c; this.persist(); this.emit();
   }
   setMinimapPos(p: MinimapPos): void { this.save.settings.minimap = p; this.persist(); this.emit(); }
-  openShop(on: boolean): void { this.screen = on ? 'shop' : 'main'; this.emit(); }
+  /** Dock tabs (main screen, orders, courier picker, upgrades, settings). Only from the menus, never mid-run. */
+  openTab(t: Tab): void { if (this.screen === 'run') return; this.screen = t; this.emit(); }
   resetSave(): void { this.save = freshSave(this.save.seed); this.sim.power.upgrades = this.save.upgrades; this.persist(); this.toMain(); }
 
   pendingView(): PendingView | null {
@@ -173,7 +186,7 @@ export class Game {
     const s = this.save;
     this.publish({
       screen: this.screen, cash: s.cash, tickets: this.tickets, pending: this.pendingView(), courier: s.couriers.selected,
-      minimapPos: s.settings.minimap, upgrades: { ...s.upgrades }, crashReason: this.crashReason, cancelled: this.cancelled, stamp: this.stamp,
+      minimapPos: s.settings.minimap, upgrades: { ...s.upgrades }, stamp: this.stamp, lastRun: this.lastRun,
     });
   }
   /** Fill the run part of the HUD snapshot (called a few times per second). */

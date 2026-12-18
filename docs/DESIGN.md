@@ -1,65 +1,56 @@
-# Diliveri UI design (locked in P03)
+# Diliveri UI design (P18: game set over the kraft set)
 
-Diegetic courier stationery: kraft paper, receipt stock, perforated tickets, rubber stamps, worn metal crate plates, keycaps. One accent: stamp orange.
-Source of truth: `src/styles/tokens.css` (Tailwind 4 `@theme`) + `src/styles/components.css` (`dl-*` classes). Canvas mirror: `src/ui/palette.ts`.
-Never use raw hex in `src/ui/**` — use token classes (`bg-paper`, `text-ink-2`, `border-stamp`…) or `PAL.*` on canvas.
+Direction (spec v3, Gemini mockups `docs/ref/ui/*.jpg`): a bright mobile-runner UI on top of the warm Vietnamese street.
+Navy translucent pills and cards, a warm-yellow bevelled CTA, mint confirm, tomato hazard, cream display type with a dark
+stroke and hard drop shadow, a bottom 5-tab dock. **Kraft stays** for paper things: order tickets, the receipt, stamps.
+Text stays plain and short (no exclamations, no mascot speech, no crash headlines).
+Source of truth: `src/styles/tokens.css` (Tailwind 4 `@theme`), `src/styles/game.css` (`gm-*` kit + motion), `src/styles/components.css` (`dl-*` kraft), `src/styles/runner.css` (`rn-*` screens).
+No raw hex in `src/runner/ui/**`: use `var(--color-*)` or classes.
 
-## Palette
+## Palette (game set)
 | Token | Hex | Use |
 |---|---|---|
-| paper-hi / paper / paper-lo | #f8f1e2 / #efe4cd / #e2d2b3 | receipts, tickets, clipboards |
-| kraft / kraft-dk | #c49a6c / #9c744b | desk, board frames, packing/map backdrop |
-| rule / rule-dk | #c8b48f / #a08b68 | dashed rules, hairlines |
-| ink / ink-2 / ink-3 | #26211d / #5a4e44 / #8a7a69 | text, primary → muted |
-| stamp / stamp-dk / stamp-ink | #cf5a34 / #a9432a / #8c3520 | the only accent: primary buttons, stamps, selection |
-| stamp-tint / stamp-rule | #f2d6c2 / #dca88c | special-order ticket paper, warn notes |
-| ok / ok-tint / ok-rule | #3d6b5f / #dfe7dc / #a9c0b2 | "Đã có", unlocked, calm tags |
-| metal / metal-2 / metal-3 / metal-hi | #2a2724 / #3a3632 / #57514a / #8e857a | order board, crate grid, dev device |
+| navy / navy-2 / navy-3 / navy-line | #0e2244 / #163463 / #24497f / #4a6fa8 | pills (`--navy-80` = navy @ 80 %), cards, dock, rims |
+| cta / cta-2 / cta-dk | #ffc21a → #ff9f0a / #b45c00 | primary button face gradient / bevel; active tab; titles |
+| mint / mint-2 / mint-dk | #3fbf6f / #2fa85b / #1d7038 | confirm button, normal-order price tag, `+amount` |
+| tomato / tomato-dk | #e8452c / #9e2412 | hard-order price tag, low tip bar, hazards |
+| cream / cream-2 | #fff6e0 / #f3dfb4 | display text fill, secondary text on navy |
+| outline | #1b1305 | text stroke, button/card outline, hard shadows |
+| bill / sky / cardboard | #4fb86a / #3fa0e8 / #c9965e | icon fills (cash, shield, box) |
+Kraft set (paper, ink, stamp, ok, metal) unchanged; see tokens.css.
 
 ## Type
 | Role | Font | Notes |
 |---|---|---|
-| Display (`font-display`, `.dl-head`, buttons) | Barlow Condensed 500/600/700 (vietnamese+latin subsets) | UPPERCASE, +0.02–0.08em tracking |
-| Body | Be Vietnam Pro 400–700 | sentences, notes, addresses |
-| Mono (`font-mono`) | JetBrains Mono 500/700 (vietnamese+latin) | money, weights, receipt lines, keycaps |
-Scale (px): 11 · 12 · 13 · 15 · 17 · 19–22 (buttons) · 24–30 (titles) · clamp(52px,15vh,128px) wordmark. Prefer `clamp(min, vh, max)` for titles so 360px-tall screens fit.
-Money stays lowercase "đ": uppercase only labels, never values.
+| Display (`.gm-out`, buttons, tabs, titles) | Barlow Condensed 800 (vietnamese + latin subsets, self-hosted via @fontsource) | UPPERCASE, cream fill, `--stroke` 3–9 px dark stroke under the fill (`paint-order: stroke fill`), 2–6 px hard shadow |
+| Numbers (`.gm-num`) | Barlow Condensed 800, tabular digits | money never uppercased: lowercase `đ` (`.gm-money` on buttons) |
+| Body | Be Vietnam Pro 400–700 | notes, ticket lines |
+| Mono | JetBrains Mono 500/700 | receipt leaders, HUD status |
 
-## Spacing, radius, shadow
-- Spacing 4 / 8 / 12 / 16 / 24 (`--space-*`); tap target `--tap` 44px minimum, primary buttons 48px.
-- Radius: `rounded-xs` 2px (tickets, ghost buttons) · `rounded-tag` 3px (paper, stamps) · `rounded-plate` 6px (metal plates, kraft boards). Round only joystick, toggles, minimap compass.
-- Shadow: `shadow-paper` (resting sheet), `shadow-lift` (modal/board), `shadow-press`.
-- Textures: inline SVG data URIs only (`--tex-noise`, `--tex-fibre`, `--tex-scratch`). No PNG textures.
-
-## Components (`dl-*`)
-| Class | Look | Used in |
+## Components
+| Piece | Class / component | Notes |
 |---|---|---|
-| `dl-paper`, `dl-paper-hi` | textured sheet | clipboards, HUD, labels |
-| `dl-kraft` | kraft board | Packing, Map |
-| `dl-receipt` | zigzag-torn receipt | Result |
-| `dl-ticket`, `dl-ticket-note` | punched-hole ticket (pink = special) | Orders, Packing tray |
-| `dl-stamp`, `-ok`, `-ink` | tilted rubber stamp | cargo tags, "Đã bàn giao", "Đã có" |
-| `dl-btn` + `dl-btn-primary` / `dl-btn-ghost` | stamped orange ticket / double-ruled ink box | all actions |
-| `dl-key` | keycap hint | E, Q, F9, Enter |
-| `dl-metal`, `dl-metal-key` | riveted worn plate, cream keycap (orange when `aria-pressed`) | order board, crate grid, dev panel |
-| `dl-clip` | binder clip on top edge (parent `relative`) | Pause, Map list |
-| `dl-seg` | ink segmented strip | quality |
-| `dl-leader` | label ……… value | receipt rows |
-| `dl-tag` | paper strip with orange edge | HUD status |
-| `dl-scrim` | warm dark left-weighted scrim, no blur | every modal |
+| Bevelled button | `Btn` (`gm-btn gm-cta|mint|navy|cream gm-xl|md|sm`) | outer box = bevel colour + outline; `.gm-face` sinks 3 px on press (transform only) |
+| Pill | `gm-pill`, `CashPill` | navy @ 80 %, light rim, hard shadow; cash icon + outlined number |
+| Card | `gm-card`, `gm-tile` | navy gradient, rim, outline; icon tile 56 px |
+| Dock | `gm-dock` + `gm-tab` | 5 tabs ĐƠN · NHÂN VẬT · CHẠY · NÂNG CẤP · CÀI ĐẶT; active = raised yellow key |
+| Tickets / receipt / stamps | `dl-ticket`, `dl-receipt`, `dl-stamp` | kraft; main screen uses compact tickets with a coloured price tag |
+| Segmented | `rn-seg` | settings rows (sound, minimap corner) |
+| Icons | `ui/icons.tsx` registry | SVG on a 24 grid; no emoji, no icon font |
 
 ## Screens → reference
-| Screen | Ref | Concept |
+| Screen | Ref | Notes |
 |---|---|---|
-| StartScreen | ui-main-menu-male | left dark gradient over live 3D, wordmark + orange rule + spaced subtitle, orange tab on focused item |
-| OrderAppModal | ui-order-board | metal board, pinned tickets, stamps, tape counter, stamped CTA |
-| PackingModal | ui-packing | kraft board: clipboard tray (left), metal crate bays (right) |
-| ResultModal | ui-result-receipt | torn receipt, stamp, mono leaders |
-| PauseModal | ui-pause-settings | clipboard |
-| UpgradeModal | ui-upgrade-workshop | notebook spread, boxed headings, hatched locked rows |
-| MapModal | ui-map-upgrade | folded paper map on kraft desk + clipped zone list |
-| DevModePanel | ui-dev-mode-panel | metal device with keycaps + toggles |
-| HUD / TouchControls | ui-dev-mode-panel (corner) | paper-compass minimap, paper tags, keycap buttons |
+| Main (`MainScreen`) | main.jpg | gear, cash pill, logo, 2 tickets (or the pending one with "Còn N lượt"), last-run line, big CHẠY, dock |
+| HUD (`Hud`) | hud.jpg | yellow pause · tip pill with draining bar · cash pill; minimap square + navy turn card; status pill; power-up rings on the right edge |
+| Upgrades (`ShopScreen`) | upgrades.jpg | navy cards: icon tile, name, note, tier dots, yellow price |
+| Courier picker (`PickerScreen`) | courier-picker.jpg | two portrait cards (Linh / Minh), gold + stamp when chosen, mint Xác nhận |
+| Orders (`OrdersScreen`) | delivered-receipt.jpg | full tickets + last-run kraft receipt (tap-to-open from the main screen) |
+| Settings (`SettingsScreen`) | — | same rows as the pause panel |
+| End of run (`EndRun`) | spec v3 "End of run" | money line only: wallet → `+earned` → count-up → moves into the wallet slot |
+
+## Motion (spec v3 rules; `ui/motion.ts`, `[data-mo]` in game.css)
+Transform + opacity only. Enter 420 ms ease-out (rise 14 px + fade), exit 280 ms ease-in, children staggered 70 ms; count-ups 950 ms ease-out with a quiet tick; no bounce. Tab screens cross-switch (`ScreenSwitch`), menus ↔ run fade (`Presence`). Reduced motion: crossfades only (game.css overrides the global 0.01 ms rule for these fades).
 
 ## Rules
-No glassmorphism/backdrop blur, no purple, no emoji icons, no uniformly rounded cards, no fake data. `prefers-reduced-motion` disables press transforms (global rule in `index.css`). Test at 740×360 landscape and 21:9.
+No glassmorphism/backdrop blur, no purple, no emoji icons, no fake data. ≥ 44 px targets, 360 px wide without horizontal scroll, safe areas on every edge.

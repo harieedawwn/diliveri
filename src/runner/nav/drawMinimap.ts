@@ -6,7 +6,7 @@ import { edgeState, Node, step } from '../core/grid';
 const P = GRID.pitch;
 const FWD_EDGES = ['E', 'S'] as const;
 const xs: number[] = []; // cul-de-sac end points, reused every frame
-const COL = { bg: '#efe6cf', street: '#b9ab8c', casing: '#2b2620', route: '#e8a21a', cul: '#b3321f', flag: '#b3321f', me: '#26211d' };
+const COL = { bg: '#1d3a66', street: '#6a89b8', casing: '#0b1830', route: '#ffc21a', cul: '#e8452c', flag: '#e8452c', me: '#fff6e0' }; // P18 navy map (hud.jpg)
 
 export interface MapView {
   seed: number; x: number; z: number; yaw: number; speed: number; big: boolean;
