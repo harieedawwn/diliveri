@@ -73,3 +73,24 @@ for (const lane of [0, 1, 2] as Lane[]) for (const dir of ['left', 'right'] as c
     for (let k = 0; k < 10; k++) { sim.step(1 / 60); let dy = sim.yaw - py; if (dy > Math.PI) dy -= 2 * Math.PI; assert.ok(Math.abs(dy) < 0.05, 'no snap after the arc'); py = sim.yaw; }
   });
 }
+
+test('late grace: a swipe just after the commit line still turns, from any lane and mid lane-change', () => {
+  for (const lane of [0, 1, 2] as Lane[]) {
+    const { sim } = at(ALL, P - 7.5, lane); // 0.5 m before the commit line
+    let k = 0;
+    while (sim.toCommit > -0.5 && k++ < 300) sim.step(1 / 60); // now 0.5 m past it
+    assert.equal(sim.turn, 'pending', 'commit is deferred by the grace');
+    sim.laneB = ((lane + 1) % 3) as Lane; sim.laneT = 0.3; // mid lane-change
+    sim.input('right');
+    assert.equal(sim.armed, 'right', `lane ${lane}`);
+    untilCommit(sim);
+    assert.equal(sim.turn, 'right');
+  }
+});
+test('late grace: a swipe after the grace is a plain lane change', () => {
+  const { sim } = at(ALL, P - 7.5, 1);
+  let k = 0;
+  while (sim.turn === 'pending' && k++ < 300) sim.step(1 / 60);
+  sim.input('right');
+  assert.equal(sim.armed, null);
+});

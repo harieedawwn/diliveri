@@ -17,7 +17,7 @@ character/poseLayers.ts · 149 ·  · AddBoneEulerFn, SlerpRestEulerFn, WingLagS
 character/rigBones.ts · 61 ·  · RigBones, BONE_NAMES, collectRigBones
 character/softTexture.ts · 14 ·  · createSoftRadialTexture
 character/types.ts · 94 ·  · CharacterMotionSnapshot, CharacterRig, CourierGender, OneShotClip, VehicleKind, RoadsideIncidentType
-content/vi.ts · 85 · Nguồn chữ duy nhất cho giao diện người chơi. Giọng: ngắn, khô, bình thản (docs/bible.md). · VI, formatMoney
+content/vi.ts · 82 · Nguồn chữ duy nhất cho giao diện người chơi. Giọng: ngắn, khô, bình thản (docs/bible.md). · VI, formatMoney
 index.css · 53 · 
 main.tsx · 6 · 
 runner/RunnerApp.tsx · 93 · Runner root: canvas + input + screens. ?seed=123 fixes the city, ?debug=1 shows hitboxes and the perf line. · RunnerApp
@@ -37,10 +37,10 @@ runner/art/street.ts · 32 · Route cues (road arrow, overhead sign) and the cul
 runner/art/streetLayout.ts · 84 · Pure placement rules for the street kit (docs/spec/art-kit.md §3–§4). No three.js: returns module names and · SLOTS, FRONTAGE_VARIANTS, ROAD_VARIANTS, frontageLayout, roadLayout, junctionLayout, closedLayout, deadEndLayout
 runner/config/charTuning.ts · 6 · Animation-related tuning kept for the character rig (subset of the legacy TUNING). · CharTuning, TUNING, resetTuning
 runner/config/navTuning.ts · 18 · Navigation UI numbers (spec v2 §6): turn card, minimap, hold-to-enlarge. · NAV, MINIMAP
-runner/config/tuning.ts · 254 · Every number from docs/spec/runner.md. Section numbers refer to the spec. Starting values, tunable. · INPUT, GRID, TURN, ROUTE, ORDERS, PLAYER, OBSTACLE, SPAWN, …
+runner/config/tuning.ts · 246 · Every number from docs/spec/runner.md. Section numbers refer to the spec. Starting values, tunable. · INPUT, GRID, TURN, ROUTE, ORDERS, PLAYER, OBSTACLE, SPAWN, …
 runner/core/coins.ts · 79 · Tip coins (`xu tip`, spec v2 §8): a line along the safe path through the rows, ending in the route lane. Pure. · CoinSlot, LiveCoin, CoinParams, placeCoins, collectCoins
 runner/core/collision.ts · 54 · Player vs obstacle boxes (spec §8). Pure. · CollisionResult, PlayerBody, lateralX, lethal, checkCollision, resolveGraze, hitsWall, culDeSacWallZ
-runner/core/economy.ts · 44 · Tip, payout, graze and continue rules (spec §7, §8, §12). Pure. · OrderKind, Trait, RunMoney, chainMultiplier, tipDrainPerSecond, drainTip, payoutRaw, payout, …
+runner/core/economy.ts · 39 · Tip, payout and graze rules (spec §7, §8). Pure. · OrderKind, Trait, RunMoney, chainMultiplier, tipDrainPerSecond, drainTip, payoutRaw, payout, …
 runner/core/grid.ts · 123 · City grid (spec §4). Pure function of (seed, i, j). · Heading, HEADINGS, Node, Edge, EdgeState, left, right, back, …
 runner/core/hash.ts · 29 · Deterministic integer hash and seeded RNG. Pure. · hash32, hash01, mulberry32
 runner/core/math.ts · 12 · Small pure math helpers (copied from the legacy rules so kept code does not import legacy). · wrapAnglePi, dampScalar
@@ -49,11 +49,11 @@ runner/core/orders.ts · 68 · Order creation (spec §7). Pure and deterministic
 runner/core/patterns/compose.ts · 73 · Segment composer (spec v2 §8): breather -> 1-3 patterns -> breather -> turn window. Pure, seeded. · ComposeParams, innerGap, eligible, composeRows
 runner/core/patterns/patterns.ts · 60 · Hand-authored obstacle patterns (spec v2 §8). Data only. dz = metres from the pattern start to the row's near  · PatternRow, Pattern, PATTERNS
 runner/core/router.ts · 84 · Route guidance: BFS over routable edges in a bounded box (spec §6). · Move, relativeMove, bfsDistances, distanceBlocks, bestExit, bestExitToEdge, distanceToEdgeBlocks
-runner/core/save.ts · 102 · Save schema, versioned load/migrate (spec §14). Never throws. · MinimapPos, Save, Migration, MIGRATIONS, freshSave, migrate, parseSave, serializeSave, …
+runner/core/save.ts · 95 · Save schema, versioned load/migrate (spec §14). Never throws. · MinimapPos, Save, Migration, MIGRATIONS, freshSave, migrate, parseSave, serializeSave, …
 runner/core/spawner.ts · 88 · Obstacle and pickup spawner for one segment (spec §8, §9, §11). Pure, seeded. · PickupKind, PickupSlot, SpawnParams, SpawnResult, dropLaneOf, dropZ, turnWindow, spawnSegment
 runner/core/speed.ts · 8 · Run speed curve (spec §9): start speed, per-order bump, ramp to the cap. · speedAt
-runner/core/turns.ts · 45 · Hybrid swipe-turn (spec v2 §3/§5). Pure: the sim asks what a swipe means near a junction and what happens at t · Lane, Side, TurnResult, ExitSet, SwipeCtx, SwipeOutcome, onSwipe, resolveAtCommit, …
-runner/input/gestures.ts · 67 · Swipe / double-tap / keyboard -> runner actions (spec §3). Swipes fire on pointer move, not on release. · attachInput
+runner/core/turns.ts · 46 · Hybrid swipe-turn (spec v2 §3/§5). Pure: the sim asks what a swipe means near a junction and what happens at t · Lane, Side, TurnResult, ExitSet, SwipeCtx, SwipeOutcome, onSwipe, resolveAtCommit, …
+runner/input/gestures.ts · 68 · Swipe / double-tap / keyboard -> runner actions (spec §3). Swipes fire on pointer move, not on release. · attachInput
 runner/nav/drawMinimap.ts · 79 · Minimap painter (spec v2 §6): heading-up 2D canvas. Called from a throttled loop, reads plain numbers, no Reac · MapView, ahead, drawMinimap
 runner/nav/feed.ts · 24 · Shared per-sim navigation cache: the turn card and the minimap read the same plan, recomputed only when the se · NavFeed, navFor
 runner/nav/route.ts · 31 · Turn-by-turn guidance for the HUD turn card and the minimap route line (spec v2 §6). Pure: no React, no three. · NavAction, NavInput, NavPlan, planRoute, roundedMeters
@@ -64,21 +64,21 @@ runner/scene/RunnerScene.tsx · 89 · R3F scene root: one useFrame steps the sim
 runner/scene/WorldView.ts · 252 · Three.js side of the world: pooled street pieces, obstacles and route guides, synced from RunSim. · WorldView
 runner/scene/layout.ts · 65 · Which street pieces are visible around the courier (spec §15): the current street, the junction ahead, · PieceSpec, visiblePieces, streetPoint
 runner/scene/warm.ts · 20 · Uploads every street variant to the GPU once at boot (shared geometries), so the first sight of a piece · warmStreet
-runner/state/RunSim.ts · 298 · Per-frame run simulation (plain TS, no React, no three). step() allocates nothing; segment changes do. · Action, CrashReason, COMMIT_D, RunSim
+runner/state/RunSim.ts · 311 · Per-frame run simulation (plain TS, no React, no three). step() allocates nothing; segment changes do. · Action, CrashReason, COMMIT_D, RunSim
 runner/state/junctionInput.ts · 33 · Hybrid swipe-turn inputs for the junction ahead (spec v2 §3): arm, buffer in the air, Flash auto-arm. · turnSwipe, releaseTurnBuffer, flashSteer
 runner/state/segment.ts · 90 · Segment bookkeeping for the run simulation: which street the courier is on, its obstacle rows and the · P, HALF_W, FWD, RIGHT, headingYaw, SimRow, SimPickup, SimCoin, …
-runner/state/store.ts · 46 · Screen + HUD state (zustand). The simulation lives in RunSim and the rules in systems/Game; this only mirrors · Screen, Tab, PendingView, StampView, EndRunView, LastRunView, HudSnapshot, GameView, …
+runner/state/store.ts · 45 · Screen + HUD state (zustand). The simulation lives in RunSim and the rules in systems/Game; this only mirrors · Screen, Tab, StampView, EndRunView, LastRunView, HudSnapshot, GameView, EMPTY_HUD, …
 runner/state/turnArc.ts · 41 · Quarter-circle turn arc (spec v2 §3): all three lanes share one centre, so the lane is kept (left stays left) · TurnArc
-runner/systems/Game.ts · 205 · Delivery loop and meta rules (spec §2, §7, §11–§14): orders, tip, chain, payout, crash/continue, shop, save. · RunState, Sfx, Game
+runner/systems/Game.ts · 182 · Delivery loop and meta rules (spec §2, §7, §11–§14): orders, tip, chain, payout, crash (the run ends, no conti · RunState, Sfx, Game
 runner/systems/events.ts · 38 · Per-frame world events checked by RunSim: delivery drop point and pickup touch. Pure functions over the sim. · checkDrop, dropHint, checkPickups
 runner/systems/powerups.ts · 48 · Pickup timers (spec §11). Pure; RunSim owns one instance and ticks it with scaled time. · Upgrades, Powerups
 runner/systems/types.ts · 4 · Type re-exports so UI and store import one place.
 runner/ui/EndRun.tsx · 64 · End of run = money count, nothing else (spec v3 "End of run"). The courier falls and the HUD fades (RunnerApp) · EndRun
 runner/ui/Hud.tsx · 59 · Run HUD (hud.jpg): top band = yellow pause · tip pill with draining bar · cash pill; under it the minimap squa · Hud
 runner/ui/Kit.tsx · 37 · Small shared UI pieces: bevelled button (the face sinks on press; transform only), navy cash pill, screen head · Btn, CashPill, ScreenTitle
-runner/ui/MainScreen.tsx · 69 · Main tab (main.jpg): logo, two order tickets (or the pending order), last-run line, big CHẠY above the dock. · MiniTicket, MainScreen
+runner/ui/MainScreen.tsx · 61 · Main tab: logo, last-run line and the big BẮT ĐẦU button. It opens the order choice (2 tickets); picking one s · MiniTicket, MainScreen
 runner/ui/Minimap.tsx · 62 · Minimap (spec v2 §6): canvas redrawn ~20 fps from refs, not React state. Press-and-hold enlarges it and slows  · mapSize, Minimap
-runner/ui/OrdersScreen.tsx · 56 · ĐƠN tab: the tickets in full (pay, tip, trait note) and the last run's receipt (delivered-receipt.jpg, kraft). · OrdersScreen
+runner/ui/OrdersScreen.tsx · 53 · ĐƠN tab: the tickets in full (pay, tip, trait note) and the last run's receipt (delivered-receipt.jpg, kraft). · OrdersScreen
 runner/ui/Overlays.tsx · 34 · Delivery toast (small "Đã giao" stamp + amount near the top, never stops the run) and the pause panel. · DeliveredToast, PauseScreen
 runner/ui/PickerScreen.tsx · 58 · NHÂN VẬT tab (courier-picker.jpg): two portrait cards, the chosen one gold with a stamp; Xác nhận returns to t · PickerScreen
 runner/ui/Presence.tsx · 34 · Mount/unmount with an exit animation, and a keyed screen switch that lets the old screen leave while the new o · Presence, ScreenSwitch

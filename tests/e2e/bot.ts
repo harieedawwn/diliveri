@@ -21,7 +21,7 @@ export const BOT_K = {
 export const memStorage = () => { const m = new Map<string, string>(); return { m, getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) }; };
 
 export interface BotResult {
-  seed: number; delivered: number; crashes: Record<string, number>; continues: number; cancelled: number;
+  seed: number; delivered: number; crashes: Record<string, number>; cancelled: number;
   frames: number; seconds: number; violations: string[]; segments: number; uturns: number; maxSpeed: number;
 }
 
@@ -61,14 +61,14 @@ const payoutSpec = (kind: 'standard' | 'hard', tip: number, intact: boolean, cha
 };
 
 export interface BotOpts { orders?: number; maxSeconds?: number; kind?: 'standard' | 'hard'; chaosEvery?: number }
-/** chaosEvery: force a crash every N seconds of run time to exercise crash/continue/cancel. */
+/** chaosEvery: force a crash every N seconds of run time to exercise crash -> new run. */
 export function runBot(seed: number, o: BotOpts = {}): BotResult {
   const targetOrders = o.orders ?? 3, maxSeconds = o.maxSeconds ?? 1200, kind = o.kind ?? 'standard';
   const store = memStorage();
   const sim = new RunSim(seed);
   const game = new Game(sim, store);
   game.setSeed(seed);
-  const res: BotResult = { seed, delivered: 0, crashes: {}, continues: 0, cancelled: 0, frames: 0, seconds: 0, violations: [], segments: 0, uturns: 0, maxSpeed: 0 };
+  const res: BotResult = { seed, delivered: 0, crashes: {}, cancelled: 0, frames: 0, seconds: 0, violations: [], segments: 0, uturns: 0, maxSpeed: 0 };
   const bad = (m: string) => { if (res.violations.length < 40) res.violations.push(`seed ${seed} t=${res.seconds.toFixed(1)}: ${m}`); };
 
   const deliver = sim.onDeliver!;
@@ -81,12 +81,10 @@ export function runBot(seed: number, o: BotOpts = {}): BotResult {
     res.delivered++;
   };
   const crashed = sim.onCrash!;
-  sim.onCrash = (reason) => { // continue respawn = last junction passed, facing the entered street
-    const node = { ...sim.seg.from }, heading = sim.seg.heading;
+  sim.onCrash = (reason) => { // no continue (v4): the run ends, the next run starts where the city left off
     crashed(reason);
     res.crashes[reason] = (res.crashes[reason] ?? 0) + 1;
-    const p = game.save.pending;
-    if (p && (p.respawnNode.i !== node.i || p.respawnNode.j !== node.j || p.respawnHeading !== heading)) bad(`pending respawn ${JSON.stringify(p.respawnNode)}/${p.respawnHeading} != ${JSON.stringify(node)}/${heading}`);
+    if ('pending' in game.save) bad('a pending order was saved after a crash');
   };
 
   const start = () => {
@@ -101,25 +99,14 @@ export function runBot(seed: number, o: BotOpts = {}): BotResult {
   const maxFrames = maxSeconds * 60;
   let lastCharges = sim.charges, nextChaos = o.chaosEvery ?? Infinity;
   while (res.delivered < targetOrders && res.frames < maxFrames) {
-    if (game.screen === 'crash') { // stamp -> main -> Tiếp tục đơn (or fresh order after a cancel)
-      game.toMain();
-      const p = game.save.pending;
-      if (p) {
-        const tipBefore = p.tip, used = p.continuesUsed;
-        game.startPending();
-        res.continues++;
-        const s = sim.seg;
-        if (s.from.i !== p.respawnNode.i || s.from.j !== p.respawnNode.j || s.heading !== p.respawnHeading) bad('continue did not spawn at the respawn node/heading');
-        if (sim.charges !== 1) bad(`continue charges ${sim.charges} != 1`);
-        if (game.run!.tip !== tipBefore * 0.5 || game.run!.intact || game.run!.chain !== 0 || game.run!.continuesUsed !== used + 1) bad('continue rule broken');
-        if (sim.laneA !== 1 || sim.power.active().length) bad('continue lane/pickups not reset');
-      } else { res.cancelled++; start(); }
+    if (game.screen === 'crash') { // end of run -> main -> a fresh order
+      game.toMain(); res.cancelled++; start();
       lastSeg = null; continue;
     }
     if (sim.seg !== lastSeg) {
       lastSeg = sim.seg; res.segments++;
       const o = sim.order, drop = o && o.edge && `${o.edge.i},${o.edge.j},${o.edge.v}` === sim.seg.key ? (sim.seg.dir > 0 ? o.dropS : GRID.segmentLength - o.dropS) : null;
-      const startZ = sim.d - HALF_W > 1 ? sim.d - HALF_W + 10 : 0; // continue / u-turn respawn ahead of the courier
+      const startZ = sim.d - HALF_W > 1 ? sim.d - HALF_W + 10 : 0; // u-turn respawn ahead of the courier
       for (const v of segViolations(sim.seg, sim.speed, startZ, sim.seg.guide.lane, drop, drop !== null && o ? dropLaneOf(o.side, sim.seg.dir) : null)) bad(v);
       if (!sim.seg.rows.length && sim.obstacles && sim.runTime > 5) { /* empty segments are legal */ }
     }

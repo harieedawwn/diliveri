@@ -14,3 +14,4 @@
 - 2026-12-18 · P16 · Hybrid swipe-turn (window, pre-arm blinker, buffer, T-stem), lane-keeping concentric turn arc, Subway-style camera (spring yaw, roll, no jump bounce), crossfade anim controller; stutter cause: jump pulse cleared before the rig read it + slide weight pops + unsigned lean.
 - 2026-12-18 P17: art kit v2 in game (run/jog v2 strides, toss/stumble overlays, fall/cheer, OBS_GATE, COIN_TIP) + close chase camera (3.3 m / 5.0 m, vFov 72).
 - 2026-12-18 P18: UI overhaul to the Gemini mockups (navy/yellow game kit, dock, 5 tabs, restyled HUD) + money-count end of run; crash headlines removed.
+- 2026-12-18 P19: swipes lost because of a 300 ms time gate (removed); controls.spec with real CDP touch + keyboard; late grace 0.15 s, U-turn cooldown 1.2 s + buffer; no continue (save v3); BẮT ĐẦU -> order choice; couriers Evan/Navy.

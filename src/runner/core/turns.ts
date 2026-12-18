@@ -9,6 +9,7 @@ export interface SwipeCtx {
   exits: ExitSet; lane: Lane; toCommit: number;
   window: number; // turn window length (m) before the commit line
   preArm: number; // pre-arm reach (m) before the commit line
+  grace?: number; // late grace (m) after the commit line: a swipe up to this far past it still counts (v4)
   armed: Side | null; grounded: boolean;
 }
 /** arm = choose that turn; disarm = cancel the armed turn and change lane; lane = plain lane change; buffer = turn on landing; none = ignore. */
@@ -18,7 +19,7 @@ const EDGE: Record<Side, Lane> = { left: 0, right: 2 };
 const other = (s: Side): Side => (s === 'left' ? 'right' : 'left');
 
 export function onSwipe(c: SwipeCtx, dir: Side): SwipeOutcome {
-  if (c.toCommit < 0 || c.toCommit > c.preArm) return 'lane';
+  if (c.toCommit < -(c.grace ?? 0) || c.toCommit > c.preArm) return 'lane';
   const inWindow = c.toCommit <= c.window;
   const open = c.exits[dir];
   if (c.armed === dir) return 'none'; // already armed: no curb stumble

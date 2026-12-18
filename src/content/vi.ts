@@ -11,12 +11,9 @@ export const VI = {
   runner: {
     // Main screen
     cash: 'Tiền',
-    run: 'Chạy',
+    start: 'Bắt đầu',
+    chooseOrder: 'Chọn đơn',
     shop: 'Cửa hàng',
-    continueOrder: 'Tiếp tục đơn',
-    newOrder: 'Đơn mới',
-    continuesLeft: (n: number) => (n > 0 ? `Còn ${n} lượt` : 'Hết lượt'),
-    pendingTitle: 'Đơn đang dở',
     tabs: { orders: 'Đơn', picker: 'Nhân vật', main: 'Chạy', shop: 'Nâng cấp', settings: 'Cài đặt' },
     ordersTitle: 'Đơn gần đây',
     lastRunLine: (amount: number, n: number) => `Chuyến trước · ${n} đơn · +${Math.round(amount).toLocaleString('vi-VN')}đ`,
@@ -29,7 +26,7 @@ export const VI = {
     tipShort: 'Boa',
     noTicket: 'Chưa có đơn gần đây.',
     courierPick: 'Chọn người giao',
-    courier: { female: 'Linh', male: 'Minh' },
+    courier: { female: 'Navy', male: 'Evan' },
     confirm: 'Xác nhận',
     trait: { standard: '', hot: 'Đồ nóng', fragile: 'Dễ vỡ' },
     traitNote: { standard: '', hot: 'Boa tụt nhanh gấp đôi.', fragile: 'Quệt xe là mất boa.' },

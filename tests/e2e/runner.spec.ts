@@ -24,7 +24,7 @@ test('corrupt localStorage: fresh save, no errors, tickets dealt', async ({ page
     await page.waitForFunction(() => (window as any).__runner?.game, null, { timeout: 30_000 });
     await page.waitForSelector('[data-testid=main]');
     const s = await ev(page, () => { const g = (window as any).__runner.game; return { v: g.save.v, cash: g.save.cash, std: !!g.tickets.standard, hard: !!g.tickets.hard, screen: g.screen }; });
-    expect(s.v, raw.slice(0, 30)).toBe(2);
+    expect(s.v, raw.slice(0, 30)).toBe(3);
     expect(Number.isInteger(s.cash) && s.cash >= 0).toBe(true);
     expect([s.std, s.hard, s.screen]).toEqual([true, true, 'main']);
   }
@@ -35,34 +35,19 @@ test('corrupt localStorage: fresh save, no errors, tickets dealt', async ({ page
   expect(errs).toEqual([]);
 });
 
-test('pending order survives a reload; Tiếp tục đơn respawns at the saved junction', async ({ page }) => {
+test('no continue: a crash ends the run and leaves no pending order, BẮT ĐẦU -> order choice -> run', async ({ page }) => {
   await boot(page);
   await startRun(page);
-  await atJunction(page, PLUS, 30, 1);
   await sim(page, (s, g) => { g.run.tip = 50; g.forceCrash('obstacle'); });
-  await page.waitForSelector('[data-testid=pending-ticket]', { timeout: 5000 });
-  const saved = await ev(page, () => JSON.parse(localStorage.getItem('diliveri.runner.v1')!).pending);
-  expect(saved.continuesUsed).toBe(0);
-  await page.goto('/', { waitUntil: 'load' }); // no ?seed: the seed must come from the save
-  await page.waitForSelector('[data-testid=pending-ticket]', { timeout: 15_000 });
-  await page.getByTestId('continue').click();
-  await page.waitForFunction(() => (window as any).__runner.game.screen === 'run');
-  const after = await sim(page, (s, g) => ({ from: s.seg.from, h: s.seg.heading, tip: g.run.tip, charges: s.charges, used: g.run.continuesUsed, intact: g.run.intact, lane: s.laneNow }));
-  expect(after.from).toEqual(saved.respawnNode);
-  expect(after.h).toBe(saved.respawnHeading);
-  expect(after.tip).toBeGreaterThan(23); // 50 x 0.5, minus a few frames of drain
-  expect(after.tip).toBeLessThanOrEqual(25);
-  expect([after.charges, after.used, after.intact, after.lane]).toEqual([1, 1, false, 1]);
-});
-
-test('"Đơn mới" drops the pending order and the save forgets it', async ({ page }) => {
-  await boot(page);
-  await startRun(page);
-  await sim(page, (s, g) => g.forceCrash('wall'));
-  await page.waitForSelector('[data-testid=pending-ticket]', { timeout: 5000 });
-  await page.getByTestId('new-order').click();
-  await page.waitForSelector('[data-testid=ticket-standard]');
+  await page.waitForSelector('[data-testid=main]', { timeout: 15_000 });
   expect(await ev(page, () => JSON.parse(localStorage.getItem('diliveri.runner.v1')!).pending)).toBeUndefined();
+  expect(await page.getByTestId('pending-ticket').count()).toBe(0);
+  expect(await page.getByTestId('continue').count()).toBe(0);
+  await page.getByTestId('run').click(); // BẮT ĐẦU opens the order choice, it does not start the run
+  await page.waitForSelector('[data-testid=ticket-standard]');
+  expect(await ev(page, () => (window as any).__runner.game.screen)).toBe('main');
+  await page.getByTestId('ticket-hard').click();
+  await page.waitForFunction(() => (window as any).__runner.game.screen === 'run', null, { timeout: 5000 });
 });
 
 test('real input: swipe lane, double-tap U-turn, swipe cancels a double-tap, 0 charges', async ({ page }) => {

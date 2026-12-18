@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { CONTINUE, ORDERS, PICKUPS } from '../config/tuning';
+import { ORDERS, PICKUPS } from '../config/tuning';
 import { RunSim } from '../state/RunSim';
 import { edgeKey } from '../core/grid';
 import { dropLaneOf, dropZ } from '../core/spawner';
@@ -59,47 +59,20 @@ test('tip drains 3/s and Slowmo freezes it', () => {
   assert.equal(game.run!.tip, ORDERS.standard.tip - 30);
 });
 
-test('continue rule: respawn at last junction, tip x 0.5, intact lost, chain reset, 3rd crash cancels', () => {
+test('no continue: a crash ends the run, loses the order and the save keeps no pending order', () => {
   const { game, sim } = make();
   game.startRun('hard');
-  game.delivered(); // chain 1, next order is standard
-  game.tick(5);
-  const tip = game.run!.tip;
-  const node = { ...sim.seg.from }, heading = sim.seg.heading;
+  game.delivered();
+  const node = { ...sim.seg.from }, heading = sim.seg.heading, cash = game.save.cash;
   game.forceCrash();
   assert.equal(game.screen, 'crash');
-  assert.deepEqual(game.save.pending!.respawnNode, node);
-  assert.equal(game.save.pending!.respawnHeading, heading);
-  assert.equal(game.save.pending!.tip, tip);
-  assert.equal(game.pendingView()!.continuesLeft, CONTINUE.maxPerOrder);
-
-  assert.ok(game.startPending());
-  assert.equal(game.run!.tip, tip * CONTINUE.tipMult);
-  assert.equal(game.run!.intact, false);
-  assert.equal(game.run!.chain, 0);
-  assert.equal(game.run!.continuesUsed, 1);
-  assert.equal(sim.charges, CONTINUE.uTurnCharges);
-  assert.deepEqual(sim.seg.from, node);
-  assert.equal(sim.seg.heading, heading);
-  assert.equal(game.screen, 'run');
-
-  game.forceCrash(); assert.ok(game.save.pending); assert.equal(game.cancelled, false);
-  assert.ok(game.startPending());
-  assert.equal(game.run!.continuesUsed, 2);
-  game.forceCrash(); // 3rd crash
-  assert.equal(game.cancelled, true);
-  assert.equal(game.save.pending, undefined);
-  assert.equal(game.startPending(), false);
-});
-
-test('a continued order pays base plus the halved tip and no intact bonus', () => {
-  const { game } = make();
-  game.startRun('standard');
-  game.forceCrash();
-  const before = game.save.cash;
-  game.startPending();
-  game.delivered();
-  assert.equal(game.save.cash - before, ORDERS.standard.base + ORDERS.standard.tip * CONTINUE.tipMult);
+  assert.equal(game.run, null);
+  assert.equal('pending' in game.save, false);
+  assert.deepEqual(game.save.lastNode, node); assert.equal(game.save.lastHeading, heading);
+  assert.equal(game.save.cash, cash);
+  game.toMain();
+  assert.equal(game.screen, 'main');
+  assert.ok(game.tickets.standard && game.tickets.hard, 'fresh tickets');
 });
 
 test('Dễ vỡ graze costs 40 tip and the intact bonus; plain graze costs 15', () => {

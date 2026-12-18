@@ -40,7 +40,8 @@ export class RunSim {
   buffered: Action | null = null;
   armed: Side | null = null; // v2 §3: turn chosen for the junction ahead (blinker)
   turnBuffer: Side | null = null; // turn swipe made in the air / mid-slide inside the window
-  pipsFlash = 0; // U-turn pips flash when a double-tap has no charge
+  pipsFlash = 0; // U-turn pips flash when a double-tap is refused (no charge, arc, past the commit line, cooldown)
+  uturnCd = 0; uturnQueued = false; // hidden cooldown after any U-turn or turn; one double-tap is queued during it
   dest: Node = { i: 0, j: 0 }; destIdx = 0;
   /** Bumped when segments change (scene rebuilds pieces/obstacles). */
   version = 0;
@@ -69,7 +70,7 @@ export class RunSim {
     this.power.clear(); this.dropDone = false; this.toss = null; this.phase = 'run'; this.crashReason = null; this.runTime = 0; this.time = 0;
     this.laneA = this.laneB = 1; this.laneT = 0; this.y = 0; this.vy = 0; this.airborne = false; this.slideT = 0;
     this.charges = opts.charges ?? UTURN.startCharges; this.junctions = 0; this.penaltyT = this.invulnT = this.pivotT = this.graceT = this.shakeT = 0;
-    this.lastGrazeAt = null; this.buffered = null; this.armed = this.turnBuffer = null; this.destIdx = 0; this.visits.clear();
+    this.lastGrazeAt = null; this.buffered = null; this.uturnCd = 0; this.uturnQueued = false; this.armed = this.turnBuffer = null; this.destIdx = 0; this.visits.clear();
     this.speed = speedAt(0, this.tier);
     this.dest = this.pickDest(start);
     this.enter(start, heading, ENTRY_D, this.speed * SPAWN.firstSecondsClear);
@@ -110,11 +111,13 @@ export class RunSim {
 
   input(a: Action): void {
     if (this.phase === 'crashed') return;
-    if (a === 'uturn' && this.phase === 'arc') return; // not between the commit line and the turn end (§3)
+    if (a === 'uturn') return this.inputUturn();
     if ((a === 'left' || a === 'right') && this.phase === 'run' && this.turn === 'pending' && !turnSwipe(this, a)) return;
     if (!this.apply(a)) this.buffered = a;
   }
   get toCommit(): number { return COMMIT_D - this.d; }
+  /** Late grace in metres: the commit is deferred this far past the commit line (never beyond where the arc starts). */
+  get graceM(): number { return Math.min(this.speed * TURN.lateGraceSeconds, ARC_D - COMMIT_D - 0.05); }
   get window(): number { return turnWindow(this.speed); }
   /** Try an action now; false = buffer it. */
   private apply(a: Action): boolean {
@@ -136,9 +139,17 @@ export class RunSim {
     }
   }
 
+  /** Double-tap: only fires on a clear street; refused attempts flash the pips, a cooldown one is queued once. */
+  private inputUturn(): void {
+    if (this.uturnCd > 0 && this.phase === 'run' && this.turn === 'pending') { this.uturnQueued = true; this.pipsFlash = 0.35; return; }
+    if (!this.canUturn()) { this.pipsFlash = 0.6; return; }
+    this.uTurn();
+  }
+  private canUturn(): boolean {
+    return this.phase === 'run' && this.turn === 'pending' && this.uturnCd <= 0 && this.pivotT <= 0 && this.d >= ENTRY_D && this.charges > 0;
+  }
   private uTurn(): boolean {
-    if (this.turn !== 'pending' || this.pivotT > 0 || this.d < ENTRY_D) return true;
-    if (this.charges <= 0) { this.pipsFlash = 0.6; return true; }
+    this.uturnCd = UTURN.cooldownSeconds;
     this.charges--;
     const h = back(this.seg.heading);
     const from = this.seg.far;
@@ -157,11 +168,12 @@ export class RunSim {
     if (this.phase === 'crashed' || this.idle) { this.yawRate = 0; if (this.idle) this.place(); return; }
     this.time += dt; this.runTime += dt;
     this.penaltyT = Math.max(0, this.penaltyT - dt); this.invulnT = Math.max(0, this.invulnT - dt);
-    this.pivotT = Math.max(0, this.pivotT - dt); this.graceT = Math.max(0, this.graceT - dt);
+    this.pivotT = Math.max(0, this.pivotT - dt); this.uturnCd = Math.max(0, this.uturnCd - dt); this.graceT = Math.max(0, this.graceT - dt);
     this.shakeT = Math.max(0, this.shakeT - dt); this.pipsFlash = Math.max(0, this.pipsFlash - dt);
     if (this.power.tick(dt)) this.invulnT = Math.max(this.invulnT, PICKUPS.flash.graceSeconds);
     this.speed = speedAt(this.runTime, this.tier) * (this.penaltyT > 0 ? 1 - UTURN.speedPenalty : 1) * this.power.speedMult;
     if (this.buffered && this.apply(this.buffered)) this.buffered = null;
+    if (this.uturnQueued && this.uturnCd <= 0) { this.uturnQueued = false; if (this.canUturn()) this.uTurn(); else this.pipsFlash = 0.6; }
     const lat0 = this.lat;
     this.stepLane(dt);
     this.stepVertical(dt);
@@ -196,7 +208,7 @@ export class RunSim {
     const rows = this.seg.rows;
     for (let k = 0; k < rows.length; k++) if (rows[k].moving) rows[k].z -= OBSTACLE.motoSpeed * dt;
     if (this.power.flashT > 0 && this.turn === 'pending') flashSteer(this);
-    if (this.turn === 'pending' && this.d >= COMMIT_D) this.commit();
+    if (this.turn === 'pending' && this.d >= COMMIT_D + this.graceM) this.commit();
     if ((this.turn === 'left' || this.turn === 'right') && this.d >= ARC_D) return this.startArc();
     if (this.seg.deadEnd && hitsWall(this.d - ENTRY_D, culDeSacWallZ())) return this.crash('wall');
     if (this.turn === 'crash' && hitsWall(this.d, P + HALF_W)) return this.crash('wall');
@@ -216,6 +228,7 @@ export class RunSim {
   private commit(): void {
     const { result, heading } = commitTurn(this.seed, this.seg, this.armed);
     this.turn = result; this.turnBuffer = null;
+    if (result === 'left' || result === 'right') this.uturnCd = UTURN.cooldownSeconds;
     if (result === 'crash') return;
     this.next = makeSeg(this.seg.far, heading, this.segOpts());
     this.version++;

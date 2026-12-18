@@ -1,7 +1,6 @@
 // Save schema, versioned load/migrate (spec §14). Never throws.
 import { SAVE } from '../config/tuning';
 import { Heading, HEADINGS, Node } from './grid';
-import type { Order } from './orders';
 
 export type MinimapPos = 'tl' | 'bl';
 export interface Save {
@@ -10,12 +9,13 @@ export interface Save {
   couriers: { owned: Array<'female' | 'male'>; selected: 'female' | 'male' };
   settings: { minimap: MinimapPos };
   lastNode: Node; lastHeading: Heading;
-  pending?: { order: Order; tip: number; continuesUsed: number; respawnNode: Node; respawnHeading: Heading };
   best: { chain: number; runCash: number; delivered: number };
 }
 export type Migration = (old: Record<string, unknown>) => Record<string, unknown>;
-/** Migrations keyed by the version they upgrade FROM. v1 -> v2 (P15): both couriers free, minimap setting. */
+/** Migrations keyed by the version they upgrade FROM. v1 -> v2 (P15): both couriers free, minimap setting. v2 -> v3 (P19): no pending order. */
 export const MIGRATIONS: Record<number, Migration> = {
+  // v2 -> v3 (P19): the continue mechanic is gone, drop the saved pending order.
+  2: (old) => { const { pending: _pending, ...rest } = old; void _pending; return rest; },
   1: (old) => ({ ...old, couriers: { owned: ['female', 'male'], selected: isObj(old.couriers) ? old.couriers.selected : 'female' }, settings: { minimap: 'tl' } }),
 };
 
@@ -65,13 +65,6 @@ function sanitize(o: Record<string, unknown>, f: Save): Save {
     lastNode: node(o.lastNode, f.lastNode), lastHeading: heading(o.lastHeading, 'N'),
     best: { chain: int(best.chain, 0, 0), runCash: int(best.runCash, 0, 0), delivered: int(best.delivered, 0, 0) },
   };
-  const p = o.pending;
-  if (isObj(p) && isObj(p.order) && isObj(p.order.edge) && (p.order.kind === 'standard' || p.order.kind === 'hard')) {
-    out.pending = {
-      order: p.order as unknown as Order, tip: num(p.tip, 0, 0), continuesUsed: int(p.continuesUsed, 0, 0, 2),
-      respawnNode: node(p.respawnNode, out.lastNode), respawnHeading: heading(p.respawnHeading, out.lastHeading),
-    };
-  }
   return out;
 }
 

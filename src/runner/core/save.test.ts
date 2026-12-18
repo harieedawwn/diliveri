@@ -1,24 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { freshSave, loadSave, migrate, parseSave, serializeSave, writeSave } from './save';
-import { createOrder } from './orders';
 
-test('round trip incl. a pending order', () => {
+test('round trip', () => {
   const s = freshSave(123);
   s.cash = 640; s.upgrades.flash = 2; s.lastNode = { i: 3, j: -4 }; s.lastHeading = 'W';
   s.couriers = { owned: ['female', 'male'], selected: 'male' };
   s.best = { chain: 4, runCash: 900, delivered: 7 };
-  const order = createOrder({ seed: 123, from: s.lastNode, kind: 'hard', orderIndex: 2, chain: 1, nonce: 1 })!;
-  s.pending = { order, tip: 61.5, continuesUsed: 1, respawnNode: { i: 3, j: -3 }, respawnHeading: 'N' };
   assert.deepEqual(parseSave(serializeSave(s)), s);
 });
 test('garbage -> fresh save, never throws', () => {
   for (const raw of [null, '', 'not json', '[]', '"x"', '123', '{"v":99}', '{"v":"a"}', '{"v":1,"cash":"lots","upgrades":5,"couriers":[],"pending":{"order":1}}']) {
     const s = parseSave(raw, () => 5);
-    assert.equal(s.v, 2);
+    assert.equal(s.v, 3);
     assert.equal(s.cash >= 0, true);
     assert.ok(s.couriers.owned.includes('female'));
-    assert.equal(s.pending, undefined);
+    assert.equal('pending' in s, false);
   }
   assert.equal(parseSave('nope', () => 77).seed, 77);
 });
@@ -33,7 +30,7 @@ test('v1 save migrates to v2: both couriers free, minimap defaults top-left, pro
   const v1 = { v: 1, seed: 7, cash: 321, upgrades: { shield: 1, flash: 0, slowmo: 0 }, couriers: { owned: ['female'], selected: 'female' },
     lastNode: { i: 2, j: 3 }, lastHeading: 'E', best: { chain: 2, runCash: 50, delivered: 4 } };
   const s = parseSave(JSON.stringify(v1));
-  assert.equal(s.v, 2); assert.equal(s.cash, 321); assert.deepEqual(s.lastNode, { i: 2, j: 3 }); assert.equal(s.best.delivered, 4);
+  assert.equal(s.v, 3); assert.equal(s.cash, 321); assert.deepEqual(s.lastNode, { i: 2, j: 3 }); assert.equal(s.best.delivered, 4);
   assert.deepEqual(s.couriers, { owned: ['female', 'male'], selected: 'female' });
   assert.deepEqual(s.settings, { minimap: 'tl' });
 });
@@ -64,7 +61,13 @@ test('blocked storage (getter throws) loads a fresh save and writes nothing, nev
   const had = Object.getOwnPropertyDescriptor(g, 'localStorage');
   Object.defineProperty(g, 'localStorage', { configurable: true, get() { throw new Error('SecurityError'); } });
   try {
-    assert.equal(loadSave().v, 2);
+    assert.equal(loadSave().v, 3);
     assert.equal(writeSave(freshSave(1)), false);
   } finally { if (had) Object.defineProperty(g, 'localStorage', had); else delete g.localStorage; }
+});
+test('migration v2 -> v3 drops the pending order and keeps the rest', () => {
+  const old = { ...freshSave(5), v: 2, cash: 321, pending: { order: { kind: 'hard', edge: { i: 0, j: 0, v: 0 } }, tip: 40, continuesUsed: 1, respawnNode: { i: 1, j: 1 }, respawnHeading: 'N' } };
+  const s = parseSave(JSON.stringify(old));
+  assert.equal(s.v, 3); assert.equal(s.cash, 321);
+  assert.equal('pending' in s, false);
 });

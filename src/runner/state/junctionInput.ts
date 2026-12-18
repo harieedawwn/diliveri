@@ -8,7 +8,7 @@ import { segExits } from './segment';
 /** false = the swipe was used for the turn (no lane change). */
 export function turnSwipe(sim: RunSim, dir: Side): boolean {
   const o = onSwipe({ exits: segExits(sim.seed, sim.seg), lane: sim.laneNow, toCommit: sim.toCommit, window: sim.window,
-    preArm: TURN.preArmMeters, armed: sim.armed, grounded: !sim.airborne && !sim.sliding }, dir);
+    preArm: TURN.preArmMeters, grace: sim.graceM, armed: sim.armed, grounded: !sim.airborne && !sim.sliding }, dir);
   if (o === 'arm') { sim.armed = dir; sim.turnBuffer = null; return false; }
   if (o === 'buffer') { sim.turnBuffer = dir; return false; }
   if (o === 'none') return false;
@@ -20,7 +20,7 @@ export function turnSwipe(sim: RunSim, dir: Side): boolean {
 export function releaseTurnBuffer(sim: RunSim): void {
   if (!sim.turnBuffer || sim.airborne || sim.sliding || sim.turn !== 'pending') return;
   const t = sim.toCommit;
-  if (t >= 0 && t <= sim.window && segExits(sim.seed, sim.seg)[sim.turnBuffer]) sim.armed = sim.turnBuffer;
+  if (t >= -sim.graceM && t <= sim.window && segExits(sim.seed, sim.seg)[sim.turnBuffer]) sim.armed = sim.turnBuffer;
   sim.turnBuffer = null;
 }
 

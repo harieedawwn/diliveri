@@ -1,4 +1,5 @@
-// Main tab (main.jpg): logo, two order tickets (or the pending order), last-run line, big CHẠY above the dock.
+// Main tab: logo, last-run line and the big BẮT ĐẦU button. It opens the order choice (2 tickets); picking one starts the run.
+import { useState } from 'react';
 import { formatMoney, VI } from '../../content/vi';
 import type { Order, OrderKind } from '../systems/types';
 import type { Game } from '../systems/Game';
@@ -21,47 +22,38 @@ export function MiniTicket({ o }: { o: Order }) {
 }
 
 export function MainScreen({ game }: { game: Game }) {
-  const { tickets, pending, lastRun, chosen } = useRunStore();
-  const patch = useRunStore.getState().patch;
-  const pick = (k: OrderKind) => { patch({ chosen: k }); game.sfx('button'); };
+  const { tickets, lastRun } = useRunStore();
+  const [choosing, setChoosing] = useState(false);
   const noTicket = !tickets.standard && !tickets.hard;
-  const kind: OrderKind = tickets[chosen] ? chosen : tickets.standard ? 'standard' : 'hard';
+  const start = (k: OrderKind) => { game.sfx('button'); game.startRun(k); };
   return (
     <div className="rn-screen" data-testid="main">
       <div className="rn-head">
         <Btn tone="navy" size="sm" icon="gear" className="gm-square" aria-label={T.tabs.settings} onClick={() => { game.sfx('button'); game.openTab('settings'); }} />
       </div>
       <h1 className="gm-out rn-logo">{VI.brand}</h1>
-      <div className="mo-stagger rn-tickets">
-        {pending ? (
-          <div className="dl-ticket rn-tk rn-tk-pending" data-testid="pending-ticket" style={{ ['--i' as string]: 0 }}>
-            <span className="rn-tk-kicker">{T.pendingTitle}</span>
-            <MiniTicket o={pending.order} />
-            <span className="rn-tk-left">{T.continuesLeft(pending.continuesLeft)}</span>
-          </div>
-        ) : (['standard', 'hard'] as const).map((k, i) => tickets[k] && (
-          <button key={k} type="button" className={`dl-ticket rn-tk ${tickets[k]!.trait !== 'standard' ? 'dl-ticket-note' : ''}`} style={{ ['--i' as string]: i }}
-            aria-pressed={kind === k} data-testid={`ticket-${k}`} onClick={() => pick(k)}>
-            <MiniTicket o={tickets[k]!} />
-          </button>
-        ))}
-        {!pending && noTicket && <p className="rn-note">{T.noTicket}</p>}
-      </div>
+      {choosing ? (
+        <div className="mo-stagger rn-tickets" data-testid="order-choice">
+          <h3 className="gm-out rn-sub" style={{ ['--i' as string]: 0 }}>{T.chooseOrder}</h3>
+          {(['standard', 'hard'] as const).map((k, i) => tickets[k] && (
+            <button key={k} type="button" className={`dl-ticket rn-tk ${tickets[k]!.trait !== 'standard' ? 'dl-ticket-note' : ''}`} style={{ ['--i' as string]: i + 1 }}
+              data-testid={`ticket-${k}`} onClick={() => start(k)}>
+              <MiniTicket o={tickets[k]!} />
+            </button>
+          ))}
+          {noTicket && <p className="rn-note">{T.noTicket}</p>}
+        </div>
+      ) : null}
       <div className="rn-spacer" />
-      {lastRun && lastRun.earned > 0 && !pending && (
+      {!choosing && lastRun && lastRun.earned > 0 && (
         <button type="button" className="rn-lastrun gm-pill" data-testid="last-run" onClick={() => { game.sfx('button'); game.openTab('orders'); }}>
           {T.lastRunLine(lastRun.earned, lastRun.delivered)}
         </button>
       )}
       <div className="rn-cta">
-        {pending ? (
-          <>
-            <Btn size="md" icon="play" iconAfter data-testid="continue" onClick={() => { game.sfx('button'); game.startPending(); }}>{T.continueOrder}</Btn>
-            <Btn tone="navy" size="md" data-testid="new-order" onClick={() => { game.sfx('button'); game.dropPending(); }}>{T.newOrder}</Btn>
-          </>
-        ) : (
-          <Btn size="xl" icon="play" iconAfter data-testid="run" disabled={noTicket} onClick={() => { game.sfx('button'); game.startRun(kind); }}>{T.run}</Btn>
-        )}
+        {choosing
+          ? <Btn tone="navy" size="md" data-testid="order-back" onClick={() => { game.sfx('button'); setChoosing(false); }}>{T.back}</Btn>
+          : <Btn size="xl" icon="play" iconAfter data-testid="run" disabled={noTicket} onClick={() => { game.sfx('button'); setChoosing(true); }}>{T.start}</Btn>}
       </div>
     </div>
   );

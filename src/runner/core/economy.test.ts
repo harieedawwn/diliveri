@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { applyContinue, applyGraze, chainMultiplier, drainTip, payout, payoutRaw, tipDrainPerSecond } from './economy';
+import { applyGraze, chainMultiplier, drainTip, payout, payoutRaw, tipDrainPerSecond } from './economy';
 import { speedAt } from './speed';
 
 test('§7 example: Standard, 10 s, no graze, chain x1.25 = 237.5 -> 238', () => {
@@ -23,18 +23,10 @@ test('hard payout with all bonuses and no tip left keeps base', () => {
   assert.equal(payout('hard', 150, true, 3), (180 + 150 + 40) * 2);
 });
 test('graze: -15 tip; fragile -40 and no intact', () => {
-  const m = { tip: 80, intact: true, chain: 2, continuesUsed: 0 };
+  const m = { tip: 80, intact: true, chain: 2 };
   assert.deepEqual(applyGraze(m, 'standard'), { ...m, tip: 65 });
   assert.deepEqual(applyGraze(m, 'fragile'), { ...m, tip: 40, intact: false });
   assert.equal(applyGraze({ ...m, tip: 5 }, 'standard').tip, 0);
-});
-test('continue: tip x0.5, intact lost, chain reset; 3rd crash cancels', () => {
-  let m: ReturnType<typeof applyContinue> = { tip: 80, intact: true, chain: 3, continuesUsed: 0 };
-  m = applyContinue(m!);
-  assert.deepEqual(m, { tip: 40, intact: false, chain: 0, continuesUsed: 1 });
-  m = applyContinue(m!);
-  assert.equal(m!.continuesUsed, 2);
-  assert.equal(applyContinue(m!), null);
 });
 test('speed: 12 start, 14 from order 2, ramps to 20', () => {
   assert.equal(speedAt(0, 0), 12);

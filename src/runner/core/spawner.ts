@@ -17,7 +17,7 @@ export interface SpawnParams {
   orderIndex: number; // difficulty tier (0 = first order)
   dropS?: number; // drop distance from the edge's first node, when this edge holds the order
   dropLane?: Lane; // lane of the drop zone (side lane next to the door); undefined = clear every lane
-  startZ?: number; // no rows before this (run start, continue, U-turn respawn)
+  startZ?: number; // no rows before this (run start, U-turn respawn)
   deadEnd?: boolean; // cul-de-sac: wall at L - 8, rows stop before it
   activePickups?: readonly PickupKind[];
 }

@@ -3,7 +3,6 @@
 /** §3 Controls */
 export const INPUT = {
   swipeMinPx: 30, // min travel for a swipe
-  swipeMaxMs: 300, // swipe must complete within this
   doubleTapMs: 250, // max gap between the two taps of a U-turn
   doubleTapDriftPx: 24, // max finger drift per tap
 } as const;
@@ -29,6 +28,7 @@ export const TURN = {
   arcRadius: 4.5, // m, arc radius of the middle lane; edge lanes are concentric (±laneWidth), so the lane is kept
   arcMinSeconds: 0.2, // floor of the arc time at top speed
   bodyLead: 0.35, // courier yaw leads the path by this share of the arc
+  lateGraceSeconds: 0.15, // v4: a swipe still counts this long after the commit line (the commit is deferred by it)
   preArmMeters: 60, // v2 §3: pre-arm reach before the commit line (edge lane, swipe toward the exit)
   blinkBeforeCommit: 4, // m: armed-turn blinker arrow, in the edge lane before the commit line
   blinkHz: 3,
@@ -52,7 +52,7 @@ export const ORDERS = {
   dropClearRadius: 15, // no obstacle in the drop lane within this of the zone centre
   dropZoneLength: 10, // glowing drop zone along travel (m), in the side lane next to the door
   hotDrainMult: 2, // Đồ nóng drains tip twice as fast
-  intactBonus: 40, // no continue and (Fragile) no side-graze
+  intactBonus: 40, // no side-graze (Fragile)
   chainMultipliers: [1, 1.25, 1.5, 2] as readonly number[], // x1.0 .. x2.0 cap
   hardTraitFromOrder: 3, // Hard tickets carry a trait from the 3rd order of a chain
 } as const;
@@ -88,7 +88,7 @@ export const SPAWN = {
   emptyBeforeCommit: 10, // legacy minimum, superseded by the turn window (still read by the e2e bot)
   laneChangeSeconds: 0.3, // one lane change per this
   uTurnRespawnAhead: 20, // after a U-turn respawn rows from this far ahead
-  firstSecondsClear: 2.0, // run start / continue: no obstacles
+  firstSecondsClear: 2.0, // run start: no obstacles
 } as const;
 
 /** §8 Collision */
@@ -123,6 +123,7 @@ export const UTURN = {
   penaltySeconds: 1.5,
   invulnSeconds: 0.6,
   cameraSwingSeconds: 0.35,
+  cooldownSeconds: 1.2, // v4: hidden cooldown after any U-turn or turn; one double-tap during it is buffered
 } as const;
 
 /** §11 Pickups */
@@ -134,19 +135,10 @@ export const PICKUPS = {
   upgradePrices: [250, 600, 1200] as readonly number[], // tiers 1..3
 } as const;
 
-/** §12 Crash and continue */
-export const CONTINUE = {
-  maxPerOrder: 2,
-  respawnClearSeconds: 2.0, // obstacle-free after continuing
-  tipMult: 0.5, // tip x 0.5
-  uTurnCharges: 1, // charges after a continue
-  stampSeconds: 0.8, // crash stamp overlay length
-} as const;
-
 /** §13 Shop */
 
 /** §14 Save */
-export const SAVE = { key: 'diliveri.runner.v1', version: 2 } as const;
+export const SAVE = { key: 'diliveri.runner.v1', version: 3 } as const;
 
 /** §15 Tech budgets */
 export const BUDGET = { maxDrawCalls: 120, maxTriangles: 200_000, dprCap: 1.75 } as const;

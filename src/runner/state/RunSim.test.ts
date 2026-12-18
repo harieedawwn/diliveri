@@ -54,7 +54,7 @@ test('U-turn: same street, one charge, speed penalty, invulnerable pivot', () =>
 
 test('U-turn after the commit line (turn decided) does nothing and costs nothing', () => {
   const { sim } = onStreet(P - 8);
-  for (let k = 0; k < 6 && sim.turn === 'pending'; k++) sim.step(1 / 60);
+  for (let k = 0; k < 60 && sim.turn === 'pending'; k++) sim.step(1 / 60);
   assert.notEqual(sim.turn, 'pending');
   const c = sim.charges, h = sim.seg.heading;
   sim.input('uturn');
@@ -123,19 +123,16 @@ test('spawner: nothing within 25 m of a moto, edge to edge, in both directions',
   assert.ok(SPAWN.emptyAfterTurn > 0);
 });
 
-test('crash during Flash: wall still kills, run is saved as pending and Flash is gone on continue', () => {
+test('crash during Flash: wall still kills; a new run starts without Flash or Khiên', () => {
   const sim = new RunSim(SEED), game = new Game(sim, mem());
   game.startRun('standard');
   sim.power.start('flash');
-  const node = { ...sim.seg.from };
   (sim as unknown as { crash(r: string): void }).crash('wall');
   assert.equal(sim.phase, 'crashed');
-  assert.deepEqual(game.save.pending!.respawnNode, node);
   game.toMain();
-  assert.ok(game.startPending());
+  assert.ok(game.startRun('standard'));
   assert.equal(sim.power.flashT, 0);
   assert.equal(sim.power.shieldT, 0);
-  assert.equal(sim.charges, 1);
 });
 
 test('crash during Khiên: absorbs one obstacle crash, not a wall; second crash kills', () => {
@@ -149,9 +146,41 @@ test('crash during Khiên: absorbs one obstacle crash, not a wall; second crash 
   assert.equal(sim.power.shieldT, 0);
   crash('obstacle');
   assert.equal(sim.phase, 'crashed');
-  game.toMain(); game.startPending();
+  game.toMain(); game.startRun('standard');
   sim.power.start('shield');
   crash('wall');
   assert.equal(sim.phase, 'crashed', 'a wall is not absorbed');
   assert.equal(ORDERS.standard.base, 100);
+});
+
+test('U-turn cooldown: a second double-tap inside 1.2 s is queued once and fires when it ends', () => {
+  const { sim } = onStreet(60);
+  sim.input('uturn');
+  assert.equal(sim.charges, 1);
+  const key = sim.seg.key;
+  sim.input('uturn'); sim.input('uturn'); // buffered once, not twice
+  assert.equal(sim.uturnQueued, true); assert.ok(sim.pipsFlash > 0);
+  assert.equal(sim.charges, 1); assert.equal(sim.seg.key, key);
+  for (let k = 0; k < 200 && sim.charges === 1; k++) sim.step(1 / 60);
+  assert.equal(sim.charges, 0, 'queued U-turn fired');
+  assert.ok(sim.runTime >= 1.2 - 0.02, `fired after the cooldown (${sim.runTime.toFixed(2)} s)`);
+  assert.equal(sim.uturnQueued, false);
+});
+test('U-turn refused in the arc / past the commit line flashes the pips and queues nothing', () => {
+  const { sim } = onStreet(P - 8);
+  sim.input('right');
+  for (let k = 0; k < 60 && sim.turn === 'pending'; k++) sim.step(1 / 60);
+  assert.notEqual(sim.turn, 'pending');
+  sim.pipsFlash = 0; sim.input('uturn');
+  assert.ok(sim.pipsFlash > 0); assert.equal(sim.uturnQueued, false);
+});
+test('turn cooldown: a U-turn right after a turn waits for the cooldown', () => {
+  const { sim, j } = onStreet(P - 25);
+  sim.input('left');
+  const key = sim.seg.key;
+  for (let k = 0; k < 900 && sim.seg.key === key; k++) sim.step(1 / 60);
+  assert.ok(sim.uturnCd > 0, 'cooldown running after the turn');
+  const c = sim.charges; sim.input('uturn');
+  assert.equal(sim.charges, c); assert.equal(sim.uturnQueued, true);
+  void j;
 });

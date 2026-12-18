@@ -24,7 +24,8 @@ export async function boot(page: Page, query = '?seed=123'): Promise<void> {
   await page.waitForFunction(() => (window as any).__runner.pieceIds().length > 0, null, { timeout: 30_000 });
 }
 export async function startRun(page: Page): Promise<void> {
-  await page.getByTestId('run').click();
+  await page.getByTestId('run').click(); // BẮT ĐẦU -> order choice -> pick a ticket
+  await page.getByTestId('ticket-standard').click();
   await page.waitForFunction(() => (window as any).__runner.game.screen === 'run', null, { timeout: 5000 });
 }
 /** Swipe as DOM pointer events fired in one JS task: the gesture window (300 ms) must not depend on CDP latency, which software GL stretches. */

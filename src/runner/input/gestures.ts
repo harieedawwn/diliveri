@@ -26,7 +26,8 @@ export function attachInput(el: HTMLElement, emit: (a: Action) => void): () => v
     const dx = e.clientX - t.sx, dy = e.clientY - t.sy;
     const ax = Math.abs(dx), ay = Math.abs(dy);
     t.maxDrift = Math.max(t.maxDrift, ax, ay);
-    if (e.timeStamp - t.st > INPUT.swipeMaxMs || Math.max(ax, ay) < INPUT.swipeMinPx) return;
+    // No time limit: a slow or stalled finger (busy phone frame, software GL) must still count. Distance alone decides.
+    if (Math.max(ax, ay) < INPUT.swipeMinPx) return;
     t.fired = true; lastTapT = -1e9; // a swipe breaks a double-tap in progress
     emit(ax > ay ? (dx < 0 ? 'left' : 'right') : dy < 0 ? 'jump' : 'slide');
   };

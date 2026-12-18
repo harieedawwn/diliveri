@@ -1,10 +1,10 @@
-// Tip, payout, graze and continue rules (spec §7, §8, §12). Pure.
-import { COINS, COLLISION, CONTINUE, ORDERS } from '../config/tuning';
+// Tip, payout and graze rules (spec §7, §8). Pure.
+import { COINS, COLLISION, ORDERS } from '../config/tuning';
 
 export type OrderKind = 'standard' | 'hard';
 export type Trait = 'standard' | 'hot' | 'fragile';
 
-export interface RunMoney { tip: number; intact: boolean; chain: number; continuesUsed: number }
+export interface RunMoney { tip: number; intact: boolean; chain: number }
 
 export const chainMultiplier = (chain: number): number =>
   ORDERS.chainMultipliers[Math.max(0, Math.min(chain, ORDERS.chainMultipliers.length - 1))];
@@ -30,11 +30,6 @@ export const payout = (kind: OrderKind, tip: number, intact: boolean, chain: num
 export function applyGraze(m: RunMoney, trait: Trait): RunMoney {
   const fragile = trait === 'fragile';
   return { ...m, tip: Math.max(0, m.tip - (fragile ? COLLISION.fragileGrazeTipLoss : COLLISION.grazeTipLoss)), intact: m.intact && !fragile };
-}
-/** Continue after a crash: tip x 0.5, intact lost, chain reset. Null when the 3rd crash cancels the order. */
-export function applyContinue(m: RunMoney): RunMoney | null {
-  if (m.continuesUsed >= CONTINUE.maxPerOrder) return null;
-  return { tip: m.tip * CONTINUE.tipMult, intact: false, chain: 0, continuesUsed: m.continuesUsed + 1 };
 }
 /** Chain after a delivery (cap is applied by chainMultiplier). */
 export const nextChain = (chain: number): number => chain + 1;
