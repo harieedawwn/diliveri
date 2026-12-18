@@ -75,6 +75,8 @@ export interface CharacterRig {
   setHasParcel(hasParcel: boolean): void;
   setParcelCount(count: number): void;
   setGender(gender: CourierGender): void;
+  /** One-shot clips (art kit v2): toss/stumble layer over the run, fall holds its last frame, stand ends it. */
+  playClip?(name: OneShotClip): void;
   getScarfAnchor(outPos: THREE.Vector3, outBackDir: THREE.Vector3): void;
   getMechNozzles?(
     outLeft: THREE.Vector3,
@@ -86,5 +88,6 @@ export interface CharacterRig {
 
 // Shared small types (copied from the legacy game types).
 export type CourierGender = 'female' | 'male';
+export type OneShotClip = 'toss' | 'stumble' | 'fall' | 'cheer' | 'stand';
 export type VehicleKind = 'bike' | 'moto' | 'van';
 export type RoadsideIncidentType = 'creature_stall' | 'pressure_pull' | 'float_rollback';

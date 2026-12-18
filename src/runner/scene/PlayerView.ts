@@ -1,5 +1,5 @@
 // Drives the GLB courier rig from RunSim: world speed (the anim controller picks tier + stride-synced rate),
-// signed lean from yaw rate + lane-change speed, jump/land/slide pulses, delivery toss + pooled dust.
+// signed lean from yaw rate + lane-change speed, jump/land/slide pulses, toss/stumble/fall clips + pooled dust.
 // Reuses one motion snapshot (no per-frame allocation).
 import * as THREE from 'three';
 import type { CharacterMotionSnapshot, CharacterRig } from '../../character/types';
@@ -21,8 +21,9 @@ export class PlayerView {
   private dust: THREE.Mesh[] | null = null;
   private dustAge = new Float32Array(DUST_N).fill(DUST_LIFE);
   private dustNext = 0;
-  private tossT = 0;
   private lastToss: unknown = null;
+  private lastGraze: number | null = null;
+  private wasCrashed = false;
 
   private puff(rig: CharacterRig): void {
     const parent = rig.group.parent;
@@ -59,10 +60,13 @@ export class PlayerView {
     motion.justJumped = sim.justJumped; motion.justLanded = sim.justLanded;
     motion.landImpactSpeed = sim.justLanded ? 6 : 0;
     rig.update(dt, motion);
-    if (sim.toss && sim.toss !== this.lastToss) this.tossT = ANIM.tossSeconds; // delivery: swing the parcel out (post-mixer)
+    if (sim.toss && sim.toss !== this.lastToss) rig.playClip?.('toss'); // delivery: overhand parcel throw
     this.lastToss = sim.toss;
-    this.tossT = Math.max(0, this.tossT - dt);
-    (rig as { setToss?: (k: number) => void }).setToss?.(this.tossT > 0 ? Math.sin(Math.PI * (1 - this.tossT / ANIM.tossSeconds)) : 0);
+    if (sim.lastGrazeAt !== null && sim.lastGrazeAt !== this.lastGraze) rig.playClip?.('stumble');
+    this.lastGraze = sim.lastGrazeAt;
+    const crashed = sim.phase === 'crashed';
+    if (crashed !== this.wasCrashed) rig.playClip?.(crashed ? 'fall' : 'stand');
+    this.wasCrashed = crashed;
     if (sim.sliding && !this.wasSliding) this.puff(rig);
     this.wasSliding = sim.sliding;
     this.tickDust(dt);

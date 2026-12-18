@@ -12,3 +12,4 @@
 - 2026-12-18 P15: turn card, heading-up minimap (hold to enlarge, 0.65x time, multi-touch safe), minimap position setting, free courier picker; save v2.
 - P14 · city variety (sealed junction runs, mix test), 35-pattern library + composer, forgiving hitboxes, wires->gate, tip coins (+1 cash, instanced discs)
 - 2026-12-18 · P16 · Hybrid swipe-turn (window, pre-arm blinker, buffer, T-stem), lane-keeping concentric turn arc, Subway-style camera (spring yaw, roll, no jump bounce), crossfade anim controller; stutter cause: jump pulse cleared before the rig read it + slide weight pops + unsigned lean.
+- 2026-12-18 P17: art kit v2 in game (run/jog v2 strides, toss/stumble overlays, fall/cheer, OBS_GATE, COIN_TIP) + close chase camera (3.3 m / 5.0 m, vFov 72).

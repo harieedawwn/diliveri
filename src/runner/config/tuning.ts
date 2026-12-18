@@ -160,21 +160,22 @@ export const FEEL = {
 } as const;
 
 export const CAMERA = {
-  // P16 framing vs docs/ref/subway/camera-portrait-3up.jpg, projected with the LOOK.bend drop at 390x844 / 360x800:
-  // courier middle 78 / 77 % of screen height, 11.6 / 11.3 % tall (~1/8.6), far road (90 m) at 29 % from top,
-  // 3 lanes 1.54x the screen width at the courier. Our 3 m lanes are wide for a 1.7 m courier, so 1/7 tall and
-  // lanes = width cannot both hold at a 0.46 aspect; this keeps the courier big and the side lanes on screen.
-  fov: 57, // vertical fallback; the live value is derived from hFov (see CameraRig)
-  hFov: 28, // deg, target HORIZONTAL fov in portrait
-  fovMin: 46, // deg, clamp of the derived vertical fov
-  fovMax: 70, // deg, research round 2: cap vertical fov at ~70, pull back instead of widening
-  back: 9.5, // m behind the courier
-  height: 8, // m above ground (no bounce on jumps)
-  lookAhead: 4, // m in front, at lookHeight
-  lookHeight: 3,
+  // v3 close chase cam (spec "v3 changes"), framed against docs/ref/ui/hud.jpg at 390x844 / 360x800.
+  // Hard limits: height <= 3.5 m, back (+ kick pull-back) <= 6 m. Measured at 390x844 (vFov 72): courier middle 67 %
+  // of screen height, 20 % tall (1/5), ground 90 m ahead at 41 % from top, edge lane courier on screen (follow 0.7).
+  // The spec start (2.6 / 4.2 / 8 / 1.3) gave a 26 %-tall courier and the road end at 48 %: too big and too flat.
+  fov: 64, // deg, vertical floor; the live value is max(this, derived from hFov), capped at fovMax (see CameraRig)
+  hFov: 42, // deg, MINIMUM horizontal fov in portrait
+  fovMin: 64, // deg, clamp of the derived vertical fov
+  fovMax: 72, // deg, vertical cap (base + kicks)
+  back: 5.0, // m behind the courier
+  height: 3.3, // m above ground (no bounce on jumps)
+  lookAhead: 7, // m in front, at lookHeight
+  lookHeight: 0.6,
+  kickPullback: 0.1, // m of extra back distance per degree of FOV kick that the fovMax cap cuts off
   slideDip: 0.35, // m, small damped camera dip while sliding
   dipLambda: 8,
-  lateralFollow: 0.6, // share of the courier's lane offset the camera follows
+  lateralFollow: 0.7, // share of the courier's lane offset the camera follows
   lateralLambda: 7, // damping of that follow
   yawOmega: 15, // rad/s, critically damped yaw spring (~0.3 s to settle a 90° turn)
   rollPerYawRate: 0.03, // rad of roll per rad/s of camera yaw rate (into the turn)
@@ -184,8 +185,8 @@ export const CAMERA = {
   fovLambda: 4,
   shakeAmp: 0.18, // m, graze shake
   shakeSeconds: 0.25,
-  fogNear: 44, // camera sits ~13 m from the courier
-  fogFar: 106,
+  fogNear: 36, // camera sits ~6 m from the courier
+  fogFar: 98,
   far: 150,
 } as const;
 
@@ -196,14 +197,13 @@ export const ANIM = {
   fadeFast: 0.08, // into jump / slide
   fade: 0.12, // air, tier switch
   fadeSlow: 0.15, // landing / slide exit back to the run
-  worldPerCharSpeed: 4.5, // world m/s per character m/s: the city is scaled up vs the rig, so 12 m/s plays the run clip at 1x
-  jogBelow: 2.2, // character m/s: below this the jog clip, above the run clip (hysteresis below)
-  tierHysteresis: 0.15,
+  worldPerCharSpeed: 1.633, // world m/s per character m/s: SPEED.start / run.speed_mps (clips.json v2), so 12 m/s plays the run clip at 1x
+  jogBelow: 6.25, // character m/s (midway jog 5.15 / run 7.35): below this the jog clip, above the run clip (hysteresis below)
+  tierHysteresis: 0.25,
   maxTimeScale: 1.8, // never over-scale a clip past this; switch tier or accept slide
   jumpStartScale: 1.2, // jump_start played faster (the air time is short)
   laneLean: 0.35, // lane-change lean as turning-rate equivalent per m/s of lateral speed (fed to the post-mixer lean)
-  tossSeconds: 0.45, // procedural delivery toss (right arm)
-  tossArm: 1.1, // rad, arm swing at the toss peak
+  overlayWeight: 6, // toss / stumble upper-body weight vs the base run (1): ~86 % of the arms and spine at the peak
 } as const;
 
 /** P09 delivery loop and UI timing (not in the spec; tuned by hand). */

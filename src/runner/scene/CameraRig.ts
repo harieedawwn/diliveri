@@ -1,4 +1,4 @@
-// Portrait chase camera (P16, Subway-style framing): high and behind the courier, yaw trails the travel direction
+// Portrait close chase camera (v3; logic from P16): low and close behind the courier, yaw trails the travel direction
 // on a critically damped spring with a little roll into turns, damped lane follow, no bounce on jumps (small dip on
 // slide), FOV kick with speed and Flash, short shake on graze. No allocations per frame.
 import * as THREE from 'three';
@@ -20,7 +20,7 @@ export class CameraRig {
   private lastAspect = 0;
 
   update(cam: THREE.PerspectiveCamera, sim: RunSim, dt: number): void {
-    if (cam.aspect !== this.lastAspect) { // vertical fov from the target horizontal fov, capped (tall phones are not a tunnel)
+    if (cam.aspect !== this.lastAspect) { // vertical fov from the minimum horizontal fov, floored and capped
       this.lastAspect = cam.aspect;
       const v = (2 * Math.atan(Math.tan((CAMERA.hFov * DEG) / 2) / cam.aspect)) / DEG;
       this.baseFov = Math.min(CAMERA.fovMax, Math.max(CAMERA.fovMin, v));
@@ -35,6 +35,7 @@ export class CameraRig {
     const k = Math.min(1, Math.max(0, (sim.speed - SPEED.start) / (SPEED.cap - SPEED.start)));
     this.kick = dampScalar(this.kick, k * CAMERA.fovSpeedKick + (sim.power.flashT > 0 ? CAMERA.fovFlashKick : 0), CAMERA.fovLambda, dt);
     const fov = Math.min(CAMERA.fovMax, this.baseFov + this.kick);
+    const back = CAMERA.back + (this.baseFov + this.kick - fov) * CAMERA.kickPullback; // capped kick -> pull back
     if (Math.abs(fov - cam.fov) > 0.01) { cam.fov = fov; cam.updateProjectionMatrix(); }
 
     const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw);
@@ -44,7 +45,7 @@ export class CameraRig {
     const baseX = sim.x + c * sim.lat + rx * this.lat, baseZ = sim.z - s * sim.lat + rz * this.lat;
     let shake = 0;
     if (sim.shakeT > 0) shake = Math.sin(sim.time * 70) * CAMERA.shakeAmp * (sim.shakeT / CAMERA.shakeSeconds);
-    cam.position.set(baseX - fx * CAMERA.back + rx * shake, CAMERA.height - this.dip, baseZ - fz * CAMERA.back + rz * shake);
+    cam.position.set(baseX - fx * back + rx * shake, CAMERA.height - this.dip, baseZ - fz * back + rz * shake);
     this.look.set(baseX + fx * CAMERA.lookAhead, CAMERA.lookHeight - this.dip, baseZ + fz * CAMERA.lookAhead);
     cam.lookAt(this.look);
     const roll = Math.max(-CAMERA.rollMax, Math.min(CAMERA.rollMax, this.yawVel * CAMERA.rollPerYawRate));

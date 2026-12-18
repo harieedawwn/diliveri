@@ -19,12 +19,16 @@ const UPPER_CARRY_BONES = new Set([
   'shoulder_R', 'upper_arm_R', 'forearm_R', 'hand_R',
 ]);
 
-function buildCarryArmsClip(source: THREE.AnimationClip): THREE.AnimationClip {
-  const tracks = source.tracks.filter((track) => UPPER_CARRY_BONES.has(track.name.split('.')[0]));
-  return new THREE.AnimationClip('carry_arms', source.duration, tracks);
+const UPPER_BODY_BONES = new Set([...UPPER_CARRY_BONES, 'spine', 'chest', 'neck', 'head']);
+
+function upperClip(name: string, source: THREE.AnimationClip, bones: Set<string>): THREE.AnimationClip {
+  const tracks = source.tracks.filter((track) => bones.has(track.name.split('.')[0]));
+  return new THREE.AnimationClip(name, source.duration, tracks);
 }
 
-type State = 'idle' | 'loco' | 'jump' | 'air' | 'slide' | 'slideOut';
+type State = 'idle' | 'loco' | 'jump' | 'air' | 'slide' | 'slideOut' | 'fall' | 'cheer';
+/** Upper-body one-shots layered over the run (legs keep running). */
+export type OverlayClip = 'toss' | 'stumble';
 
 /**
  * Runner courier animation (P16, spec v2 Animation). One base action at a time; every change goes through
@@ -46,6 +50,8 @@ export class CourierAnimController {
   private stateT = 0;
   private wCarry = 0;
   private hasParcel = false;
+  private overlay: THREE.AnimationAction | null = null;
+  private overlayT = 0;
 
   constructor(root: THREE.Object3D, clips: THREE.AnimationClip[]) {
     this.root = root;
@@ -64,14 +70,25 @@ export class CourierAnimController {
     };
     for (const n of ['idle', 'jog', 'run', 'air'] as const) add(n, false);
     for (const n of ['jump_start', 'land', 'slide'] as const) add(n, true);
+    for (const n of ['fall', 'cheer'] as const) add(n, true);
     const carrySrc = byName.get('carry_idle');
     if (carrySrc) {
-      const act = this.mixer.clipAction(buildCarryArmsClip(carrySrc));
+      const act = this.mixer.clipAction(upperClip('carry_arms', carrySrc, UPPER_CARRY_BONES));
       act.setLoop(THREE.LoopRepeat, Infinity);
       act.enabled = true;
       act.setEffectiveWeight(0);
       act.play();
       this.actions.set('carry_arms', act);
+    }
+    for (const n of ['toss', 'stumble'] as const) {
+      const src = byName.get(n);
+      if (!src) continue;
+      const act = this.mixer.clipAction(upperClip(`${n}_upper`, src, UPPER_BODY_BONES));
+      act.setLoop(THREE.LoopOnce, 1);
+      act.clampWhenFinished = true;
+      act.enabled = true;
+      act.setEffectiveWeight(0);
+      this.actions.set(n, act);
     }
     const idle = this.actions.get('idle');
     if (idle) { idle.setEffectiveWeight(1); idle.play(); this.cur = idle; }
@@ -79,6 +96,37 @@ export class CourierAnimController {
 
   setHasParcel(hasParcel: boolean): void {
     this.hasParcel = hasParcel;
+  }
+
+  /** Delivery toss / side graze: upper body only, weight envelope in update(). */
+  playOverlay(name: OverlayClip): void {
+    const act = this.actions.get(name);
+    if (!act || this.state === 'fall') return;
+    if (this.overlay && this.overlay !== act) this.overlay.setEffectiveWeight(0);
+    act.reset(); act.play();
+    this.overlay = act; this.overlayT = 0;
+  }
+
+  /** Crash: full-body fall, last frame held until the run restarts. */
+  playFall(): void {
+    if (this.state === 'fall') return;
+    this.dropOverlay();
+    this.go('fall', 'fall', ANIM.fadeFast, { reset: true });
+  }
+
+  /** Delivery chain done (main screen): full-body cheer, then back to idle/run. */
+  playCheer(): void {
+    if (this.state === 'fall' || !this.actions.has('cheer')) return;
+    this.go('cheer', 'cheer', ANIM.fadeSlow, { reset: true });
+  }
+
+  /** Crash ended (continue or back to the main screen). */
+  standUp(): void {
+    if (this.state === 'fall') this.go('idle', 'idle', ANIM.fadeSlow);
+  }
+
+  private dropOverlay(): void {
+    if (this.overlay) { this.overlay.setEffectiveWeight(0); this.overlay.stop(); this.overlay = null; }
   }
 
   private go(state: State, name: string, fade: number, o: { reset?: boolean; timeScale?: number; time?: number } = {}): void {
@@ -102,7 +150,9 @@ export class CourierAnimController {
     const sliding = Boolean(motion.sliding) && motion.grounded;
     this.stateT += dt;
 
-    if (motion.justJumped) {
+    if (this.state === 'fall') {
+      // held on the last frame until standUp()
+    } else if (motion.justJumped) {
       this.go('jump', 'jump_start', ANIM.fade, { reset: true, timeScale: ANIM.jumpStartScale });
     } else if (motion.justLanded && !sliding) {
       this.toLoco(speed, ANIM.fadeSlow);
@@ -140,14 +190,24 @@ export class CourierAnimController {
         if (!sliding) { act.paused = false; this.state = 'slideOut'; this.stateT = 0; } // play the stand-up frames
         break;
       }
+      case 'cheer':
+        if (this.stateT >= CLIPS_META.cheer.duration - ANIM.fadeSlow) this.toLoco(speed, ANIM.fadeSlow);
+        break;
       case 'slideOut':
         if (this.stateT >= 0.06 || !motion.grounded) this.toLoco(speed, ANIM.fadeSlow);
         break;
     }
 
-    const wantCarry = this.hasParcel && motion.grounded && !sliding;
+    let k = 0; // overlay envelope 0..1: quick in, out over the last fadeSlow seconds
+    if (this.overlay) {
+      this.overlayT += dt;
+      const d = this.overlay.getClip().duration;
+      k = Math.min(1, this.overlayT / ANIM.fadeFast, Math.max(0, (d - this.overlayT) / ANIM.fadeSlow));
+      if (this.overlayT >= d) { this.dropOverlay(); k = 0; } else this.overlay.setEffectiveWeight(k * ANIM.overlayWeight);
+    }
+    const wantCarry = this.hasParcel && motion.grounded && !sliding && this.state !== 'fall';
     this.wCarry = dampScalar(this.wCarry, wantCarry ? 0.85 : 0, 10, dt);
-    this.actions.get('carry_arms')?.setEffectiveWeight(this.wCarry);
+    this.actions.get('carry_arms')?.setEffectiveWeight(this.wCarry * (1 - k));
     this.mixer.update(dt);
   }
 

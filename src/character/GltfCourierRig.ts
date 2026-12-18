@@ -12,14 +12,12 @@ import {
   type ResourceTracker,
 } from './courierAttachments';
 import { MechExoFrame } from './MechExoFrame';
-import type { CharacterMotionSnapshot, CharacterRig } from './types';
+import type { CharacterMotionSnapshot, CharacterRig, OneShotClip } from './types';
 
 const _up = new THREE.Vector3(0, 1, 0);
 const _quat = new THREE.Quaternion();
 const _worldPos = new THREE.Vector3();
 const _worldQuat = new THREE.Quaternion();
-const _tossQ = new THREE.Quaternion();
-const _tossAxis = new THREE.Vector3(1, 0, 0);
 
 /**
  * Production GLB-backed CharacterRig:
@@ -168,13 +166,11 @@ export class GltfCourierRig implements CharacterRig {
     this.mechExo.getNozzleWorldPositions(outLeft, outRight, outBackDir);
   }
 
-  /** Post-mixer delivery toss: k 0..1 swings the right arm forward and up (P16). */
-  setToss(k: number): void {
-    const arm = this.bones.upper_arm_R;
-    if (!arm || k <= 0) return;
-    _tossQ.setFromAxisAngle(_tossAxis, -k * ANIM.tossArm);
-    arm.quaternion.multiply(_tossQ);
-    this.bones.spine?.rotateY(-k * 0.25);
+  playClip(name: OneShotClip): void {
+    if (name === 'toss' || name === 'stumble') this.anim.playOverlay(name);
+    else if (name === 'fall') this.anim.playFall();
+    else if (name === 'cheer') this.anim.playCheer();
+    else this.anim.standUp();
   }
 
   update(dt: number, motion: CharacterMotionSnapshot): void {

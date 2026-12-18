@@ -35,17 +35,21 @@ export const COURIER_MODELS: Record<CourierModelId, CourierModelSpec> = {
  * Verified in animController.test.ts against the JSON file on disk so values never drift.
  */
 export const CLIPS_META = {
-  idle: { frames: 72, fps: 30, duration: 2.4, loop: true },
+  idle: { frames: 60, fps: 30, duration: 2.0, loop: true },
   walk: { frames: 32, fps: 30, duration: 1.0667, loop: true, stride_m: 1.1124, speed_mps: 1.043 },
-  jog: { frames: 24, fps: 30, duration: 0.8, loop: true, stride_m: 1.4016, speed_mps: 1.752 },
-  run: { frames: 18, fps: 30, duration: 0.6, loop: true, stride_m: 1.5918, speed_mps: 2.653 },
-  turn_lean: { frames: 18, fps: 30, duration: 0.6, loop: true, stride_m: 1.5918, speed_mps: 2.653 },
+  jog: { frames: 24, fps: 30, duration: 0.8, loop: true, stride_m: 4.1229, speed_mps: 5.154 },
+  run: { frames: 18, fps: 30, duration: 0.6, loop: true, stride_m: 4.4088, speed_mps: 7.348 },
+  turn_lean: { frames: 18, fps: 30, duration: 0.6, loop: true, stride_m: 4.4088, speed_mps: 7.348 },
   jump_start: { frames: 12, fps: 30, duration: 0.4, loop: false },
   air: { frames: 24, fps: 30, duration: 0.8, loop: true },
   land: { frames: 16, fps: 30, duration: 0.5333, loop: false },
   carry_idle: { frames: 72, fps: 30, duration: 2.4, loop: true },
   glide: { frames: 48, fps: 30, duration: 1.6, loop: true },
   slide: { frames: 18, fps: 30, duration: 0.6, loop: false, hold_frames: [4, 14] },
+  toss: { frames: 24, fps: 30, duration: 0.8, loop: false },
+  stumble: { frames: 14, fps: 30, duration: 0.4667, loop: false },
+  fall: { frames: 36, fps: 30, duration: 1.2, loop: false },
+  cheer: { frames: 36, fps: 30, duration: 1.2, loop: false },
 } as const satisfies Record<string, ClipMeta>;
 
 export type CourierClipName = keyof typeof CLIPS_META;

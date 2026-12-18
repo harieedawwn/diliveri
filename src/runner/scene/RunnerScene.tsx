@@ -38,9 +38,10 @@ export function RunnerScene({ sim, game, debug, onWorld }: { sim: RunSim; game: 
     gl.toneMapping = THREE.ACESFilmicToneMapping;
     gl.toneMappingExposure = LOOK.exposure;
     onWorld(world);
+    if (debug) (window as unknown as { __cam: THREE.Camera }).__cam = camera; // QA: frame measurements
     warmStreet(gl, scene, camera);
     return () => { scene.remove(world.group); scene.remove(sky); };
-  }, [scene, gl, camera, world, sky, onWorld]);
+  }, [scene, gl, camera, world, sky, onWorld, debug]);
 
   useFrame((state, rawDt) => {
     const dt = Math.min(rawDt, 1 / 20);
@@ -59,6 +60,7 @@ export function RunnerScene({ sim, game, debug, onWorld }: { sim: RunSim; game: 
       if (game.stamp && game.stamp.key !== tz.key) { tz.key = game.stamp.key; tz.t = FLOW.tossSeconds; rig.setParcelCount(0); } // parcel leaves the hands
       else if (tz.t > 0 && (tz.t -= dt) <= 0) rig.setParcelCount(1);
       player.update(rig, sim, gdt);
+      if (debug) (window as unknown as { __rig: CharacterRig }).__rig = rig; // QA: clip state
     }
     camRig.update(state.camera as THREE.PerspectiveCamera, sim, dt);
     sky.position.copy(state.camera.position);
