@@ -118,3 +118,23 @@ def build_pu_slowmo(collection=None):
     b.cyl((0.0, 0.0, cz - 0.03), (0.0, 0.0, cz + 0.03), 0.08, 0.08, segs=8, uv="pu_gold")
 
     return b.finish(collection=collection)
+
+
+def build_coin_tip(collection=None):
+    """Gold tip coin (0.50 m diameter) with embossed parcel icon, pivot at centre (0,0,0), <= 120 tris."""
+    b = KitBuilder("COIN_TIP")
+    em_gold = b.register_emissive("EmissiveGoldRim", (1.0, 0.78, 0.18), strength=0.75)
+
+    # Main 12-sided gold coin disc centred at origin (radius = 0.25m -> 0.50m diameter, thickness = 0.068m)
+    b.cyl((0.0, -0.034, 0.0), (0.0, 0.034, 0.0), 0.25, 0.25, segs=12, uv="pu_gold")
+
+    # Embossed glowing parcel box icon + ribbon cross on both front (-Y) and back (+Y) faces
+    for sy in (-0.042, 0.042):
+        faces_box = b.box((0.0, sy, 0.0), (0.21, 0.018, 0.19), "pu_gold_bright")
+        for f in faces_box:
+            f.material_index = em_gold
+        # Vertical & horizontal embossed parcel ribbon cross
+        b.box((0.0, sy + (0.010 if sy > 0 else -0.010), 0.0), (0.045, 0.008, 0.20), "pu_gold")
+        b.box((0.0, sy + (0.010 if sy > 0 else -0.010), 0.0), (0.22, 0.008, 0.045), "pu_gold")
+
+    return b.finish(collection=collection)

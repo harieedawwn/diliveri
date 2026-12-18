@@ -12,3 +12,6 @@ PATCH_NOTES.md
 # Playwright
 test-results/
 playwright-report/
+
+tools/blender/.bake/
+__pycache__/

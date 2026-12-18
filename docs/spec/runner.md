@@ -156,3 +156,28 @@ Match the Subway Surfers City portrait framing (`docs/ref/subway/camera-portrait
 
 ## Animation (new)
 All clip changes through one `safeCrossFade` (enabled, weight 1, effective time scale, reset time) with 0.08–0.15 s fades; mixer delta clamped to 0.1 s; run playback rate synced to speed from the clip's stride (≤ 10 % foot slide, switch jog/run/sprint tiers instead of over-scaling); post-mixer procedural spine lean into lane changes and turns and squash/stretch on jump/land (do not use `makeClipAdditive`, three r187 bug #35287); landing → run blends without a pop.
+
+---
+# v3 changes (2026-12-18, owner playtest #2). These OVERRIDE earlier sections.
+
+## Camera: close chase cam, not a flycam
+The P16 camera (height 8, back 9.5, hFov 28) reads as a telephoto drone. Owner wants it close to the courier like the in-run mockup `docs/ref/ui/hud.jpg` and `docs/preview/kit-obstacles-ingame-v2.png`.
+- Start values: camera ~2.6 m above the road, ~4.2 m behind the courier, looking at a point ~1.3 m high, ~8 m ahead; vertical FOV ~64° (keep the horizontal-FOV derivation but as a MINIMUM hFov ~42°, vertical cap 72°). Hard limits: height ≤ 3.5 m, distance ≤ 6 m.
+- Courier centre at ~72–78 % of screen height and ~1/5–1/6 of screen height tall; the buildings rise on both sides; horizon ~30–38 % from top. Edge-lane courier stays fully on screen (damped lateral follow ~0.7).
+- Tune by putting our frame next to `docs/ref/ui/hud.jpg` on one contact sheet at 390×844 and 360×800.
+
+## UI: follow the Gemini mockups (`docs/ref/ui/*.jpg`)
+Target = `main.jpg`, `hud.jpg`, `delivered-receipt.jpg`, `upgrades.jpg`, `courier-picker.jpg`: navy translucent pills, warm-yellow bevelled CTA, mint confirm, kraft receipts, chunky outlined condensed display type, bottom 5-tab dock (ĐƠN · NHÂN VẬT · CHẠY · NÂNG CẤP · CÀI ĐẶT), turn card + square minimap top-left, power-up timers on the right edge. Copy their layout and style; keep our real data.
+**Rejected wording** (owner: cringe): no `TÉ RỒI`, no `HÀNG MÓP`, no "thua", no exclamations or mascot speech anywhere. `crash-REJECTED-wording.jpg` is kept only as a layout counter-example. Text stays plain and short.
+
+## End of run = money count, nothing else
+When the run ends (crash with no Khiên):
+1. Courier plays `fall`; the world slows to a stop over ~0.6 s; HUD fades out (0.3 s).
+2. A money line appears in the screen centre (cash icon + number, no title word): first the wallet **before** this run (e.g. `12.500đ`), then below it `+82.500đ` (earned this run) slides in.
+3. After ~0.5 s the `+` amount travels up into the wallet and the wallet counts up to the new total (~0.9 s, ease-out, tabular digits, tick sound). If nothing was earned, skip steps 2–3.
+4. The money line then moves up into its top-right wallet slot while the main screen fades/slides in underneath (~0.6 s).
+5. A pending order shows on the main screen as a normal ticket with "Còn N lượt" and the buttons `Tiếp tục đơn` / `Đơn mới`. No stamp, no penalty headline; the penalties still apply silently (tip × 0.5 etc.).
+Delivery during a run: small `Đã giao` stamp + `+X đ` toast near the top (~1.4 s), never stops the run. The full receipt (`delivered-receipt.jpg`) is a tap-to-open detail from the main screen's last-run line, not a blocking screen.
+
+## Motion rules (owner: "làm chậm thôi")
+UI transitions 300–600 ms, ease-out (enter) / ease-in (exit), staggered 60–90 ms; count-ups 700–1200 ms; no snaps, no instant screen swaps, no bounce over 6 %. Reduced-motion: crossfades only.

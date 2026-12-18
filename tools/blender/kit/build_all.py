@@ -49,20 +49,21 @@ MODULES = [
     ("STALL_SIDE",      "street", "props",   600, props.build_stall_side, None, "Sidewalk wooden fruit stall + striped awning"),
     ("LANTERN_STRING",  "street", "props",   300, props.build_lantern_string, None, "14m cross-street catenary + 7 red lanterns"),
     ("AWNING_SIDE",     "street", "props",   200, props.build_awning_side, None, "5x2.5m striped market awning"),
-    # Obstacles
-    ("OBS_MANHOLE",   "obstacles", "obstacles", 1200, obstacles.build_obs_manhole, None, "Open manhole + 4 cones + hazard tape (low)"),
-    ("OBS_BARRIER",   "obstacles", "obstacles", 1200, obstacles.build_obs_barrier, None, "Yellow/black sawhorse + 2 amber lamps (low)"),
-    ("OBS_AWNING",    "obstacles", "obstacles",  800, obstacles.build_obs_awning, None, "1-lane blue/white overhead tarp, bottom >= 1.45m"),
-    ("OBS_AWNING_2L", "obstacles", "obstacles",  800, obstacles.build_obs_awning_2l, None, "2-lane blue/white overhead tarp, bottom >= 1.45m"),
-    ("OBS_WIRES",     "obstacles", "obstacles",  800, obstacles.build_obs_wires, None, "1-lane sagging wires + laundry line, bottom >= 1.40m"),
-    ("OBS_WIRES_2L",  "obstacles", "obstacles",  800, obstacles.build_obs_wires_2l, None, "2-lane sagging wires + laundry line, bottom >= 1.40m"),
-    ("OBS_CART",      "obstacles", "obstacles", 1500, obstacles.build_obs_cart, None, "Fruit vendor cart + tilted umbrella (full)"),
-    ("OBS_TRUCK",     "obstacles", "obstacles", 2500, obstacles.build_obs_truck, None, "Light-blue/white mini flatbed + crates (full)"),
-    ("OBS_MOTO",      "obstacles", "obstacles", 2000, obstacles.build_obs_moto, None, "Oncoming scooter + rider + emissive headlight (full)"),
-    # Pickups
+    # Obstacles v2 (caps x1.5 from v1; OBS_WIRES replaced by OBS_GATE)
+    ("OBS_MANHOLE",   "obstacles", "obstacles", 1800, obstacles.build_obs_manhole, None, "Open manhole + 4 tall cones + hazard board + amber beacons (low)"),
+    ("OBS_BARRIER",   "obstacles", "obstacles", 1800, obstacles.build_obs_barrier, None, "Bold red/white sawhorse hurdle + yellow rail + 2 amber lamps (low)"),
+    ("OBS_AWNING",    "obstacles", "obstacles", 1200, obstacles.build_obs_awning, None, "1-lane bold blue/white overhead tarp, bottom >= 1.38m"),
+    ("OBS_AWNING_2L", "obstacles", "obstacles", 1200, obstacles.build_obs_awning_2l, None, "2-lane bold blue/white overhead tarp, bottom >= 1.38m"),
+    ("OBS_GATE",      "obstacles", "obstacles", 1200, obstacles.build_obs_gate, None, "1-lane red/white steel height-limit gate + 2,0m sign, bottom 1.25m"),
+    ("OBS_GATE_2L",   "obstacles", "obstacles", 1200, obstacles.build_obs_gate_2l, None, "2-lane red/white steel height-limit gate + 2,0m signs, bottom 1.25m"),
+    ("OBS_CART",      "obstacles", "obstacles", 2250, obstacles.build_obs_cart, None, "Chunky fruit vendor cart + wide red umbrella (full)"),
+    ("OBS_TRUCK",     "obstacles", "obstacles", 3750, obstacles.build_obs_truck, None, "Bold light-blue/white 5.7m flatbed + hazard bumpers + tarp crates (full)"),
+    ("OBS_MOTO",      "obstacles", "obstacles", 3000, obstacles.build_obs_moto, None, "Chunky oncoming scooter + delivery box + rider + emissive headlight (full)"),
+    # Pickups v2 (+ COIN_TIP)
     ("PU_SHIELD", "pickups", "pickups", 600, pickups.build_pu_shield, None, "Gold shield with teal emissive trim (spins at y=1.0m)"),
     ("PU_FLASH",  "pickups", "pickups", 600, pickups.build_pu_flash, None, "Faceted glowing gold lightning bolt (spins at y=1.0m)"),
     ("PU_SLOWMO", "pickups", "pickups", 600, pickups.build_pu_slowmo, None, "Teal/brass hourglass with sand (spins at y=1.0m)"),
+    ("COIN_TIP",  "pickups", "pickups", 120, pickups.build_coin_tip, None, "Gold tip coin 0.5m diameter with embossed parcel icon, pivot centre"),
 ]
 
 
@@ -216,7 +217,7 @@ def run(bake_ao=True, ao_samples=12, do_export=True, do_previews=True):
             _export_pack(objs, os.path.join(lib.ASSET_DIR, f"kit_{pack_name}.glb"))
         manifest_path = os.path.join(lib.ASSET_DIR, "kit_manifest.json")
         with open(manifest_path, "w", encoding="utf-8") as f:
-            json.dump({"version": 1, "modules": manifest}, f, indent=2, ensure_ascii=False)
+            json.dump({"version": 2, "modules": manifest}, f, indent=2, ensure_ascii=False)
             f.write("\n")
         print(f"[manifest] wrote {manifest_path} ({len(manifest)} modules)")
 
@@ -230,67 +231,30 @@ def run(bake_ao=True, ao_samples=12, do_export=True, do_previews=True):
 
     cam = lib.setup_studio_render(res=(1400, 820), bg_color=(0.82, 0.81, 0.79), warm_sun=True)
 
-    # 1. Shophouses SHP_A..SHP_F (single wide row so all 6 facades are 100% visible!)
-    _render_family_sheet(cam, [
-        (built["SHP_A"], (-16.0, 0.0, 0.0), 0.0, (1, 1, 1)),
-        (built["SHP_B"], ( -9.6, 0.0, 0.0), 0.0, (1, 1, 1)),
-        (built["SHP_C"], ( -3.2, 0.0, 0.0), 0.0, (1, 1, 1)),
-        (built["SHP_D"], (  3.2, 0.0, 0.0), 0.0, (1, 1, 1)),
-        (built["SHP_E"], (  9.6, 0.0, 0.0), 0.0, (1, 1, 1)),
-        (built["SHP_F"], ( 16.0, 0.0, 0.0), 0.0, (1, 1, 1)),
-    ], cam_pos=(-14.0, -34.0, 14.5), cam_target=(0.0, 3.0, 5.2), lens=38.0,
-       out_name="kit-buildings.png")
-
-    # 2. Special buildings (all 6 arranged cleanly side-by-side)
-    _render_family_sheet(cam, [
-        (built["SHP_HALF_A"],   (-16.5, 0.0, 0.0), 0.0, (1, 1, 1)),
-        (built["ALLEY_GAP"],    (-13.2, 0.0, 0.0), 0.0, (1, 1, 1)),
-        (built["SHP_HALF_B"],   ( -9.8, 0.0, 0.0), 0.0, (1, 1, 1)),
-        (built["SHP_CORNER"],   ( -3.0, 0.0, 0.0), 0.0, (1, 1, 1)),
-        (built["CULDESAC_END"], (  9.5, -2.5, 0.0), 0.0, (1, 1, 1)),
-        (built["WALL_CLOSED"],  (  9.5,  8.0, 0.0), 0.0, (1, 1, 1)),
-    ], cam_pos=(-16.0, -38.0, 16.5), cam_target=(0.0, 2.5, 4.5), lens=38.0,
-       out_name="kit-buildings-special.png")
-
-    # 3. Ground, Junction, Poles & Sidewalk Props
-    _render_family_sheet(cam, [
-        (built["ROAD_15"],         (-9.0,  0.0, 0.0), 0.0, (1, 1, 1)),
-        (built["JUNCTION_X"],      ( 9.0,  0.0, 0.0), 0.0, (1, 1, 1)),
-        (built["POLE_WIRES"],      (-8.5, -11.0, 0.0), 0.0, (1, 1, 1)),
-        (built["WIRE_SPAN"],       (-4.5, -11.0, 6.5), math.radians(90), (1, 0.30, 1)),
-        (built["LAMP"],            (-3.5, -11.0, 0.0), 0.0, (1, 1, 1)),
-        (built["TREE_PLANTER"],    ( 0.0, -11.0, 0.0), 0.0, (1, 1, 1)),
-        (built["SCOOTERS_PARKED"], ( 4.2, -11.0, 0.0), 0.0, (1, 1, 1)),
-        (built["PLANTS_POTS"],     ( 7.6, -11.0, 0.0), 0.0, (1, 1, 1)),
-        (built["STALL_SIDE"],      (11.5, -11.0, 0.0), 0.0, (1, 1, 1)),
-        (built["LANTERN_STRING"],  ( 0.0, -15.5, 4.8), 0.0, (0.75, 1, 1)),
-        (built["AWNING_SIDE"],     (11.5, -14.5, 2.2), 0.0, (1, 1, 1)),
-    ], cam_pos=(-18.0, -36.0, 19.0), cam_target=(1.0, -5.0, 2.2), lens=42.0,
-       out_name="kit-street-props.png")
-
-    # 4. Obstacles (all 7 + 2L variants)
+    # 1. Obstacles v2 sheet (all 7 + 2L variants: OBS_GATE replaces OBS_WIRES)
     _render_family_sheet(cam, [
         (built["OBS_MANHOLE"],   (-6.5, -4.0, 0.0), 0.0, (1, 1, 1)),
         (built["OBS_BARRIER"],   (-1.5, -4.0, 0.0), 0.0, (1, 1, 1)),
         (built["OBS_AWNING"],    ( 3.5, -4.0, 0.0), 0.0, (1, 1, 1)),
-        (built["OBS_WIRES"],     ( 8.5, -4.0, 0.0), 0.0, (1, 1, 1)),
+        (built["OBS_GATE"],      ( 8.5, -4.0, 0.0), 0.0, (1, 1, 1)),
         (built["OBS_CART"],      (-6.5,  3.5, 0.0), 0.0, (1, 1, 1)),
         (built["OBS_TRUCK"],     (-0.5,  3.5, 0.0), math.radians(-20), (1, 1, 1)),
         (built["OBS_MOTO"],      ( 5.0,  3.5, 0.0), math.radians(-20), (1, 1, 1)),
-        (built["OBS_AWNING_2L"], ( 1.0, 10.5, 0.0), 0.0, (1, 1, 1)),
-        (built["OBS_WIRES_2L"],  ( 8.0, 10.5, 0.0), 0.0, (1, 1, 1)),
+        (built["OBS_AWNING_2L"], ( 0.0, 10.5, 0.0), 0.0, (1, 1, 1)),
+        (built["OBS_GATE_2L"],   ( 7.5, 10.5, 0.0), 0.0, (1, 1, 1)),
     ], cam_pos=(-14.5, -24.0, 13.5), cam_target=(0.5, 2.2, 1.2), lens=42.0,
-       out_name="kit-obstacles.png")
+       out_name="kit-obstacles-v2.png")
 
-    # 5. Pickups (PU_SHIELD, PU_FLASH, PU_SLOWMO)
+    # 2. Pickups v2 sheet (PU_SHIELD, PU_FLASH, PU_SLOWMO, COIN_TIP)
     _render_family_sheet(cam, [
-        (built["PU_SHIELD"], (-1.45, 0.0, 0.0), math.radians(15), (1, 1, 1)),
-        (built["PU_FLASH"],  ( 0.00, 0.0, 0.0), math.radians(15), (1, 1, 1)),
-        (built["PU_SLOWMO"], ( 1.45, 0.0, 0.0), math.radians(15), (1, 1, 1)),
-    ], cam_pos=(0.0, -6.4, 1.35), cam_target=(0.0, 0.0, 1.0), lens=46.0,
-       out_name="kit-pickups.png", res=(1200, 560))
+        (built["PU_SHIELD"], (-1.85, 0.0, 0.0), math.radians(15), (1, 1, 1)),
+        (built["PU_FLASH"],  (-0.62, 0.0, 0.0), math.radians(15), (1, 1, 1)),
+        (built["PU_SLOWMO"], ( 0.62, 0.0, 0.0), math.radians(15), (1, 1, 1)),
+        (built["COIN_TIP"],  ( 1.85, 0.0, 1.0), math.radians(20), (1, 1, 1)),
+    ], cam_pos=(0.0, -6.8, 1.35), cam_target=(0.0, 0.0, 1.0), lens=46.0,
+       out_name="kit-pickups-v2.png", res=(1280, 560))
 
-    # 6. Full 75 m Test Street (9:16 portrait, all 6 shophouses + props + lanterns + courier!)
+    # 3. In-game style 9:16 frame with 3 obstacle rows + tip coin arc + courier
     cam = lib.setup_studio_render(res=(720, 1280), bg_color=(0.95, 0.78, 0.54), warm_sun=True)
     _setup_golden_hour_world()
     sun = bpy.data.objects.get("KeySun")
@@ -299,11 +263,10 @@ def run(bake_ao=True, ao_samples=12, do_export=True, do_previews=True):
         sun.data.color = (1.0, 0.80, 0.54)
         sun.rotation_euler = (math.radians(66), math.radians(8), math.radians(-52))
 
-    street_coll = bpy.data.collections.new("FullTestStreet75m")
+    street_coll = bpy.data.collections.new("FullTestStreetV2")
     bpy.context.scene.collection.children.link(street_coll)
     street_tris = 0
 
-    # Junction at y = 0, then 5x ROAD_15 (75 m), then WALL_CLOSED at far end y = 82
     _inst(built["JUNCTION_X"], "junc_0", (0.0, 0.0, 0.0), coll=street_coll)
     street_tris += lib.tri_count(built["JUNCTION_X"])
     for i in range(5):
@@ -322,37 +285,26 @@ def run(bake_ao=True, ao_samples=12, do_export=True, do_previews=True):
         _inst(built[rk], f"shp_R_{i}", ( 7.0, ymid, 0.15), rot_z=math.radians(-90), coll=street_coll)
         street_tris += lib.tri_count(built[lk]) + lib.tri_count(built[rk])
 
-    # Poles + wire spans + cross-street wires + red lantern strings + sidewalk props!
-    for side, rot_z in ((-1.0, 0.0), (1.0, math.pi)):
-        px = side * 4.85
-        for pi, py in enumerate((14.0, 39.0, 64.0)):
-            _inst(built["POLE_WIRES"], f"pole_{side}_{pi}", (px, py, 0.15), rot_z=rot_z, coll=street_coll)
-            street_tris += lib.tri_count(built["POLE_WIRES"])
-        for si, sy in enumerate((26.5, 51.5)):
-            _inst(built["WIRE_SPAN"], f"wire_{side}_{si}", (px, sy, 8.0), coll=street_coll)
-            street_tris += lib.tri_count(built["WIRE_SPAN"])
-
-    for ci, cy in enumerate((16.0, 41.0)):
-        _inst(built["WIRE_SPAN"], f"xwire_{ci}", (0.0, cy, 8.0),
-              rot_z=math.radians(90), scale=(1.0, 9.7 / 25.0, 0.65), coll=street_coll)
-        street_tris += lib.tri_count(built["WIRE_SPAN"])
-
-    for li, ly in enumerate((26.0, 42.0, 58.0)):
+    for li, ly in enumerate((26.0, 44.0, 62.0)):
         _inst(built["LANTERN_STRING"], f"lantern_{li}", (0.0, ly, 5.6), coll=street_coll)
         street_tris += lib.tri_count(built["LANTERN_STRING"])
 
-    # Sidewalk dressing: trees, parked scooters, stalls, potted plants
-    prop_placements = [
-        ("TREE_PLANTER",    ( 5.4, 24.0, 0.15), 0.0),
-        ("TREE_PLANTER",    (-5.4, 34.0, 0.15), 0.0),
-        ("SCOOTERS_PARKED", ( 5.7, 17.5, 0.15), math.radians(-80)),
-        ("SCOOTERS_PARKED", (-5.7, 29.0, 0.15), math.radians(80)),
-        ("STALL_SIDE",      (-5.8, 19.5, 0.15), math.radians(90)),
-        ("PLANTS_POTS",     ( 5.9, 13.0, 0.15), 0.0),
-    ]
-    for idx, (pk, loc, rz) in enumerate(prop_placements):
-        _inst(built[pk], f"prop_{idx}", loc, rot_z=rz, coll=street_coll)
-        street_tris += lib.tri_count(built[pk])
+    # 3 distinct obstacle rows down the 3 lanes (x = -3, 0, +3) so 60m readability is unmistakable!
+    # Row 1 (y = 21m): OBS_BARRIER (left), OBS_GATE (centre), OBS_MANHOLE (right)
+    _inst(built["OBS_BARRIER"], "obs_r1_l", (-3.0, 21.0, 0.0), coll=street_coll)
+    _inst(built["OBS_GATE"],    "obs_r1_c", ( 0.0, 21.0, 0.0), coll=street_coll)
+    _inst(built["OBS_MANHOLE"], "obs_r1_r", ( 3.0, 21.0, 0.0), coll=street_coll)
+    # Row 2 (y = 35m): OBS_TRUCK (left), OBS_AWNING_2L (centre+right)
+    _inst(built["OBS_TRUCK"],     "obs_r2_l",  (-3.0, 35.0, 0.0), coll=street_coll)
+    _inst(built["OBS_AWNING_2L"], "obs_r2_cr", ( 1.5, 35.0, 0.0), coll=street_coll)
+    # Row 3 (y = 50m): OBS_CART (left), OBS_MOTO (centre), OBS_GATE (right)
+    _inst(built["OBS_CART"], "obs_r3_l", (-3.0, 50.0, 0.0), coll=street_coll)
+    _inst(built["OBS_MOTO"], "obs_r3_c", ( 0.0, 50.0, 0.0), coll=street_coll)
+    _inst(built["OBS_GATE"], "obs_r3_r", ( 3.0, 50.0, 0.0), coll=street_coll)
+
+    # Tip coin trail leading into the centre lane + jump arc over left barrier
+    for ci, cy in enumerate((15.0, 16.5, 18.0, 24.5, 26.5, 28.5)):
+        _inst(built["COIN_TIP"], f"coin_{ci}", (0.0, cy, 0.85), rot_z=math.radians(ci * 25), coll=street_coll)
 
     # Courier running down centre lane
     courier_glb = os.path.join(ROOT, "public", "assets", "characters", "courier_female.glb")
@@ -363,19 +315,21 @@ def run(bake_ao=True, ao_samples=12, do_export=True, do_previews=True):
                 o.hide_render = True
                 o.hide_viewport = True
             if o.type == "ARMATURE" and o.animation_data:
-                for act in bpy.data.actions:
-                    if act.name == "run":
-                        o.animation_data.action = act
-                        bpy.context.scene.frame_set(4)
-                        break
+                o.animation_data.use_nla = False
+                act = bpy.data.actions.get("run")
+                if act:
+                    o.animation_data.action = act
+                    if hasattr(o.animation_data, "action_slot") and len(act.slots) > 0:
+                        o.animation_data.action_slot = act.slots[0]
+                    bpy.context.scene.frame_set(4)
             if o.parent is None:
                 o.rotation_mode = "XYZ"
                 o.location = Vector((0.0, 12.0, 0.0))
                 o.rotation_euler = (0.0, 0.0, math.radians(180))
 
-    print(f"=== FULL 75M TEST STREET TOTAL: {street_tris:,} tris (cap <= 120,000) ===")
+    print(f"=== FULL 75M TEST STREET V2 TOTAL: {street_tris:,} tris (cap <= 120,000) ===")
     lib.aim_camera(cam, pos=(0.0, 7.2, 2.75), target=(0.0, 32.0, 2.2), lens=28.0)
-    lib.render_to(os.path.join(lib.PREVIEW_DIR, "kit-street-test.png"))
+    lib.render_to(os.path.join(lib.PREVIEW_DIR, "kit-obstacles-ingame-v2.png"))
     return over_caps
 
 

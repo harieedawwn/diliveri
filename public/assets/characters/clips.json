@@ -4,13 +4,28 @@
       "duration": 0.8,
       "fps": 30,
       "frames": 24,
-      "loop": true
+      "loop": true,
+      "source": "UAL1_Standard.glb:Jump_Loop"
     },
     "carry_idle": {
       "duration": 2.4,
       "fps": 30,
       "frames": 72,
       "loop": true
+    },
+    "cheer": {
+      "duration": 1.2,
+      "fps": 30,
+      "frames": 36,
+      "loop": false,
+      "source": "UAL2_Standard.glb:Yes"
+    },
+    "fall": {
+      "duration": 1.2,
+      "fps": 30,
+      "frames": 36,
+      "loop": false,
+      "source": "UAL1_Standard.glb:Death01"
     },
     "glide": {
       "duration": 1.6,
@@ -19,46 +34,53 @@
       "loop": true
     },
     "idle": {
-      "duration": 2.4,
+      "duration": 2.0,
       "fps": 30,
-      "frames": 72,
-      "loop": true
+      "frames": 60,
+      "loop": true,
+      "source": "UAL1_Standard.glb:Idle_Loop"
     },
     "jog": {
       "contact_frames": {
-        "L": 0,
-        "R": 12
+        "L": 4,
+        "R": 16
       },
       "duration": 0.8,
+      "foot_slide_pct": 0.94,
       "fps": 30,
       "frames": 24,
       "loop": true,
-      "speed_mps": 1.752,
-      "stride_m": 1.4016
+      "source": "UAL1_Standard.glb:Jog_Fwd_Loop",
+      "speed_mps": 5.154,
+      "stride_m": 4.1229
     },
     "jump_start": {
       "duration": 0.4,
       "fps": 30,
       "frames": 12,
-      "loop": false
+      "loop": false,
+      "source": "UAL1_Standard.glb:Jump_Start"
     },
     "land": {
       "duration": 0.5333,
       "fps": 30,
       "frames": 16,
-      "loop": false
+      "loop": false,
+      "source": "UAL1_Standard.glb:Jump_Land"
     },
     "run": {
       "contact_frames": {
-        "L": 0,
-        "R": 9
+        "L": 3,
+        "R": 13
       },
       "duration": 0.6,
+      "foot_slide_pct": 3.07,
       "fps": 30,
       "frames": 18,
       "loop": true,
-      "speed_mps": 2.653,
-      "stride_m": 1.5918
+      "source": "UAL1_Standard.glb:Sprint_Loop",
+      "speed_mps": 7.348,
+      "stride_m": 4.4088
     },
     "slide": {
       "duration": 0.6,
@@ -70,17 +92,33 @@
       ],
       "loop": false
     },
+    "stumble": {
+      "duration": 0.4667,
+      "fps": 30,
+      "frames": 14,
+      "loop": false,
+      "source": "UAL1_Standard.glb:Hit_Chest"
+    },
+    "toss": {
+      "duration": 0.8,
+      "fps": 30,
+      "frames": 24,
+      "loop": false,
+      "source": "UAL2_Standard.glb:OverhandThrow"
+    },
     "turn_lean": {
       "contact_frames": {
-        "L": 0,
-        "R": 9
+        "L": 3,
+        "R": 13
       },
       "duration": 0.6,
+      "foot_slide_pct": 3.07,
       "fps": 30,
       "frames": 18,
       "loop": true,
-      "speed_mps": 2.653,
-      "stride_m": 1.5918
+      "source": "UAL1_Standard.glb:Sprint_Loop",
+      "speed_mps": 7.348,
+      "stride_m": 4.4088
     },
     "walk": {
       "contact_frames": {
@@ -98,13 +136,13 @@
   "note": "In-place loops, 30 fps. stride_m = metres travelled per full cycle (two steps); speed_mps = stride_m / duration. turn_lean leans to the character's left; mirror for right turns.",
   "variants": {
     "female": {
-      "bytes": 1896584,
+      "bytes": 2058624,
       "file": "courier_female.glb",
       "tris": 37786,
       "wing_tris": 4800
     },
     "male": {
-      "bytes": 1791868,
+      "bytes": 1938436,
       "file": "courier_male.glb",
       "tris": 33084,
       "wing_tris": 4800

@@ -106,10 +106,14 @@ def stride(arm, name):
 
 
 def build_all(arm, variant):
+    from anim import retarget
+
     meta = {}
-    for name in CLIPS:
+    # Procedural clips kept unchanged (custom parcel/wings/slide/walk)
+    kept = ("walk", "carry_idle", "glide", "slide")
+    for name in kept:
         key_clip(arm, name)
-    for name, (frames, loop, _) in CLIPS.items():
+        frames, loop, _ = CLIPS[name]
         m = {"frames": frames, "fps": FPS, "duration": round(frames / FPS, 4), "loop": loop}
         if name in GAIT_CLIPS:
             s = stride(arm, name)
@@ -119,6 +123,11 @@ def build_all(arm, variant):
         if name == "slide":
             m["hold_frames"] = [4, 14]
         meta[name] = m
-    arm.animation_data.action = bpy.data.actions["idle"]
+
+    # Retargeted CC0 UAL 1 & 2 clips (run, turn_lean, jog, idle, jump_start, air, land, toss, stumble, fall, cheer)
+    retargeted = retarget.retarget_clips(arm)
+    meta.update(retargeted)
+
+    retarget._bind_action(arm, bpy.data.actions["idle"])
     bpy.context.scene.frame_set(0)
     return meta

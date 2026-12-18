@@ -1,0 +1,177 @@
+{
+  "version": 2,
+  "source_rig": "Quaternius Universal Animation Library 1 & 2 (CC0)",
+  "target_rig": "Diliveri CourierRig",
+  "hips": {
+    "source": "pelvis",
+    "target": "hips",
+    "scale_from_leg_ratio": true
+  },
+  "bones": [
+    { "source": "pelvis",     "target": "hips",        "align_rest": false, "weight": 1.0 },
+    { "source": "spine_02",   "target": "spine",       "align_rest": false, "weight": 1.0 },
+    { "source": "spine_03",   "target": "chest",       "align_rest": false, "weight": 1.0 },
+    { "source": "neck_01",    "target": "neck",        "align_rest": false, "weight": 1.0 },
+    { "source": "Head",       "target": "head",        "align_rest": false, "weight": 1.0 },
+
+    { "source": "clavicle_l", "target": "shoulder_L",  "align_rest": false, "weight": 0.45 },
+    { "source": "upperarm_l", "target": "upper_arm_L", "align_rest": true,  "weight": 1.0 },
+    { "source": "lowerarm_l", "target": "forearm_L",   "align_rest": true,  "weight": 1.0 },
+    { "source": "hand_l",     "target": "hand_L",      "align_rest": true,  "weight": 1.0 },
+
+    { "source": "clavicle_r", "target": "shoulder_R",  "align_rest": false, "weight": 0.45 },
+    { "source": "upperarm_r", "target": "upper_arm_R", "align_rest": true,  "weight": 1.0 },
+    { "source": "lowerarm_r", "target": "forearm_R",   "align_rest": true,  "weight": 1.0 },
+    { "source": "hand_r",     "target": "hand_R",      "align_rest": true,  "weight": 1.0 },
+
+    { "source": "thigh_l",    "target": "thigh_L",     "align_rest": false, "weight": 1.0 },
+    { "source": "calf_l",     "target": "shin_L",      "align_rest": false, "weight": 1.0 },
+    { "source": "foot_l",     "target": "foot_L",      "align_rest": false, "weight": 1.0 },
+    { "source": "ball_l",     "target": "toe_L",       "align_rest": false, "weight": 1.0 },
+
+    { "source": "thigh_r",    "target": "thigh_R",     "align_rest": false, "weight": 1.0 },
+    { "source": "calf_r",     "target": "shin_R",      "align_rest": false, "weight": 1.0 },
+    { "source": "foot_r",     "target": "foot_R",      "align_rest": false, "weight": 1.0 },
+    { "source": "ball_r",     "target": "toe_R",       "align_rest": false, "weight": 1.0 }
+  ],
+  "clips": {
+    "run": {
+      "source_file": "UAL1_Standard.glb",
+      "source_action": "Sprint_Loop",
+      "src_range": null,
+      "out_frames": 18,
+      "loop": true,
+      "ground_clamp": true,
+      "arm_out_deg": 12.0,
+      "lean_extra_deg": 5.0,
+      "head_pitch_deg": 13.0,
+      "punch": 1.12,
+      "scarf_style": "run"
+    },
+    "turn_lean": {
+      "source_file": "UAL1_Standard.glb",
+      "source_action": "Sprint_Loop",
+      "src_range": null,
+      "out_frames": 18,
+      "loop": true,
+      "ground_clamp": true,
+      "arm_out_deg": 12.0,
+      "lean_extra_deg": 5.0,
+      "lean_side_deg": -12.0,
+      "head_pitch_deg": 13.0,
+      "punch": 1.12,
+      "scarf_style": "run"
+    },
+    "jog": {
+      "source_file": "UAL1_Standard.glb",
+      "source_action": "Jog_Fwd_Loop",
+      "src_range": null,
+      "out_frames": 24,
+      "loop": true,
+      "ground_clamp": true,
+      "arm_out_deg": 10.0,
+      "lean_extra_deg": 2.0,
+      "head_pitch_deg": 6.0,
+      "punch": 1.04,
+      "scarf_style": "jog"
+    },
+    "idle": {
+      "source_file": "UAL1_Standard.glb",
+      "source_action": "Idle_Loop",
+      "src_range": null,
+      "out_frames": 60,
+      "loop": true,
+      "ground_clamp": true,
+      "arm_out_deg": 8.0,
+      "lean_extra_deg": 0.0,
+      "head_pitch_deg": 0.0,
+      "scarf_style": "idle"
+    },
+    "jump_start": {
+      "source_file": "UAL1_Standard.glb",
+      "source_action": "Jump_Start",
+      "src_range": [0, 14],
+      "out_frames": 12,
+      "loop": false,
+      "ground_clamp": false,
+      "ground_clamp_start_only": true,
+      "arm_out_deg": 10.0,
+      "lean_extra_deg": 0.0,
+      "head_pitch_deg": 4.0,
+      "scarf_style": "jump"
+    },
+    "air": {
+      "source_file": "UAL1_Standard.glb",
+      "source_action": "Jump_Loop",
+      "src_range": [0, 30],
+      "out_frames": 24,
+      "loop": true,
+      "ground_clamp": false,
+      "hips_z_offset": 0.06,
+      "arm_out_deg": 10.0,
+      "lean_extra_deg": 0.0,
+      "head_pitch_deg": 6.0,
+      "scarf_style": "air"
+    },
+    "land": {
+      "source_file": "UAL1_Standard.glb",
+      "source_action": "Jump_Land",
+      "src_range": [0, 28],
+      "out_frames": 16,
+      "loop": false,
+      "ground_clamp": true,
+      "arm_out_deg": 10.0,
+      "lean_extra_deg": 0.0,
+      "head_pitch_deg": 8.0,
+      "scarf_style": "land"
+    },
+    "toss": {
+      "source_file": "UAL2_Standard.glb",
+      "source_action": "OverhandThrow",
+      "src_range": [0, 36],
+      "out_frames": 24,
+      "loop": false,
+      "ground_clamp": true,
+      "arm_out_deg": 8.0,
+      "lean_extra_deg": 0.0,
+      "head_pitch_deg": 2.0,
+      "scarf_style": "toss"
+    },
+    "stumble": {
+      "source_file": "UAL1_Standard.glb",
+      "source_action": "Hit_Chest",
+      "src_range": null,
+      "out_frames": 14,
+      "loop": false,
+      "ground_clamp": true,
+      "arm_out_deg": 10.0,
+      "lean_extra_deg": 0.0,
+      "head_pitch_deg": 0.0,
+      "scarf_style": "land"
+    },
+    "fall": {
+      "source_file": "UAL1_Standard.glb",
+      "source_action": "Death01",
+      "src_range": null,
+      "out_frames": 36,
+      "loop": false,
+      "ground_clamp": true,
+      "arm_out_deg": 8.0,
+      "lean_extra_deg": 0.0,
+      "head_pitch_deg": 0.0,
+      "scarf_style": "idle"
+    },
+    "cheer": {
+      "source_file": "UAL2_Standard.glb",
+      "source_action": "Yes",
+      "src_range": [0, 48],
+      "out_frames": 36,
+      "loop": false,
+      "ground_clamp": true,
+      "arm_out_deg": 8.0,
+      "lean_extra_deg": 0.0,
+      "head_pitch_deg": 0.0,
+      "scarf_style": "idle"
+    }
+  }
+}

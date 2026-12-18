@@ -94,3 +94,28 @@
 - Minimap: heading-up rotation, speed-scaled zoom, destination pinned to the rim, route line with casing, shape-coded icons; hold-to-enlarge with slight slow motion and pointer isolation.
 - Obstacles: author in reaction time, forgiving hitboxes (Canabalt rule), breathers after events, a passability validator.
 - Grok/X: no official SYBO/Imangi technical posts; only indie three.js clones (low value).
+
+# Art kit v2 build notes (2026-12-18)
+
+## A. Courier animations (CC0 retarget)
+- **Sources:** Quaternius Universal Animation Library 1 & 2 (CC0 1.0 Public Domain, verified `License.txt` inside both itch.io Standard zips, copied to `art-src/anim/LICENSE-UAL.txt`; in-place GLBs stored in `art-src/anim/UAL1_Standard.glb` and `UAL2_Standard.glb`).
+- **Pipeline:** `tools/blender/anim/bonemap.json` + `tools/blender/anim/retarget.py`, invoked automatically by `tools/blender/courier/anims.py` during `build_courier.py --variant female|male`. World-space quaternion-delta retargeting with automatic T-pose → A-pose rest alignment for arms (`upper_arm`, `forearm`, `hand`), leg-ratio hips translation scaling, constant-offset cycle ground clamping (`SOLE_Z_REST = 0.024 m`), and procedural scarf/pack/satchel/bun follow-through.
+- **Clips (15 total, 30 fps, in-place):**
+  - Retargeted (11): `run` (`Sprint_Loop`, 18f, `stride_m: 4.4088`, `speed_mps: 7.348`, **foot slide 3.07%**, +5° forward lean, +13° head look-ahead, 1.12× athletic punch), `turn_lean` (`Sprint_Loop` + −12° bank), `jog` (`Jog_Fwd_Loop`, 24f, `stride_m: 4.1229`, `speed_mps: 5.154`, **foot slide 0.94%**), `idle` (`Idle_Loop`, 60f), `jump_start` (`Jump_Start [0..14]`, 12f), `air` (`Jump_Loop [0..30]`, 24f), `land` (`Jump_Land [0..28]`, 16f), `toss` (`OverhandThrow [0..36]`, 24f), `stumble` (`Hit_Chest`, 14f), `fall` (`Death01`, 36f), `cheer` (`Yes [0..48]`, 36f).
+  - Kept procedural (4): `slide` (feet-first baseball slide, `hold_frames: [4, 14]`; cleaner than UAL2 `Slide_Loop` which clips the flared coat at `pelvis z = 0.048 m`), `carry_idle` (exact parcel hand placement), `glide` (custom wings), `walk`.
+- **Exported GLB sizes (meshopt + WebP, cap < 2.5 MB):** `courier_female.glb` **2.06 MB** (2,058,624 B), `courier_male.glb` **1.94 MB** (1,938,436 B).
+- **Previews:** `docs/preview/anim-v2-*.png` (4-view mid-cycle + 4-phase side strips, plus `anim-v2-run-compare.png` v1 vs v2).
+
+## B. Obstacles v2, OBS_GATE & COIN_TIP
+- **Atlases:** regenerated `kit_atlas.png` (`python tools/blender/kit/atlas.py`) with higher-contrast red/white (`#E62C24`/`#F8F4EC`) and yellow/black (`#FFD01A`/`#201D1B`) hazard swatches plus a new `"height_sign_2m"` (`2,0m`) road-sign swatch rendered with `BeVietnamPro-ExtraBold.ttf` so `OBS_GATE` keeps the single `MI_Kit` draw call.
+- **Changes (`kit_obstacles.glb` 181.6 KB, 9 meshes; `kit_pickups.glb` 46.6 KB, 4 meshes; `kit_street.glb` 455.6 KB, 23 meshes — 36/36 modules under cap):**
+  - Removed `OBS_WIRES` / `OBS_WIRES_2L`; added `OBS_GATE` (536 / 1,200 tris) and `OBS_GATE_2L` (628 / 1,200 tris): red/white steel height-limit gate, bottom bar at 1.25 m, top ≤ 2.40 m, `2,0m` sign front & back, red top beacons.
+  - Bolder lane-filling silhouettes on `OBS_MANHOLE` (684 tris), `OBS_BARRIER` (580 tris, red/white + yellow cap + amber lamps), `OBS_AWNING` / `_2L` (368 tris), `OBS_CART` (680 tris), `OBS_TRUCK` (1,068 tris, 5.7 m length preserved + red/white bumpers), `OBS_MOTO` (700 tris, emissive headlight + orange delivery box).
+  - Added `COIN_TIP` (116 / 120 tris, 0.50 m diameter gold coin with embossed parcel icon, pivot at centre) in `kit_pickups.glb`.
+- **Previews:** `docs/preview/kit-obstacles-v2.png`, `docs/preview/kit-pickups-v2.png`, `docs/preview/kit-obstacles-ingame-v2.png` (3 obstacle rows + tip coin trail + courier, 38,258 tris total).
+
+## Gotchas (v2)
+- Never set `src_arm.hide_viewport = True` on an imported source armature in headless Blender 5.2: the depsgraph skips evaluating hidden armatures on `frame_set()`, causing all retargeted frames to read the rest pose. Keep `hide_render = True` and hide only the source mesh.
+- `import_scene.gltf` pushes all actions onto NLA tracks with `use_nla = True`; always disable `use_nla = False` and assign `animation_data.action_slot = act.slots[0]` (Blender 5 slotted actions) when switching actions in headless scripts.
+- `KitBuilder.box(..., mode="sign")` does not match a UV branch in `lib._assign_uv_box`; use `mode="swatch"` with `atlas.swatch_uv("height_sign_2m", pad=0.02)` so the full `2,0m` sign maps cleanly onto the front/back faces.
+- On fast 18-frame sprints, a tight 3.5 cm stance threshold can capture only 1 ground frame per foot; `_measure_gait` uses a 7.5 cm threshold with a central-difference fallback so `stride_m` and `foot_slide_pct` stay accurate.

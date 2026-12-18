@@ -139,6 +139,7 @@ SWATCH_DEFS = [
     ("umbrella_red",    7, 4, "#C74638", "plaster"),
     ("umbrella_blue",   8, 4, "#3E6E96", "plaster"),
     ("headlight_glow",  9, 4, "#FFF2C2", "glow"),
+    ("height_sign_2m", 10, 4, "#F7F3EA", "height_sign"),
 ]
 
 SWATCHES = {name: (col, row) for name, col, row, _, _ in SWATCH_DEFS}
@@ -394,14 +395,30 @@ def _make_swatch(size, hex_col, style, seed):
         band = ((yy > size * 0.32) & (yy < size * 0.54)).astype(np.float32)[..., None]
         rgb = rgb * (1.0 - band) + _hex("#F2ECE0") * band
     elif style == "hazard":
-        diag = (((xx + yy) // 12) % 2).astype(np.float32)[..., None]
-        rgb = _hex("#E8B426") * (1.0 - diag) + _hex("#2B2826") * diag
+        diag = (((xx + yy) // 11) % 2).astype(np.float32)[..., None]
+        rgb = _hex("#FFD01A") * (1.0 - diag) + _hex("#201D1B") * diag
     elif style == "red_white":
-        diag = (((xx + yy) // 14) % 2).astype(np.float32)[..., None]
-        rgb = _hex("#D43B32") * (1.0 - diag) + _hex("#EDE4D3") * diag
+        diag = (((xx + yy) // 12) % 2).astype(np.float32)[..., None]
+        rgb = _hex("#E62C24") * (1.0 - diag) + _hex("#F8F4EC") * diag
     elif style == "blue_stripe":
-        stripe = ((xx // 12) % 2).astype(np.float32)[..., None]
-        rgb = _hex("#3D7BA6") * (1.0 - stripe) + _hex("#E8E1D3") * stripe
+        stripe = ((xx // 11) % 2).astype(np.float32)[..., None]
+        rgb = _hex("#2C78B8") * (1.0 - stripe) + _hex("#F4F0E8") * stripe
+    elif style == "height_sign":
+        from PIL import Image, ImageDraw
+        pil = Image.new("RGB", (size, size), (248, 244, 236))
+        d = ImageDraw.Draw(pil)
+        # Bold red prohibition circle ring + crisp "2,0m" text
+        d.ellipse([3, 3, size - 4, size - 4], fill=(248, 244, 236), outline=(224, 38, 30), width=7)
+        font = _load_font(True, 16)
+        txt = "2,0m"
+        bb = d.textbbox((0, 0), txt, font=font)
+        tw, th = bb[2] - bb[0], bb[3] - bb[1]
+        d.text(((size - tw) // 2, (size - th) // 2 - 2), txt, font=font, fill=(28, 24, 22))
+        # Small top & bottom black height limit triangles
+        cx = size // 2
+        d.polygon([(cx - 5, 11), (cx + 5, 11), (cx, 17)], fill=(28, 24, 22))
+        d.polygon([(cx - 5, size - 12), (cx + 5, size - 12), (cx, size - 18)], fill=(28, 24, 22))
+        rgb = np.array(pil, dtype=np.float32)
     elif style == "glow":
         pass
     return np.clip(rgb, 0, 255).astype(np.uint8)

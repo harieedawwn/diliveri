@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "modules": [
     {
       "name": "SHP_A",
@@ -317,117 +317,117 @@
       "family": "obstacles",
       "pack": "kit_obstacles.glb",
       "footprint": {
-        "w": 2.64,
-        "d": 2.64,
-        "h": 0.941
+        "w": 2.78,
+        "d": 2.76,
+        "h": 1.211
       },
-      "tris": 584,
-      "cap": 1200,
-      "notes": "Open manhole + 4 cones + hazard tape (low)"
+      "tris": 684,
+      "cap": 1800,
+      "notes": "Open manhole + 4 tall cones + hazard board + amber beacons (low)"
     },
     {
       "name": "OBS_BARRIER",
       "family": "obstacles",
       "pack": "kit_obstacles.glb",
       "footprint": {
-        "w": 2.76,
-        "d": 0.802,
-        "h": 1.213
+        "w": 2.8,
+        "d": 0.92,
+        "h": 1.28
       },
-      "tris": 372,
-      "cap": 1200,
-      "notes": "Yellow/black sawhorse + 2 amber lamps (low)"
+      "tris": 580,
+      "cap": 1800,
+      "notes": "Bold red/white sawhorse hurdle + yellow rail + 2 amber lamps (low)"
     },
     {
       "name": "OBS_AWNING",
       "family": "obstacles",
       "pack": "kit_obstacles.glb",
       "footprint": {
-        "w": 2.92,
-        "d": 2.07,
-        "h": 2.25
+        "w": 2.94,
+        "d": 2.21,
+        "h": 2.3
       },
-      "tris": 292,
-      "cap": 800,
-      "notes": "1-lane blue/white overhead tarp, bottom >= 1.45m"
+      "tris": 368,
+      "cap": 1200,
+      "notes": "1-lane bold blue/white overhead tarp, bottom >= 1.38m"
     },
     {
       "name": "OBS_AWNING_2L",
       "family": "obstacles",
       "pack": "kit_obstacles.glb",
       "footprint": {
+        "w": 5.94,
+        "d": 2.21,
+        "h": 2.3
+      },
+      "tris": 368,
+      "cap": 1200,
+      "notes": "2-lane bold blue/white overhead tarp, bottom >= 1.38m"
+    },
+    {
+      "name": "OBS_GATE",
+      "family": "obstacles",
+      "pack": "kit_obstacles.glb",
+      "footprint": {
+        "w": 2.92,
+        "d": 0.72,
+        "h": 2.4
+      },
+      "tris": 536,
+      "cap": 1200,
+      "notes": "1-lane red/white steel height-limit gate + 2,0m sign, bottom 1.25m"
+    },
+    {
+      "name": "OBS_GATE_2L",
+      "family": "obstacles",
+      "pack": "kit_obstacles.glb",
+      "footprint": {
         "w": 5.92,
-        "d": 2.07,
-        "h": 2.25
+        "d": 0.72,
+        "h": 2.4
       },
-      "tris": 292,
-      "cap": 800,
-      "notes": "2-lane blue/white overhead tarp, bottom >= 1.45m"
-    },
-    {
-      "name": "OBS_WIRES",
-      "family": "obstacles",
-      "pack": "kit_obstacles.glb",
-      "footprint": {
-        "w": 3.04,
-        "d": 0.85,
-        "h": 3.6
-      },
-      "tris": 344,
-      "cap": 800,
-      "notes": "1-lane sagging wires + laundry line, bottom >= 1.40m"
-    },
-    {
-      "name": "OBS_WIRES_2L",
-      "family": "obstacles",
-      "pack": "kit_obstacles.glb",
-      "footprint": {
-        "w": 6.04,
-        "d": 0.85,
-        "h": 3.6
-      },
-      "tris": 380,
-      "cap": 800,
-      "notes": "2-lane sagging wires + laundry line, bottom >= 1.40m"
+      "tris": 628,
+      "cap": 1200,
+      "notes": "2-lane red/white steel height-limit gate + 2,0m signs, bottom 1.25m"
     },
     {
       "name": "OBS_CART",
       "family": "obstacles",
       "pack": "kit_obstacles.glb",
       "footprint": {
-        "w": 2.04,
-        "d": 2.285,
-        "h": 2.392
+        "w": 2.36,
+        "d": 2.545,
+        "h": 2.463
       },
-      "tris": 540,
-      "cap": 1500,
-      "notes": "Fruit vendor cart + tilted umbrella (full)"
+      "tris": 680,
+      "cap": 2250,
+      "notes": "Chunky fruit vendor cart + wide red umbrella (full)"
     },
     {
       "name": "OBS_TRUCK",
       "family": "obstacles",
       "pack": "kit_obstacles.glb",
       "footprint": {
-        "w": 2.223,
-        "d": 5.66,
-        "h": 2.4
+        "w": 2.459,
+        "d": 5.75,
+        "h": 2.544
       },
-      "tris": 968,
-      "cap": 2500,
-      "notes": "Light-blue/white mini flatbed + crates (full)"
+      "tris": 1068,
+      "cap": 3750,
+      "notes": "Bold light-blue/white 5.7m flatbed + hazard bumpers + tarp crates (full)"
     },
     {
       "name": "OBS_MOTO",
       "family": "obstacles",
       "pack": "kit_obstacles.glb",
       "footprint": {
-        "w": 0.76,
-        "d": 1.92,
-        "h": 1.797
+        "w": 0.88,
+        "d": 2.1,
+        "h": 1.885
       },
       "tris": 700,
-      "cap": 2000,
-      "notes": "Oncoming scooter + rider + emissive headlight (full)"
+      "cap": 3000,
+      "notes": "Chunky oncoming scooter + delivery box + rider + emissive headlight (full)"
     },
     {
       "name": "PU_SHIELD",
@@ -467,6 +467,19 @@
       "tris": 336,
       "cap": 600,
       "notes": "Teal/brass hourglass with sand (spins at y=1.0m)"
+    },
+    {
+      "name": "COIN_TIP",
+      "family": "pickups",
+      "pack": "kit_pickups.glb",
+      "footprint": {
+        "w": 0.5,
+        "d": 0.112,
+        "h": 0.5
+      },
+      "tris": 116,
+      "cap": 120,
+      "notes": "Gold tip coin 0.5m diameter with embossed parcel icon, pivot centre"
     }
   ]
 }
