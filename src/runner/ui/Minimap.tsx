@@ -53,7 +53,7 @@ export function Minimap({ game }: { game: Game }) {
   }, [game]);
 
   return (
-    <div className={`rn-map rn-map-${pos} ${big ? 'big' : ''}`} data-no-swipe data-testid="minimap" data-big={big ? '1' : '0'} role="img" aria-label={VI.runner.nav.map}
+    <div className={`ui-map ui-map-${pos} ${big ? 'big' : ''}`} data-no-swipe data-testid="minimap" data-big={big ? '1' : '0'} role="img" aria-label={VI.runner.nav.map}
       onPointerDown={press} onPointerUp={lift} onPointerCancel={lift} onLostPointerCapture={lift} onContextMenu={(e) => e.preventDefault()}>
       <canvas ref={cv} />
     </div>

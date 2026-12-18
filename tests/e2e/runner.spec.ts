@@ -9,7 +9,7 @@ test('boot: no errors, main screen fits 360x740 and 390x844', async ({ page, err
     await page.setViewportSize({ width: w, height: h });
     await boot(page);
     expect(await overflowX(page), `${w}x${h} horizontal overflow`).toBeLessThanOrEqual(1);
-    const off = await ev(page, () => [...document.querySelectorAll('.rn-root button')].filter((b) => { const r = b.getBoundingClientRect(); return r.width && (r.left < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1); }).map((b) => b.textContent));
+    const off = await ev(page, () => [...document.querySelectorAll('.ui-root button')].filter((b) => { const r = b.getBoundingClientRect(); return r.width && (r.left < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1); }).map((b) => b.textContent));
     expect(off, `${w}x${h} buttons outside the screen`).toEqual([]);
   }
   expect(errs).toEqual([]);

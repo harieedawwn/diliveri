@@ -30,7 +30,7 @@ export async function startRun(page: Page): Promise<void> {
 }
 /** Swipe as DOM pointer events fired in one JS task: the gesture window (300 ms) must not depend on CDP latency, which software GL stretches. */
 export const swipe = (page: Page, dx: number, dy: number): Promise<void> => page.evaluate(([dx, dy]) => {
-  const el = document.querySelector('.rn-root')!;
+  const el = document.querySelector('.ui-root')!;
   const fire = (type: string, x: number, y: number) => el.dispatchEvent(new PointerEvent(type, { pointerId: 1, pointerType: 'touch', clientX: x, clientY: y, bubbles: true, cancelable: true, isPrimary: true }));
   fire('pointerdown', 195, 500);
   for (let k = 1; k <= 4; k++) fire('pointermove', 195 + (dx * k) / 4, 500 + (dy * k) / 4);

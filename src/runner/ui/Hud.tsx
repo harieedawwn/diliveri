@@ -1,58 +1,60 @@
-// Run HUD (hud.jpg): top band = yellow pause · tip pill with draining bar · cash pill; under it the minimap square and
-// the turn card (P15 logic, restyled), a small status pill (blocks, chain, U-turn pips) and power-up rings on the right edge.
+// Run HUD: top band = pause · tip pill with draining bar · cash pill; under it the minimap frame and the turn card,
+// a status pill (blocks, chain, trait, U-turn pips) and power-up timers (kit art + draining bar) on the right edge.
 import { formatMoney, VI } from '../../content/vi';
 import { BUDGET, UTURN } from '../config/tuning';
 import type { Game } from '../systems/Game';
 import { useRunStore } from '../state/store';
-import { Icon } from './icons';
+import { Glyph } from './glyphs';
 import { Btn, CashPill } from './Kit';
+import { KitIcon } from './KitIcon';
 import { Minimap } from './Minimap';
 import { TurnCard } from './TurnCard';
 
 const T = VI.runner;
 const frac = (v: number, max: number) => Math.max(0, Math.min(1, max > 0 ? v / max : 0));
-const RING = 2 * Math.PI * 19;
+const PU = { shield: 'pu_shield', flash: 'pu_flash', slowmo: 'pu_slowmo' } as const;
 
 export function Hud({ game, debug, state }: { game: Game; debug: boolean; state: 'enter' | 'exit' }) {
   const h = useRunStore((s) => s.hud);
   const pos = useRunStore((s) => s.minimapPos);
   const low = h.tip / h.tipMax < 0.25;
-  const pips = Array.from({ length: UTURN.maxCharges }, (_, k) => <i key={k} className={`rn-pip ${k < h.charges ? 'on' : ''}`} />);
-  const rings = ([['shield', h.shield, h.shieldMax], ['flash', h.flash, h.flashMax], ['slowmo', h.slow, h.slowMax]] as const).filter((c) => c[1] > 0);
+  const pips = Array.from({ length: UTURN.maxCharges }, (_, k) => <i key={k} className={k < h.charges ? 'on' : ''} />);
+  const timers = ([['shield', h.shield, h.shieldMax], ['flash', h.flash, h.flashMax], ['slowmo', h.slow, h.slowMax]] as const).filter((c) => c[1] > 0);
   return (
-    <div className="rn-layer rn-hudlayer" data-testid="hud" data-map={pos} data-mo={state === 'enter' ? 'hud' : 'hud-exit'} style={{ pointerEvents: 'none' }}>
-      <div className="rn-hud">
-        <Btn size="sm" icon="pause" className="gm-square rn-pausebtn" aria-label={T.pause} data-testid="pause" style={{ pointerEvents: 'auto' }}
-          onClick={() => { game.sfx('button'); useRunStore.getState().patch({ paused: true }); }} />
-        <div className={`gm-pill rn-tip ${low ? 'low' : ''}`}>
-          <span className="rn-tip-row"><span className="rn-tip-k">{T.tipShort}</span><b className="gm-num" data-testid="tip">+{formatMoney(Math.ceil(h.tip))}</b></span>
-          <span className="rn-bar"><i style={{ transform: `scaleX(${frac(h.tip, h.tipMax)})` }} /></span>
+    <div className="ui-layer ui-hudlayer" data-testid="hud" data-map={pos} data-mo={state === 'enter' ? 'hud' : 'hud-exit'} style={{ pointerEvents: 'none' }}>
+      <div className="ui-hud">
+        <Btn tone="sec" round className="ui-pausebtn" aria-label={T.pause} data-testid="pause" style={{ pointerEvents: 'auto' }}
+          icon={<Glyph name="pause" size={24} />} onClick={() => { game.sfx('button'); useRunStore.getState().patch({ paused: true }); }} />
+        <div className={`ui-pill ui-tip ${low ? 'low' : ''}`}>
+          <span className="ui-tip-row"><span className="ui-tip-k">{T.tipShort}</span><b className="ui-num" data-testid="tip">+{formatMoney(Math.ceil(h.tip))}</b></span>
+          <span className="ui-bar"><i style={{ transform: `scaleX(${frac(h.tip, h.tipMax)})` }} /></span>
         </div>
         <CashPill amount={h.cash} testid="hud-cash" />
       </div>
-      <div className="rn-hud2">
+      <div className="ui-hud2">
         <TurnCard game={game} />
-        <div className={`gm-pill rn-status ${h.pipsFlash ? 'rn-flash' : ''}`}>
-          <span data-testid="blocks">{Number.isFinite(h.blocks) ? T.blocksN(h.blocks) : '–'}</span>
-          {h.chain > 0 && <b data-testid="chain">x{h.mult}</b>}
-          {h.trait !== 'standard' && <b className={`rn-trait-${h.trait}`}>{T.trait[h.trait]}</b>}
-          <span className="rn-pips" aria-label={T.uturn}>{pips}</span>
+        <div className={`ui-pill ui-status ${h.pipsFlash ? 'flash' : ''}`}>
+          <KitIcon name="ic_blocks" size={20} />
+          <span className="ui-num" data-testid="blocks">{Number.isFinite(h.blocks) ? T.blocksN(h.blocks) : '–'}</span>
+          {h.chain > 0 && <b className="ui-num ui-chain" data-testid="chain">x{h.mult}</b>}
+          {h.trait !== 'standard' && <KitIcon name={h.trait === 'hot' ? 'trait_hot' : 'trait_fragile'} size={20} alt={T.trait[h.trait]} />}
+          <span className="ui-upips" aria-label={T.uturn}>{pips}</span>
         </div>
       </div>
       <Minimap game={game} />
-      {rings.length > 0 && (
-        <div className="rn-rings">
-          {rings.map(([k, v, max]) => (
-            <div key={k} className="rn-ring" aria-label={T.pickup[k]}>
-              <svg viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="19" className="bg" /><circle cx="22" cy="22" r="19" className="fg" style={{ strokeDasharray: RING, strokeDashoffset: RING * (1 - frac(v, max)) }} /></svg>
-              <Icon name={k} size={24} />
+      {timers.length > 0 && (
+        <div className="ui-timers">
+          {timers.map(([k, v, max]) => (
+            <div key={k} className="ui-timer" aria-label={T.pickup[k]}>
+              <KitIcon name={PU[k]} size={34} />
+              <span className="ui-bar"><i style={{ transform: `scaleX(${frac(v, max)})` }} /></span>
             </div>
           ))}
         </div>
       )}
-      {h.dropHint && <div className="rn-hint" style={{ top: '30%' }} data-testid="drop-hint"><span className="gm-pill">{T.dropSide[h.dropHint]}</span></div>}
-      {h.uturnHint && <div className="rn-hint"><span className="gm-pill rn-pulse">{T.uturnHint}</span></div>}
-      {debug && <div className="rn-note" style={{ marginTop: 'auto', color: h.calls > BUDGET.maxDrawCalls ? 'var(--color-tomato)' : undefined }}>{h.fps.toFixed(0)} fps · {h.calls} dc · {(h.tris / 1000).toFixed(0)}k tri</div>}
+      {h.dropHint && <div className="ui-hint" style={{ top: '30%' }} data-testid="drop-hint"><span className="ui-pill">{T.dropSide[h.dropHint]}</span></div>}
+      {h.uturnHint && <div className="ui-hint"><span className="ui-pill ui-pulse"><KitIcon name="turn_uturn" size={26} />{T.uturnHint}</span></div>}
+      {debug && <div className="ui-debug" style={{ color: h.calls > BUDGET.maxDrawCalls ? 'var(--color-tomato)' : undefined }}>{h.fps.toFixed(0)} fps · {h.calls} dc · {(h.tris / 1000).toFixed(0)}k tri</div>}
     </div>
   );
 }

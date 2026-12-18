@@ -25,7 +25,7 @@ test('HUD shows turn card + minimap; hold with one finger while another swipes: 
   expect((await page.getByTestId('minimap').boundingBox())!.width).toBeGreaterThan(200);
   // second finger swipes left on the open world: DOM pointer events in one task (software GL stretches CDP timing past the 300 ms gesture window)
   await ev(page, () => {
-    const el = document.querySelector('.rn-root')!;
+    const el = document.querySelector('.ui-root')!;
     const fire = (type: string, x: number) => el.dispatchEvent(new PointerEvent(type, { pointerId: 77, pointerType: 'touch', clientX: x, clientY: 600, bubbles: true, cancelable: true, isPrimary: false }));
     fire('pointerdown', 300); for (let k = 1; k <= 4; k++) fire('pointermove', 300 - k * 25); fire('pointerup', 200);
   });
@@ -41,9 +41,9 @@ test('minimap auto-closes after 4 s; setting moves it to the bottom and is saved
   await boot(page);
   await page.getByTestId('tab-picker').click();
   expect(await page.getByTestId('couriers').locator('button').count()).toBe(2);
-  await page.getByTestId('courier-male').click();
-  expect(await ev(page, () => (window as any).__runner.game.save.couriers.selected)).toBe('male');
+  await page.getByTestId('courier-male').click(); // name plate = preview only; the select button saves
   await page.getByTestId('picker-ok').click();
+  expect(await ev(page, () => (window as any).__runner.game.save.couriers.selected)).toBe('male');
   await page.waitForSelector('[data-testid=run]');
   await startRun(page);
   const cdp = await page.context().newCDPSession(page);

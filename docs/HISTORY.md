@@ -16,3 +16,4 @@
 - 2026-12-18 P18: UI overhaul to the Gemini mockups (navy/yellow game kit, dock, 5 tabs, restyled HUD) + money-count end of run; crash headlines removed.
 - 2026-12-18 P19: swipes lost because of a 300 ms time gate (removed); controls.spec with real CDP touch + keyboard; late grace 0.15 s, U-turn cooldown 1.2 s + buffer; no continue (save v3); BẮT ĐẦU -> order choice; couriers Evan/Navy.
 - 2026-12-18 P20: segStore (U-turn keeps the world, revisits restore), exits + behind streets prespawned, fog 30/80, drop beacon from 2 blocks, glowing chevrons, worn road paint; pop-in probe 0.
+- 2026-12-18 P21: UI v2 (cream/tangerine/teal, Be Vietnam Pro, soft shadows) with the Gemini kit as webp (`npm run ui-kit`, KitIcon); hand-drawn icons removed except owner-allowed glyphs; 3D portrait couriers tab; order sheet; UI drives useMenu.

@@ -1,11 +1,8 @@
 @import "tailwindcss";
-@import "@fontsource/be-vietnam-pro/400.css";
-@import "@fontsource/be-vietnam-pro/500.css";
-@import "@fontsource/be-vietnam-pro/600.css";
-@import "@fontsource/be-vietnam-pro/700.css";
 @import "./styles/tokens.css";
-@import "./styles/components.css";
-@import "./styles/runner.css";
+@import "./styles/kit.css";
+@import "./styles/screens.css";
+@import "./styles/hud.css";
 
 @layer base {
   html,
@@ -16,9 +13,10 @@
     margin: 0;
     padding: 0;
     overflow: hidden;
-    background-color: var(--color-kraft);
+    background-color: #e9d9c2;
     color: var(--color-ink);
     font-family: var(--font-body);
+    font-weight: 500;
     -webkit-font-smoothing: antialiased;
     user-select: none;
     -webkit-user-select: none;
@@ -29,17 +27,6 @@
     display: block;
     touch-action: none;
   }
-}
-
-.tabular-nums {
-  font-variant-numeric: tabular-nums;
-}
-
-.safe-pad {
-  padding-top: max(12px, env(safe-area-inset-top));
-  padding-right: max(14px, env(safe-area-inset-right));
-  padding-bottom: max(12px, env(safe-area-inset-bottom));
-  padding-left: max(14px, env(safe-area-inset-left));
 }
 
 @media (prefers-reduced-motion: reduce) {

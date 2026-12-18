@@ -1,22 +1,12 @@
-// ĐƠN tab: the tickets in full (pay, tip, trait note) and the last run's receipt (delivered-receipt.jpg, kraft).
+// ĐƠN tab: the tickets in full (pay, tip, trait note) and the last run's receipt.
 import { formatMoney, VI } from '../../content/vi';
-import type { Order } from '../systems/types';
 import type { Game } from '../systems/Game';
 import { useRunStore } from '../state/store';
 import { ScreenTitle } from './Kit';
+import { KitIcon } from './KitIcon';
+import { TicketBody } from './MainScreen';
 
 const T = VI.runner;
-
-function TicketDetail({ o }: { o: Order }) {
-  return (
-    <>
-      <h3>{T.ticket[o.kind]}</h3>
-      <span className="rn-mono">{T.blocksN(o.blocks)}</span>
-      <p>{T.base} {formatMoney(o.base)} · {T.tip} {formatMoney(o.tipMax)}</p>
-      {o.trait !== 'standard' && <p><span className={`dl-stamp rn-trait ${o.trait === 'hot' ? '' : 'dl-stamp-ok'}`}>{T.trait[o.trait]}</span> {T.traitNote[o.trait]}</p>}
-    </>
-  );
-}
 
 export function OrdersScreen({ game }: { game: Game }) {
   const { tickets, lastRun } = useRunStore();
@@ -28,23 +18,24 @@ export function OrdersScreen({ game }: { game: Game }) {
     [R.chain, `x${lastRun.bestMult}`],
   ] : [];
   return (
-    <div className="rn-screen" data-testid="orders-panel">
-      <div className="rn-head"><ScreenTitle title={T.tabs.orders} backLabel={T.back} onBack={() => { game.sfx('button'); game.openTab('main'); }} /></div>
-      <div className="rn-scroll mo-stagger">
-        <h3 className="gm-out rn-sub" style={{ ['--i' as string]: 0 }}>{T.ordersTitle}</h3>
+    <div className="ui-screen" data-testid="orders-panel">
+      <div className="ui-head"><ScreenTitle title={T.tabs.orders} backLabel={T.back} onBack={() => { game.sfx('button'); game.openTab('main'); }} /></div>
+      <div className="ui-scroll mo-stagger">
+        <h3 className="ui-label" style={{ ['--i' as string]: 0 }}>{T.ordersTitle}</h3>
         {(['standard', 'hard'] as const).map((k, i) => tickets[k] && (
-          <div key={k} className={`dl-ticket rn-ticket ${tickets[k]!.trait !== 'standard' ? 'dl-ticket-note' : ''}`} style={{ ['--i' as string]: i + 1 }}>
-            <TicketDetail o={tickets[k]!} />
+          <div key={k} className={`ui-card ui-order ${k}`} style={{ ['--i' as string]: i + 1 }}>
+            <TicketBody o={tickets[k]!} />
+            <p className="ui-order-note">{T.tip} {formatMoney(tickets[k]!.tipMax)}{tickets[k]!.trait !== 'standard' ? ` · ${T.traitNote[tickets[k]!.trait]}` : ''}</p>
           </div>
         ))}
-        <div className="dl-receipt rn-receipt" data-testid="receipt" style={{ ['--i' as string]: 3 }}>
-          <h3>{R.title}</h3>
+        <div className="ui-card ui-receipt" data-testid="receipt" style={{ ['--i' as string]: 3 }}>
+          <h3 className="ui-h ui-h3">{R.title}</h3>
           {lastRun ? (
             <>
-              {rows.map(([a, b]) => <div className="dl-leader" key={a}><span>{a}</span><i /><b>{b}</b></div>)}
-              <div className="rn-total"><span>{R.total}</span><b className="gm-num">+{formatMoney(lastRun.earned)}</b></div>
+              {rows.map(([a, b]) => <div className="ui-row" key={a}><span>{a}</span><b className="ui-num">{b}</b></div>)}
+              <div className="ui-total"><span>{R.total}</span><span className="ui-total-v"><KitIcon name="ic_cash" size={26} /><b className="ui-num">+{formatMoney(lastRun.earned)}</b></span></div>
             </>
-          ) : <p>{R.none}</p>}
+          ) : <p className="ui-muted">{R.none}</p>}
         </div>
       </div>
     </div>

@@ -15,7 +15,10 @@ import { EndRun } from './ui/EndRun';
 import { Hud } from './ui/Hud';
 import { MO } from './ui/motion';
 import { DeliveredToast, PauseScreen } from './ui/Overlays';
+import { preloadKit } from './ui/KitIcon';
+import { menuModeFor, panelMoving } from './ui/menuSync';
 import { Presence } from './ui/Presence';
+import { useMenu } from './scene/menu/menuState';
 import { Shell } from './ui/Shell';
 
 const SOUND_KEY = 'diliveri.runner.sound';
@@ -42,9 +45,15 @@ export default function RunnerApp() {
   const screen = useRunStore((s) => s.screen);
   const paused = useRunStore((s) => s.paused);
 
+  useEffect(() => { // UI drives the 3D menu scene (scene/menu/menuState.ts)
+    const m = menuModeFor(screen);
+    if (useMenu.getState().mode !== m) { useMenu.getState().setMode(m); if (m !== 'off') panelMoving(); }
+  }, [screen]);
+
   const toMain = useCallback(() => { useRunStore.getState().patch({ paused: false }); game.toMain(); }, [game]);
 
   useEffect(() => {
+    preloadKit();
     const on = soundSaved();
     sound.setMuted(!on);
     useRunStore.getState().patch({ soundOn: on });
@@ -78,7 +87,7 @@ export default function RunnerApp() {
   const onWorld = useCallback((w: WorldView) => { worldRef.current = w; }, []);
 
   return (
-    <div ref={boxRef} className="rn-root">
+    <div ref={boxRef} className="ui-root">
       <Canvas dpr={[1, BUDGET.dprCap]} camera={{ fov: CAMERA.fov, near: 0.1, far: CAMERA.far }} gl={{ antialias: false, powerPreference: 'high-performance' }}>
         <RunnerScene sim={sim} game={game} debug={debug} onWorld={onWorld} />
       </Canvas>

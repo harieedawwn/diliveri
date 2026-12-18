@@ -5,7 +5,7 @@ import { useEffect, useRef } from 'react';
 import { formatMoney } from '../../content/vi';
 import type { Game } from '../systems/Game';
 import { useRunStore } from '../state/store';
-import { Icon } from './icons';
+import { KitIcon } from './KitIcon';
 import { animate, countUp, EASE_IN, EASE_OUT, MO, reducedMotion, wait } from './motion';
 
 const START_SCALE = 1.5;
@@ -40,7 +40,7 @@ export function EndRun({ game }: { game: Game }) {
       if (!alive) return;
       game.toMain();
       await nextFrame(); await nextFrame(); if (!alive) return;
-      const to = document.querySelector('[data-testid=shell] .gm-cash');
+      const to = document.querySelector('[data-testid=shell] .ui-cash');
       if (to && !reducedMotion()) {
         const a = center(W.getBoundingClientRect()), b = center(to.getBoundingClientRect());
         await animate(L, [{ transform: `scale(${START_SCALE})` }, { transform: `translate(${b.x - a.x}px, ${b.y - a.y}px) scale(1)` }], MO.endMoveUp, EASE_OUT);
@@ -53,10 +53,10 @@ export function EndRun({ game }: { game: Game }) {
 
   if (!end) return null;
   return (
-    <div className="rn-endrun" data-testid="crash" aria-live="polite">
-      <div className="rn-endline" ref={line} style={{ opacity: 0 }}>
-        <div className="gm-pill gm-cash" ref={pill}><Icon name="cash" size={26} /><b className="gm-num" ref={num} data-testid="end-wallet">{formatMoney(end.before)}</b></div>
-        {end.earned > 0 && <div className="rn-endplus" ref={plus} style={{ opacity: 0 }}><b className="gm-num gm-out" data-testid="end-plus">+{formatMoney(end.earned)}</b></div>}
+    <div className="ui-endrun" data-testid="crash" aria-live="polite">
+      <div className="ui-endline" ref={line} style={{ opacity: 0 }}>
+        <div className="ui-pill ui-cash" ref={pill}><KitIcon name="ic_cash" size={28} /><b className="ui-num" ref={num} data-testid="end-wallet">{formatMoney(end.before)}</b></div>
+        {end.earned > 0 && <div className="ui-endplus" ref={plus} style={{ opacity: 0 }}><b className="ui-num" data-testid="end-plus">+{formatMoney(end.earned)}</b></div>}
       </div>
     </div>
   );

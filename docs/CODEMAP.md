@@ -18,9 +18,9 @@ character/rigBones.ts · 61 ·  · RigBones, BONE_NAMES, collectRigBones
 character/softTexture.ts · 14 ·  · createSoftRadialTexture
 character/types.ts · 94 ·  · CharacterMotionSnapshot, CharacterRig, CourierGender, OneShotClip, VehicleKind, RoadsideIncidentType
 content/vi.ts · 82 · Nguồn chữ duy nhất cho giao diện người chơi. Giọng: ngắn, khô, bình thản (docs/bible.md). · VI, formatMoney
-index.css · 53 · 
+index.css · 40 · 
 main.tsx · 6 · 
-runner/RunnerApp.tsx · 93 · Runner root: canvas + input + screens. ?seed=123 fixes the city, ?debug=1 shows hitboxes and the perf line. · RunnerApp
+runner/RunnerApp.tsx · 102 · Runner root: canvas + input + screens. ?seed=123 fixes the city, ?debug=1 shows hitboxes and the perf line. · RunnerApp
 runner/anim/locomotion.ts · 26 · Run playback from speed (spec v2 Animation): world speed -> character speed -> clip time scale from the clip's · Tier, charSpeed, pickTier, tierTimeScale, footSlide
 runner/anim/safeCrossFade.ts · 17 · The only way clips change (spec v2 Animation; research round 2): enable, full weight, effective time scale and · safeCrossFade
 runner/art/geo.ts · 87 · Shared helpers for the street art kit: coloured primitives merged into one vertex-coloured mesh per object · Part, litMat, glowMat, paint, box, cyl, ball, wheel, …
@@ -64,6 +64,7 @@ runner/scene/PlayerView.ts · 75 · Drives the GLB courier rig from RunSim: worl
 runner/scene/RunnerScene.tsx · 89 · R3F scene root: one useFrame steps the simulation and syncs world, courier and camera. · RunnerScene
 runner/scene/WorldView.ts · 279 · Three.js side of the world: pooled street pieces, obstacles and route guides, synced from RunSim. · WorldView
 runner/scene/layout.ts · 82 · Which street pieces are visible around the courier (spec §15): the current street, the junction ahead, · PieceSpec, visiblePieces, streetPoint, pieceNearDistance
+runner/scene/menu/menuState.ts · 27 · Contract between the menu UI (P21, ui/**) and the 3D menu scenes (P22, scene/menu/**). UI writes, scene reads. · MenuMode, MenuState, useMenu
 runner/scene/warm.ts · 20 · Uploads every street variant to the GPU once at boot (shared geometries), so the first sight of a piece · warmStreet
 runner/state/RunSim.ts · 297 · Per-frame run simulation (plain TS, no React, no three). step() allocates nothing; segment changes do. · Action, CrashReason, COMMIT_D, RunSim
 runner/state/junctionInput.ts · 33 · Hybrid swipe-turn inputs for the junction ahead (spec v2 §3): arm, buffer in the air, Flash auto-arm. · turnSwipe, releaseTurnBuffer, flashSteer
@@ -77,21 +78,25 @@ runner/systems/events.ts · 38 · Per-frame world events checked by RunSim: deli
 runner/systems/powerups.ts · 48 · Pickup timers (spec §11). Pure; RunSim owns one instance and ticks it with scaled time. · Upgrades, Powerups
 runner/systems/types.ts · 4 · Type re-exports so UI and store import one place.
 runner/ui/EndRun.tsx · 64 · End of run = money count, nothing else (spec v3 "End of run"). The courier falls and the HUD fades (RunnerApp) · EndRun
-runner/ui/Hud.tsx · 59 · Run HUD (hud.jpg): top band = yellow pause · tip pill with draining bar · cash pill; under it the minimap squa · Hud
-runner/ui/Kit.tsx · 37 · Small shared UI pieces: bevelled button (the face sinks on press; transform only), navy cash pill, screen head · Btn, CashPill, ScreenTitle
-runner/ui/MainScreen.tsx · 61 · Main tab: logo, last-run line and the big BẮT ĐẦU button. It opens the order choice (2 tickets); picking one s · MiniTicket, MainScreen
+runner/ui/Hud.tsx · 61 · Run HUD: top band = pause · tip pill with draining bar · cash pill; under it the minimap frame and the turn ca · Hud
+runner/ui/Kit.tsx · 35 · Small shared UI pieces (docs/DESIGN.md): button, cash pill, screen header. Icons come from the kit (KitIcon) o · Btn, CashPill, ScreenTitle
+runner/ui/KitIcon.tsx · 23 · Gemini UI kit images (docs/spec/ui-kit.md): the ONLY source of 2D art. 1x/2x webp from public/assets/ui, sized · KitIcon, preloadKit
+runner/ui/MainScreen.tsx · 71 · Main tab: kit logo, last-run line and the big BẮT ĐẦU button. It opens the order choice sheet (2 tickets); · TicketBody, MainScreen
 runner/ui/Minimap.tsx · 62 · Minimap (spec v2 §6): canvas redrawn ~20 fps from refs, not React state. Press-and-hold enlarges it and slows  · mapSize, Minimap
-runner/ui/OrdersScreen.tsx · 53 · ĐƠN tab: the tickets in full (pay, tip, trait note) and the last run's receipt (delivered-receipt.jpg, kraft). · OrdersScreen
-runner/ui/Overlays.tsx · 34 · Delivery toast (small "Đã giao" stamp + amount near the top, never stops the run) and the pause panel. · DeliveredToast, PauseScreen
-runner/ui/PickerScreen.tsx · 58 · NHÂN VẬT tab (courier-picker.jpg): two portrait cards, the chosen one gold with a stamp; Xác nhận returns to t · PickerScreen
+runner/ui/OrdersScreen.tsx · 44 · ĐƠN tab: the tickets in full (pay, tip, trait note) and the last run's receipt. · OrdersScreen
+runner/ui/Overlays.tsx · 35 · Delivery toast (kit "Đã giao" stamp + amount near the top, never stops the run) and the pause panel. · DeliveredToast, PauseScreen
+runner/ui/PickerScreen.tsx · 42 · NHÂN VẬT tab: UI only. The 3D couriers stand in the street (P22 reads useMenu: mode 'picker' + preview). · PickerScreen
 runner/ui/Presence.tsx · 34 · Mount/unmount with an exit animation, and a keyed screen switch that lets the old screen leave while the new o · Presence, ScreenSwitch
-runner/ui/SettingsScreen.tsx · 52 · CÀI ĐẶT tab + the same rows inside the pause panel: sound on/off, minimap corner. · SettingsRows, SettingsScreen
-runner/ui/Shell.tsx · 47 · Menu shell (spec v3 UI): cash pill top-right, one tab screen at a time (cross-switch), bottom 5-tab dock. · Shell
-runner/ui/ShopScreen.tsx · 45 · NÂNG CẤP tab (upgrades.jpg): one navy card per pickup: icon tile, name, note, tier dots, yellow price button. · ShopScreen
-runner/ui/TurnCard.tsx · 48 · Turn card (spec v2 §6): big arrow + distance to the next junction, chained turn underneath. React state change · TurnCard
-runner/ui/icons.tsx · 37 · UI icons: a registry of small SVG drawings on a 24 grid (no emoji, no icon font). Stroke icons use currentColo · IconName, Icon
+runner/ui/SettingsScreen.tsx · 53 · CÀI ĐẶT tab + the same rows inside the pause panel: sound on/off, minimap corner. · SettingsRows, SettingsScreen
+runner/ui/Shell.tsx · 59 · Menu shell (spec v4 UI direction v2): cash pill top-right, one tab screen at a time (cross-switch), floating b · Shell
+runner/ui/ShopScreen.tsx · 47 · NÂNG CẤP tab: one card per power-up: large kit art, name, note, level pips, seconds, price button. · ShopScreen
+runner/ui/TurnCard.tsx · 40 · Turn card (spec v2 §6): kit turn icon + distance to the next junction, chained turn underneath. React state ch · TurnCard
+runner/ui/courierPortrait.ts · 61 · Couriers tab icon (owner decision, docs/spec/ui-kit.md): a small round head-and-shoulders portrait of the SELE · courierPortrait, useCourierPortrait
+runner/ui/glyphs.tsx · 49 · The only code-built glyphs (owner decision, docs/spec/ui-kit.md): pause, sound on, sound off. Primitives only · GlyphName, Glyph
+runner/ui/kitManifest.ts · 28 · Generated by tools/ui-kit/build.py (npm run ui-kit); do not edit. Gemini UI kit: name -> 1x size + version. · KIT, KitName
+runner/ui/menuSync.ts · 19 · UI -> 3D menu scene contract (scene/menu/menuState.ts): which menu scene runs, and "a panel is animating" so t · panelMoving, menuModeFor
 runner/ui/motion.ts · 47 · One small motion helper for the runner UI (spec v3 "Motion rules"): WAAPI on transform + opacity only, · MO, EASE_OUT, EASE_IN, reducedMotion, animate, wait, countUp
-styles/components.css · 211 · Diegetic UI kit: kraft paper, tickets, rubber stamps, worn metal, keycaps. Uses tokens.css only.
-styles/game.css · 102 · Game kit (P18, Gemini mockups): outlined display type, bevelled buttons, navy pills/cards, dock, motion states
-styles/runner.css · 175 · Runner screens (P18, Gemini mockups). Classes rn-*; kit in game.css (gm-*, motion); tokens in tokens.css.
-styles/tokens.css · 98 · Diliveri UI tokens (P03 kraft set + P18 game set). Docs: docs/DESIGN.md. Change here, nowhere else.
+styles/hud.css · 66 · Run HUD (spec v2 §6 + v4 UI direction v2): cream pills on the 3D scene, kit icons, transform-only meters.
+styles/kit.css · 98 · UI kit v2 (docs/DESIGN.md): cream surfaces, hairlines, soft layered shadows, tangerine primary. No text stroke
+styles/screens.css · 116 · Menu screens (spec v4 UI direction v2). Portrait first, 360 px minimum, safe areas, 44 px targets.
+styles/tokens.css · 43 · Diliveri UI tokens, direction v2 (spec v4 "UI direction v2"; docs/DESIGN.md). Change here, nowhere else.
