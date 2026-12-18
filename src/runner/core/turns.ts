@@ -1,10 +1,10 @@
-// Hybrid swipe-turn (spec v2 §3/§5). Pure: the sim asks what a swipe means near a junction and what happens at the commit line.
+// Lane-based swipe-turn (spec v5; v2 §3/§5 hybrid superseded). Pure: the sim asks what a swipe means near a junction and what happens at the commit line.
 export type Lane = 0 | 1 | 2;
 export type Side = 'left' | 'right';
 export type TurnResult = 'left' | 'straight' | 'right' | 'crash';
 export interface ExitSet { left: boolean; straight: boolean; right: boolean }
 
-/** What the courier knows when a left/right swipe arrives. toCommit = metres to the commit line (negative = past it). */
+/** What the courier knows when a left/right swipe arrives. lane = the lane the courier is in, or is changing INTO. toCommit = metres to the commit line (negative = past it). */
 export interface SwipeCtx {
   exits: ExitSet; lane: Lane; toCommit: number;
   window: number; // turn window length (m) before the commit line
@@ -21,11 +21,10 @@ const other = (s: Side): Side => (s === 'left' ? 'right' : 'left');
 export function onSwipe(c: SwipeCtx, dir: Side): SwipeOutcome {
   if (c.toCommit < -(c.grace ?? 0) || c.toCommit > c.preArm) return 'lane';
   const inWindow = c.toCommit <= c.window;
-  const open = c.exits[dir];
   if (c.armed === dir) return 'none'; // already armed: no curb stumble
-  if (inWindow && open) return c.grounded ? 'arm' : 'buffer'; // any lane, inside the window
+  // v5 (lane-based): a swipe turns only from (or mid lane-change into) the edge lane on that side. "Two swipes from the middle."
+  if (c.exits[dir] && c.lane === EDGE[dir]) return inWindow && !c.grounded ? 'buffer' : 'arm';
   if (c.armed === other(dir)) return 'disarm';
-  if (!inWindow && open && c.lane === EDGE[dir]) return 'arm'; // pre-arm from the edge lane
   return 'lane';
 }
 

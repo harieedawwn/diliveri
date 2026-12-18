@@ -30,15 +30,20 @@ export const TURN = {
   bodyLead: 0.35, // courier yaw leads the path by this share of the arc
   lateGraceSeconds: 0.15, // v4: a swipe still counts this long after the commit line (the commit is deferred by it)
   preArmMeters: 60, // v2 §3: pre-arm reach before the commit line (edge lane, swipe toward the exit)
-  blinkBeforeCommit: 4, // m: armed-turn blinker arrow, in the edge lane before the commit line
-  blinkHz: 3,
-  blinkScale: 1.25,
 } as const;
 
 /** §6 Route guidance */
 export const ROUTE = {
   boxMargin: 4, // BFS box = player/dest nodes extended by this many nodes
-  guideBeforeJunction: 25, // road arrow + sign appear this far before the junction
+} as const;
+
+/** Drop zone look (spec v5): flush ground decal + a short veil; guidance comes from the turn card and minimap. */
+export const DROP = {
+  lift: 0.04, // m above the road surface
+  offset: 3, // polygon offset factor/units (depth bias) against z-fighting
+  fadeNear: 40, fadeFar: 190, // m: fully visible inside fadeNear, gone beyond fadeFar (~2 blocks)
+  decalAlpha: 0.5, veilAlpha: 0.38, veilHeight: 1.8,
+  glowSize: 3.2, glowAlpha: 0.45,
 } as const;
 
 /** §7 Orders and money */
@@ -131,7 +136,7 @@ export const PICKUPS = {
   perSegment: 0.5, // about one pickup per 2 segments
   shield: { seconds: [15, 20, 25, 30] as readonly number[], invulnSeconds: 1.0 }, // by upgrade tier 0..3
   flash: { seconds: [4, 5, 6, 7] as readonly number[], speedMult: 1.6, graceSeconds: 1.0 },
-  slowmo: { seconds: [5, 6.5, 8, 10] as readonly number[], timeScale: 0.55 },
+  slowmo: { seconds: [5, 6.5, 8, 10] as readonly number[] }, // v5: pauses the tip drain only
   upgradePrices: [250, 600, 1200] as readonly number[], // tiers 1..3
 } as const;
 

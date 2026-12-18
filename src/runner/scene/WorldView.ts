@@ -1,38 +1,30 @@
-// Three.js side of the world: pooled street pieces, obstacles and route guides, synced from RunSim.
+// Three.js side of the world: pooled street pieces, obstacles and the drop zone, synced from RunSim.
 // sync() allocates only when sim.version changes (segment entered, turn committed, U-turn).
 import * as THREE from 'three';
-import { CAMERA, COINS, GRID, OBSTACLE, ORDERS, PLAYER, ROUTE, STREAM, TURN } from '../config/tuning';
-import { edgeEnds, edgeKey, headingBetween, left, right } from '../core/grid';
+import { CAMERA, COINS, DROP, GRID, OBSTACLE, PLAYER, STREAM } from '../config/tuning';
+import { edgeKey } from '../core/grid';
 import { dropLaneOf, dropZ, OBSTACLES } from '../core/spawner';
 import type { RunSim } from '../state/RunSim';
-import { FWD, headingYaw, HALF_W, RIGHT, Seg, SimPickup, SimRow } from '../state/segment';
+import { HALF_W, Seg, SimPickup, SimRow } from '../state/segment';
 import type { ArtKind } from '../art/registry';
 import { ArtPool } from './ArtPool';
 import { makeCoinMesh } from '../art/props';
 import { GlowCards } from '../art/shaders/glowCards';
 import { pieceNearDistance, streetPoint, visiblePieces } from './layout';
 import { PieceFade } from './PieceFade';
+import { makeDropDecal, makeDropVeil } from './dropZone';
 
 interface PickView { obj: THREE.Object3D; p: SimPickup; seg: Seg; x: number }
 interface ObstacleView { obj: THREE.Object3D | null; hit: THREE.Object3D | null; row: SimRow; seg: Seg; x: number; hx: number }
 const PICK_Y = 1.0;
-const ZONE_MAT = new THREE.MeshBasicMaterial({ color: 0xffe7a3, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false });
-const PILLAR_MAT = new THREE.MeshBasicMaterial({ color: 0xfff1c4, transparent: true, opacity: 0.32, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }); // a beacon: stays visible through the fog
 const DOOR_MAT = new THREE.MeshBasicMaterial({ color: 0xffd36b });
-const ZONE_GEO = new THREE.BoxGeometry(GRID.laneWidth, 0.05, ORDERS.dropZoneLength);
-const PILLAR_GEO = new THREE.CylinderGeometry(1.1, 1.1, 40, 10, 1, true);
+const DOOR_GEO = new THREE.BoxGeometry(0.3, 2.4, 2);
 const PARCEL_GEO = new THREE.BoxGeometry(0.35, 0.3, 0.35);
 const PARCEL_MAT = new THREE.MeshBasicMaterial({ color: 0xc8924a });
 const TOSS_SECONDS = 0.5;
-const BEACON_RANGE = 2.3 * GRID.pitch; // the pillar shows from two blocks away
 const PICK_GLOW = { shield: 0xffc94a, flash: 0xffd24a, slowmo: 0x5fd6c8 } as const;
 const LANTERN_XS = [-4, 0, 4]; // across the street; the string sits at y 5.6 and sags a little
 const LANTERN_Z = [22, 37.5, 53]; // streetLayout.ts roadLayout
-const DOOR_GEO = new THREE.BoxGeometry(0.3, 2.4, 2);
-const GUIDE_Z = GRID.segmentLength - ROUTE.guideBeforeJunction;
-const BLINK_Z = GRID.segmentLength - TURN.blinkBeforeCommit; // street z of the commit line = segmentLength
-const SIGN_PANEL = { x: 3.5, y: 6.2, z: -0.25 };
-const ROLL = { left: 0, straight: Math.PI / 2, right: Math.PI } as const; // signArrow points +X = left
 
 export class WorldView {
   readonly group = new THREE.Group();
@@ -40,10 +32,9 @@ export class WorldView {
   private pieces = new Map<string, THREE.Object3D>();
   private obstacles: ObstacleView[] = [];
   private picks: PickView[] = [];
-  private markers = [new THREE.Mesh(ZONE_GEO, ZONE_MAT), new THREE.Mesh(PILLAR_GEO, PILLAR_MAT), new THREE.Mesh(DOOR_GEO, DOOR_MAT)];
+  /** Drop zone: ground decal, short veil above it, lit door. */
+  private markers = [makeDropDecal(), makeDropVeil(), new THREE.Mesh(DOOR_GEO, DOOR_MAT)];
   private parcel = new THREE.Mesh(PARCEL_GEO, PARCEL_MAT);
-  private guides: THREE.Object3D[];
-  private blinker: THREE.Object3D; // v2 §3: armed turn, blinking arrow in the edge lane on that side
   private playerHit: THREE.Object3D | null = null;
   private fade = new PieceFade(STREAM.fadeSeconds);
   /** Pieces that entered the pool closer than the fog end (test / QA probe; 0 when the streaming rules hold). */
@@ -61,9 +52,6 @@ export class WorldView {
   private lanterns: number[] = []; // flat x,y,z of lantern glow cards of the visible road pieces
 
   constructor(private debug: boolean) {
-    this.guides = (['roadArrow', 'sign', 'signArrow'] as const).map((k) => this.add(this.pool.acquire(k)));
-    this.blinker = this.add(this.pool.acquire('roadArrow'));
-    this.blinker.visible = false;
     if (debug) this.playerHit = this.add(this.pool.acquire('hitbox'));
     for (const m of this.markers) { m.visible = false; this.group.add(m); }
     this.parcel.visible = false; this.group.add(this.parcel);
@@ -85,7 +73,7 @@ export class WorldView {
       o.position.y = PICK_Y + 0.14 * Math.sin(sim.time * 3 + k); o.rotation.y += 0.03;
     }
     this.drawGlow(sim);
-    this.placeBlinker(sim);
+    this.fadeDrop(sim);
     this.drawCoins(sim);
     if (this.playerHit) {
       const h = sim.sliding ? PLAYER.slideHeight : PLAYER.standHeight;
@@ -112,7 +100,7 @@ export class WorldView {
       g.add(o.position.x, o.position.y, o.position.z, 2.1, PICK_GLOW[this.picks[k].p.kind], 0.8);
     }
     const zone = this.markers[0];
-    if (zone.visible) for (const [y, size] of [[0.6, 3.6], [2.4, 3], [5.5, 3.4], [9, 3.4]] as const) g.add(zone.position.x, y, zone.position.z, size, 0xffd98a, 0.7);
+    if (zone.visible) g.add(zone.position.x, 0.5, zone.position.z, DROP.glowSize, 0xffd98a, DROP.glowAlpha);
     g.end();
   }
   private fwdV = new THREE.Vector3();
@@ -170,34 +158,34 @@ export class WorldView {
       }
     }
     this.placeMarker(sim);
-    this.placeGuides(sim.seg);
   }
 
-  /** Drop zone (spec §7): warm glow on the door-side lane, light pillar over it, lit door on the frontage. */
+  /** Drop zone (spec v5): flush ground decal on the door-side lane, a short veil above it, lit door on the frontage. */
   private placeMarker(sim: RunSim): void {
-    const [zone, pillar, door] = this.markers;
-    zone.visible = pillar.visible = door.visible = false;
+    const [zone, veil, door] = this.markers;
+    zone.visible = veil.visible = door.visible = false;
     const o = sim.order;
     if (!o || sim.dropDone) return;
-    this.placePillar(sim, o);
     for (const seg of this.segs) {
       if (seg.key !== edgeKey(o.edge)) continue;
       const z = dropZ(o.dropS, seg.dir), lane = dropLaneOf(o.side, seg.dir), lat = (lane - 1) * GRID.laneWidth;
       streetPoint(seg, z, lat, this.tmp);
-      zone.position.set(this.tmp.x, 0.05, this.tmp.z); zone.rotation.set(0, this.tmp.yaw, 0); zone.visible = true;
+      zone.position.set(this.tmp.x, DROP.lift, this.tmp.z); zone.rotation.set(0, this.tmp.yaw, 0); zone.visible = true;
+      veil.position.set(this.tmp.x, 0, this.tmp.z); veil.rotation.set(0, this.tmp.yaw, 0); veil.visible = true;
       streetPoint(seg, z, (lane - 1) * (HALF_W - 0.2), this.tmp);
       door.position.set(this.tmp.x, 1.2, this.tmp.z); door.rotation.set(0, this.tmp.yaw, 0); door.visible = true;
     }
   }
 
-  /** Light pillar over the drop point, placed from the edge itself so it shows from two blocks away (spec v4). */
-  private placePillar(sim: RunSim, o: NonNullable<RunSim['order']>): void {
-    const [a, b] = edgeEnds(o.edge), h = headingBetween(a, b)!, f = FWD[h], r = RIGHT[h];
-    const lat = (dropLaneOf(o.side, 1) - 1) * GRID.laneWidth, d = HALF_W + o.dropS;
-    const x = a.i * GRID.pitch + f.x * d + r.x * lat, z = a.j * GRID.pitch + f.z * d + r.z * lat;
-    const pillar = this.markers[1];
-    pillar.position.set(x, 20, z);
-    pillar.visible = Math.hypot(x - sim.x, z - sim.z) < BEACON_RANGE;
+  /** Decal and veil fade in with distance (opacity only; no allocation). */
+  private fadeDrop(sim: RunSim): void {
+    const [zone, veil] = this.markers;
+    if (!zone.visible) return;
+    const d = Math.hypot(zone.position.x - sim.x, zone.position.z - sim.z);
+    const k = Math.min(1, Math.max(0, (DROP.fadeFar - d) / (DROP.fadeFar - DROP.fadeNear)));
+    const t = 0.88 + 0.12 * Math.sin(sim.time * 2.4); // slow breathing
+    (zone as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>).material.opacity = DROP.decalAlpha * k * t;
+    (veil as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>).material.opacity = DROP.veilAlpha * k * t;
   }
 
   /** Coins: one InstancedMesh; only coins within view are written (matrices only, no allocation). */
@@ -246,33 +234,5 @@ export class WorldView {
     v.hit.rotation.set(0, this.tmp.yaw, 0);
     v.hit.scale.set(OBSTACLE.halfWidth * 2, top - y0, v.row.len);
     return v;
-  }
-
-  private placeBlinker(sim: RunSim): void {
-    const b = this.blinker, side = sim.armed, seg = sim.seg;
-    b.visible = !!side && sim.turn === 'pending' && sim.phase === 'run' && Math.floor(sim.time * TURN.blinkHz * 2) % 2 === 0;
-    if (!b.visible) return;
-    streetPoint(seg, BLINK_Z, (side === 'left' ? -1 : 1) * GRID.laneWidth, this.tmp);
-    b.position.set(this.tmp.x, 0.03, this.tmp.z);
-    b.rotation.set(0, headingYaw(side === 'left' ? left(seg.heading) : right(seg.heading)), 0);
-    b.scale.setScalar(TURN.blinkScale);
-  }
-
-  private placeGuides(seg: Seg): void {
-    const [arrow, sign, signArrow] = this.guides;
-    const g = seg.guide;
-    const show = g.move !== null && g.move !== 'back' && g.lane !== null && !g.plain;
-    arrow.visible = sign.visible = signArrow.visible = show;
-    if (!show) return;
-    const move = g.move as 'left' | 'straight' | 'right';
-    streetPoint(seg, GUIDE_Z, (g.lane! - 1) * GRID.laneWidth, this.tmp);
-    arrow.position.set(this.tmp.x, 0.02, this.tmp.z);
-    arrow.rotation.set(0, move === 'straight' ? this.tmp.yaw : headingYaw(move === 'left' ? left(seg.heading) : right(seg.heading)), 0);
-    streetPoint(seg, GUIDE_Z, 0, this.tmp);
-    sign.position.set(this.tmp.x, 0, this.tmp.z);
-    sign.rotation.set(0, this.tmp.yaw, 0);
-    streetPoint(seg, GUIDE_Z + SIGN_PANEL.z, SIGN_PANEL.x, this.tmp);
-    signArrow.position.set(this.tmp.x, SIGN_PANEL.y, this.tmp.z);
-    signArrow.rotation.set(0, this.tmp.yaw, ROLL[move]);
   }
 }

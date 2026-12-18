@@ -61,7 +61,7 @@ export const VI = {
     upgrade: {
       shield: { name: 'Khiên', note: 'Chặn một cú va.' },
       flash: { name: 'Flash', note: 'Lao nhanh, xuyên mọi thứ.' },
-      slowmo: { name: 'Slowmo', note: 'Mọi thứ chậm lại, boa đứng yên.' },
+      slowmo: { name: 'Slowmo', note: 'Boa đứng yên, đường vẫn chạy.' },
     },
     // Navigation (v2 §6)
     nav: {

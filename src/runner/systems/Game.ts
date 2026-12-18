@@ -80,7 +80,7 @@ export class Game {
   tick(dt: number): void {
     const r = this.run;
     if (!r || this.screen !== 'run') return;
-    r.tip = drainTip(r.tip, r.order.kind, r.order.trait, dt, this.sim.power.slowT > 0);
+    r.tip = drainTip(r.tip, r.order.kind, r.order.trait, dt, this.sim.power.tipPaused);
   }
   private coined(n: number): void {
     const r = this.run;
@@ -174,6 +174,7 @@ export class Game {
       h.chain = r.chain; h.mult = chainMultiplier(r.chain); h.runCash = r.runCash;
     }
     h.cash = this.save.cash;
+    h.tipPaused = p.tipPaused;
     h.shield = p.shieldT; h.flash = p.flashT; h.slow = p.slowT;
     h.shieldMax = p.duration('shield'); h.flashMax = p.duration('flash'); h.slowMax = p.duration('slowmo');
     return h;

@@ -17,18 +17,20 @@ test('commit: an armed turn wins when its exit is open', () => {
   assert.equal(resolveAtCommit(E('SR'), 'left'), 'straight'); // stale arm toward a wall is ignored
 });
 
-// Table: lane x exits x swipe timing (window / pre-arm / far) -> outcome
+// Table (v5, lane-based): lane x exits x swipe timing (window / pre-arm / far) -> outcome
 const T: Array<[string, Lane, number, Side, Side | null, SwipeOutcome]> = [
-  // inside the window: any lane turns toward an open exit
-  ['LSR', 0, 10, 'left', null, 'arm'], ['LSR', 1, 10, 'left', null, 'arm'], ['LSR', 2, 10, 'left', null, 'arm'],
-  ['LSR', 1, 10, 'right', null, 'arm'], ['LR', 1, 5, 'right', null, 'arm'], ['R', 0, 2, 'right', null, 'arm'],
+  // inside the window: only the edge lane on that side turns
+  ['LSR', 0, 10, 'left', null, 'arm'], ['LSR', 2, 10, 'right', null, 'arm'], ['LR', 2, 5, 'right', null, 'arm'], ['R', 2, 2, 'right', null, 'arm'],
+  // from the middle lane (or the far edge) a swipe is a lane change: two swipes from the middle
+  ['LSR', 1, 10, 'left', null, 'lane'], ['LSR', 1, 10, 'right', null, 'lane'], ['LSR', 2, 10, 'left', null, 'lane'], ['LSR', 0, 10, 'right', null, 'lane'],
+  ['R', 0, 2, 'right', null, 'lane'], ['R', 1, 2, 'right', null, 'lane'],
   // inside the window toward a side with no exit: lane change
-  ['SR', 1, 10, 'left', null, 'lane'], ['S', 2, 10, 'left', null, 'lane'],
-  // armed one way, swipe to the other open exit inside the window: re-arm; toward no exit: disarm + lane change
-  ['LSR', 1, 10, 'right', 'left', 'arm'], ['SL', 0, 10, 'right', 'left', 'disarm'],
+  ['SR', 1, 10, 'left', null, 'lane'], ['S', 2, 10, 'left', null, 'lane'], ['SR', 0, 10, 'left', null, 'lane'],
+  // armed one way, swipe the other way: disarm + lane change, unless the courier sits in that edge lane (re-arm)
+  ['LSR', 1, 10, 'right', 'left', 'disarm'], ['SL', 0, 10, 'right', 'left', 'disarm'], ['LSR', 2, 10, 'right', 'left', 'arm'],
   // same direction again: nothing
   ['LSR', 0, 10, 'left', 'left', 'none'],
-  // pre-arm zone: only from the edge lane next to the exit
+  // pre-arm zone: same rule
   ['LSR', 0, 45, 'left', null, 'arm'], ['LSR', 1, 45, 'left', null, 'lane'], ['LSR', 2, 45, 'right', null, 'arm'],
   ['S', 0, 45, 'left', null, 'lane'], ['LSR', 0, 45, 'right', 'left', 'disarm'],
   // beyond pre-arm reach or past the commit line: always a lane change
@@ -37,27 +39,27 @@ const T: Array<[string, Lane, number, Side, Side | null, SwipeOutcome]> = [
 for (const [e, lane, d, dir, armed, want] of T) {
   test(`swipe ${dir} · ${e} · lane ${lane} · ${d} m · armed ${armed}`, () => assert.equal(onSwipe(ctx(e, lane, d, armed), dir), want));
 }
-// Late grace (v4): a swipe still counts up to `grace` metres past the commit line, from any lane (also mid lane-change: laneNow).
+// Late grace (v4/v5): a swipe still counts up to `grace` metres past the commit line, from the edge lane on that side (the lane the courier is in or changing into).
 const G = 2;
 const gctx = (exits: string, lane: Lane, toCommit: number, armed: Side | null = null): SwipeCtx => ({ ...ctx(exits, lane, toCommit, armed), grace: G });
-for (const lane of [0, 1, 2] as Lane[]) {
-  test(`late grace: lane ${lane}, 0.15 s after the commit line still arms the exit`, () => {
-    assert.equal(onSwipe(gctx('LSR', lane, -1.2), 'left'), 'arm');
-    assert.equal(onSwipe(gctx('LSR', lane, -1.2), 'right'), 'arm');
-  });
-}
-test('late grace ends: past the grace distance (or no grace) it is a lane change', () => {
-  assert.equal(onSwipe(gctx('LSR', 1, -2.1), 'left'), 'lane');
-  assert.equal(onSwipe(ctx('LSR', 1, -0.1), 'left'), 'lane');
-  assert.equal(onSwipe(gctx('LSR', 1, -2), 'left'), 'arm');
+test('late grace: edge lane, 0.15 s after the commit line still arms the exit; the middle lane does not', () => {
+  assert.equal(onSwipe(gctx('LSR', 0, -1.2), 'left'), 'arm');
+  assert.equal(onSwipe(gctx('LSR', 2, -1.2), 'right'), 'arm');
+  assert.equal(onSwipe(gctx('LSR', 1, -1.2), 'left'), 'lane');
+  assert.equal(onSwipe(gctx('LSR', 1, -1.2), 'right'), 'lane');
 });
-test('late grace: toward a wall it stays a lane change; re-arm and disarm still work', () => {
-  assert.equal(onSwipe(gctx('SR', 1, -1), 'left'), 'lane');
-  assert.equal(onSwipe(gctx('LSR', 1, -1, 'left'), 'right'), 'arm');
+test('late grace ends: past the grace distance (or no grace) it is a lane change', () => {
+  assert.equal(onSwipe(gctx('LSR', 0, -2.1), 'left'), 'lane');
+  assert.equal(onSwipe(ctx('LSR', 0, -0.1), 'left'), 'lane');
+  assert.equal(onSwipe(gctx('LSR', 0, -2), 'left'), 'arm');
+});
+test('late grace: toward a wall it stays a lane change; disarm still works', () => {
+  assert.equal(onSwipe(gctx('SR', 0, -1), 'left'), 'lane');
   assert.equal(onSwipe(gctx('SL', 1, -1, 'left'), 'right'), 'disarm');
 });
 test('swipe in the air inside the window is buffered', () => {
-  assert.equal(onSwipe(ctx('LSR', 1, 10, null, false), 'left'), 'buffer');
+  assert.equal(onSwipe(ctx('LSR', 0, 10, null, false), 'left'), 'buffer');
+  assert.equal(onSwipe(ctx('LSR', 1, 10, null, false), 'left'), 'lane');
   assert.equal(onSwipe(ctx('LSR', 0, 45, null, false), 'left'), 'arm'); // pre-arm needs no ground
 });
 test('route lane = edge lane on the turn side', () => {

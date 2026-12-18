@@ -176,7 +176,8 @@ test('U-turn refused in the arc / past the commit line flashes the pips and queu
 });
 test('turn cooldown: a U-turn right after a turn waits for the cooldown', () => {
   const { sim, j } = onStreet(P - 25);
-  sim.input('left');
+  sim.input('left'); sim.input('left'); // two swipes from the middle: lane change, then the turn (armed mid lane-change)
+  assert.equal(sim.armed, 'left');
   const key = sim.seg.key;
   for (let k = 0; k < 900 && sim.seg.key === key; k++) sim.step(1 / 60);
   assert.ok(sim.uturnCd > 0, 'cooldown running after the turn');

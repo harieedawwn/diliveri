@@ -10,8 +10,8 @@ export class Powerups {
   upgrades: Upgrades = { shield: 0, flash: 0, slowmo: 0 };
 
   clear(): void { this.shieldT = this.flashT = this.slowT = 0; }
-  /** World/runner time scale: 0.55 under Slowmo. */
-  get timeScale(): number { return this.slowT > 0 ? PICKUPS.slowmo.timeScale : 1; }
+  /** Slowmo (v5) no longer slows the world: it only pauses the tip drain (economy.drainTip). */
+  get tipPaused(): boolean { return this.slowT > 0; }
   get speedMult(): number { return this.flashT > 0 ? PICKUPS.flash.speedMult : 1; }
   active(): PickupKind[] {
     const a: PickupKind[] = [];

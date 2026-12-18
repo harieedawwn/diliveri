@@ -25,7 +25,7 @@ export function Hud({ game, debug, state }: { game: Game; debug: boolean; state:
       <div className="ui-hud">
         <Btn tone="sec" round className="ui-pausebtn" aria-label={T.pause} data-testid="pause" style={{ pointerEvents: 'auto' }}
           icon={<Glyph name="pause" size={24} />} onClick={() => { game.sfx('button'); useRunStore.getState().patch({ paused: true }); }} />
-        <div className={`ui-pill ui-tip ${low ? 'low' : ''}`}>
+        <div className={`ui-pill ui-tip ${low ? 'low' : ''} ${h.tipPaused ? 'paused' : ''}`}>
           <span className="ui-tip-row"><span className="ui-tip-k">{T.tipShort}</span><b className="ui-num" data-testid="tip">+{formatMoney(Math.ceil(h.tip))}</b></span>
           <span className="ui-bar"><i style={{ transform: `scaleX(${frac(h.tip, h.tipMax)})` }} /></span>
         </div>

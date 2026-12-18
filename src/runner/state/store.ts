@@ -15,7 +15,7 @@ export interface LastRunView { delivered: number; orderCash: number; coinCash: n
 export interface HudSnapshot {
   speed: number; blocks: number; charges: number; pipsFlash: boolean; uturnHint: boolean; dropHint: 'left' | 'right' | null;
   tip: number; tipMax: number; kind: OrderKind; trait: Trait; chain: number; mult: number; cash: number; runCash: number;
-  shield: number; flash: number; slow: number; shieldMax: number; flashMax: number; slowMax: number;
+  tipPaused: boolean; shield: number; flash: number; slow: number; shieldMax: number; flashMax: number; slowMax: number;
   fps: number; calls: number; tris: number;
 }
 export interface GameView {
@@ -32,7 +32,7 @@ interface RunStore extends GameView {
 }
 export const EMPTY_HUD: HudSnapshot = {
   speed: 0, blocks: 0, charges: 0, pipsFlash: false, uturnHint: false, dropHint: null, tip: 0, tipMax: 1, kind: 'standard', trait: 'standard',
-  chain: 0, mult: 1, cash: 0, runCash: 0, shield: 0, flash: 0, slow: 0, shieldMax: 1, flashMax: 1, slowMax: 1, fps: 0, calls: 0, tris: 0,
+  chain: 0, mult: 1, cash: 0, runCash: 0, tipPaused: false, shield: 0, flash: 0, slow: 0, shieldMax: 1, flashMax: 1, slowMax: 1, fps: 0, calls: 0, tris: 0,
 };
 export const useRunStore = create<RunStore>((set) => ({
   screen: 'main', paused: false, soundOn: true, cash: 0, tickets: { standard: null, hard: null },

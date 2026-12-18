@@ -79,7 +79,7 @@ export function RunnerScene({ sim, game, debug, onWorld }: { sim: RunSim; game: 
     director.begin(inp.mode, inp, sim, cam, rigs);
     if (wasMenu && !director.active) camRig.reset(); // run start: the chase cam starts from the courier's heading
     const paused = useRunStore.getState().paused;
-    const gdt = paused ? 0 : dt * sim.power.timeScale * game.timeScale; // Slowmo / minimap hold scale the world and the runner, not the HUD clock
+    const gdt = paused ? 0 : dt * game.timeScale; // the minimap hold scales the world and the runner, not the HUD clock (Slowmo only pauses the tip drain)
     if (!paused) {
       sim.step(gdt);
       game.tick(dt * game.timeScale);

@@ -9,6 +9,7 @@
   .ui-tip b { font-size: 18px; font-weight: 800; }
   .ui-bar { display: block; height: 6px; border-radius: 3px; background: var(--color-cream-3); overflow: hidden; }
   .ui-bar i { display: block; height: 100%; width: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--color-teal), #3a9b8f); transform-origin: left center; transition: transform 0.22s linear; }
+  .ui-tip.paused .ui-bar i { background: repeating-linear-gradient(135deg, var(--color-teal) 0 5px, #bfe9e3 5px 10px); } /* Slowmo: tip drain paused (frozen look) */
   .ui-tip.low .ui-bar i { background: var(--color-tomato); }
   .ui-tip.low b { color: var(--color-tomato); }
 

@@ -16,7 +16,8 @@ test('pickup durations follow upgrade tiers; same kind is not active twice', () 
   assert.equal(p.useShield(), true);
   assert.equal(p.useShield(), false);
   p.start('slowmo');
-  assert.equal(p.timeScale, PICKUPS.slowmo.timeScale);
+  assert.equal(p.tipPaused, true);
+  assert.equal(p.speedMult, 1); // the world keeps its speed
 });
 
 test('Flash: arms the route turn before the junction, then 1 s grace', () => {
