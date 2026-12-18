@@ -50,7 +50,7 @@ export function segViolations(seg: Seg, speed: number, startZ: number, routeLane
     if (dropZ !== null && r.z < dropZ + R && r.z + r.len > dropZ - R && (dropLane === null || r.lanes.includes(dropLane as 0 | 1 | 2))) out.push(`obstacle within ±${R} m of the drop ${where}`);
   });
   const last = rows[rows.length - 1];
-  if (last && routeLane !== null && !seg.deadEnd && !passableLanes(last).includes(routeLane as 0 | 1 | 2)) out.push(`route lane ${routeLane} blocked on last row ${seg.key}`);
+  if (last && routeLane !== null && !seg.deadEnd && !passableLanes(last).includes(routeLane as 0 | 1 | 2)) out.push(`route lane ${routeLane} blocked on last row ${seg.key} ${last.kind}@${last.z.toFixed(1)} lanes ${last.lanes.join(",")}`);
   return out;
 }
 

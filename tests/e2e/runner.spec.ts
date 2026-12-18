@@ -87,21 +87,23 @@ test('real input: swipe lane, double-tap U-turn, swipe cancels a double-tap, 0 c
   expect(await sim(page, (s) => [s.charges, s.seg.heading, s.pipsFlash > 0])).toEqual([0, h0, true]);
 });
 
-test('swipe-turn: a swipe in the turn window turns from the middle lane; pre-arm lights the blinker', async ({ page }) => {
+test('lane-based turn: two swipes from the middle lane; pre-arm from the edge lane (no road markers)', async ({ page }) => {
   await boot(page);
   await startRun(page);
   // pre-arm: edge lane, 50 m before the commit line, swipe toward the exit
   await atJunction(page, PLUS, 30, 0);
   await swipe(page, -80, 0);
   expect(await sim(page, (s) => [s.armed, s.laneB])).toEqual(['left', 0]);
-  // window: middle lane, swipe right = turn, no lane change
+  // window: middle lane, the first swipe right = lane change, the second = turn
   const j = await atJunction(page, PLUS, 68, 1);
   await swipe(page, 80, 0);
-  expect(await sim(page, (s) => [s.armed, s.laneB])).toEqual(['right', 1]);
+  expect(await sim(page, (s) => [s.armed, s.laneB])).toEqual([null, 2]);
+  await swipe(page, 80, 0);
+  expect(await sim(page, (s) => [s.armed, s.laneB])).toEqual(['right', 2]);
   await page.waitForFunction(() => (window as any).__runner.sim.phase === 'arc', null, { timeout: 4000, polling: 'raf' });
   await page.waitForFunction(() => (window as any).__runner.sim.phase === 'run', null, { timeout: 4000 });
   expect(await sim(page, (s) => s.seg.heading)).not.toBe(j.heading);
-  expect(await sim(page, (s) => s.laneA)).toBe(1); // lane kept through the arc
+  expect(await sim(page, (s) => s.laneA)).toBe(2); // lane kept through the arc
 });
 
 test('during the turn arc lanes stay free and a U-turn is ignored; the turn completes', async ({ page }) => {

@@ -91,3 +91,11 @@ test('exits of the junction ahead are spawned before the commit and the committe
   for (let k = 0; k < 900 && sim.turn === 'pending'; k++) { sim.invulnT = 9; sim.step(1 / 60); }
   assert.ok(sim.next === null || s.exits.includes(sim.next), 'next is one of the prespawned exits');
 });
+
+test('clearRouteLane keeps emptying until the last live row leaves the route lane passable', async () => {
+  const { clearRouteLane } = await import('./segStore');
+  const row = (z: number, lanes: number[]) => ({ z, kind: 'cart' as const, lanes: lanes as Array<0 | 1 | 2>, len: 1.5, moving: false });
+  const seg = { deadEnd: false, rows: [row(52.5, [2]), row(32.5, [2]), row(12.5, [0])] } as unknown as Parameters<typeof clearRouteLane>[0];
+  clearRouteLane(seg, 2);
+  assert.deepEqual(seg.rows.map((r) => r.lanes), [[], [], [0]]);
+});

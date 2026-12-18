@@ -59,9 +59,12 @@ export function clearTurnWindow(seg: Seg, zMax: number): void {
 /** The last row before the junction must leave the route lane passable (spec §8); a street met from the other end gets that guarantee by emptying it. */
 export function clearRouteLane(seg: Seg, lane: Lane | null): void {
   if (lane === null || seg.deadEnd) return;
-  let last: SimRow | null = null;
-  for (const r of seg.rows) if (r.lanes.length && (!last || r.z > last.z)) last = r;
-  if (last && !isPassable(last, lane)) last.lanes = [];
+  for (;;) { // empty blockers from the end until the last live row leaves the lane passable (a row before it may block too)
+    let last: SimRow | null = null;
+    for (const r of seg.rows) if (r.lanes.length && (!last || r.z > last.z)) last = r;
+    if (!last || isPassable(last, lane)) return;
+    last.lanes = [];
+  }
 }
 
 /** The new order's drop zone: the drop lane is kept clear within the drop radius (spec §7), also in streets that were spawned before the order existed. */
