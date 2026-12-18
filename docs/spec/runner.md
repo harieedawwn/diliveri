@@ -216,3 +216,39 @@ Owner: current UI looks like old mobile slop; black-outlined font is ugly; do no
 ## Menu scenes (3D, not 2D)
 - **Main screen**: the courier walks slowly on the right lane looking at a phone (`walk_phone` clip + phone prop), turns at some corners (walking), while the camera cuts every 6–9 s between 3 framings: (a) behind-medium (like gameplay but lower), (b) front-medium waiting ahead as the courier walks in, (c) side tracking medium. No extreme close-ups (AI-made 3D shows flaws up close): keep the courier ≥ 1/3 of screen height max. Cuts are hard cuts with a 0.25 s fade; no cuts while a menu panel animates.
 - **Character select**: same street, camera lowered (~1.2 m) and closer; both 3D couriers stand on the road; the selected one stands centre-front in its pose clip, the other steps back/aside slightly dimmed; switching swaps them with a short walk/turn and camera ease. Evan: `pose_evan` (one hand in pocket, relaxed, waves). Navy: `pose_navy` (arms crossed, chin slightly up, looks at the camera, happy arc eyes via `eyes_happy` morph). Names as plain text plates from the UI kit.
+
+---
+# v5 changes (2026-12-19, owner playtest #4). These OVERRIDE earlier sections.
+
+## Turning: lane-based again (owner's rule)
+- A swipe toward an exit TURNS only if the courier is already in the edge lane on that side (lane 0 for left, lane 2 for right) — or is mid lane-change INTO that lane — inside the window (+0.15 s late grace). From the middle lane, a swipe right is always a lane change; reaching the right lane and swiping right again turns. "Two swipes from the middle."
+- Pre-arm, buffering, cooldowns, T-stem and corner rules stay. The spawner keeps both edge lanes free in the turn window so the turning lane is never blocked.
+- **No markers on the road** for swipes or turns: remove blinkers, chevrons, painted arrows and any lane highlight. Guidance lives only in the turn card + minimap.
+
+## Text on screen
+No centre pop-ups during a run (remove `Giao bên trái/phải`, `Quay đầu đi`, and similar). The only run texts: HUD pills, turn card, delivery toast (`stamp_delivered` + `+X đ`).
+Turn card: no words. Icon (`turn_*`) with the distance number in green UNDER the icon (`60 m`); when the next action is farther than 150 m the number shows `…`.
+`stamp_delivered`: display it stretched horizontally ~1.15× (AI art leans tall).
+
+## Drop zone (replaces the light pillar)
+A glowing ground decal flush on the road surface (no z-fighting from far: polygon offset / slight lift + depth bias, fades in by distance), moderate brightness, plus a soft light veil that rises ~1.5–2 m above it and fades to zero — never a beam into the sky. Distance awareness comes from the turn card and minimap, not a beacon.
+
+## Obstacles: intelligent placement
+- **Set pieces with context** (authored, then chosen by seeded weighted random):
+  - construction: `barrier` + `gate` + `manhole` cluster, cones, one open lane that shifts;
+  - market stretch (only on segments with market dressing): `cart`s on the outer lanes next to the sidewalk, awnings, never two carts side by side unless the pattern is "market jam" with the third lane open;
+  - parked: `truck` only in an edge lane, never two trucks overlapping in z;
+  - traffic: `moto` alone in its lane with 25 m clearance, headlight visible from far.
+- **Per-kind rules** (data table in `core/patterns/rules.ts`, validated by tests): minimum z-gap to the same kind (barrier/gate 18 m, cart 12 m unless "market jam", truck 30 m), max same kind per row (barrier 1 unless 2-lane variant, cart 2 only in "market jam"), forbidden neighbours (gate directly after gate, truck beside cart), kinds allowed per difficulty, kinds allowed per segment theme.
+- Rhythm: breather → 1–3 set pieces → breather; difficulty ramps by speed and order index.
+- **Every kind must collide** as its hitbox class: `moto` moves toward the courier and crashes them on contact (unless Khiên/Flash); trucks, carts, barriers, gates, manholes all tested in e2e with real input.
+
+## Slowmo
+Slowmo no longer slows the world. It only pauses the tip-drain bar (tip does not drop) for its duration; the bar shows a frozen/paused look.
+
+## Loading
+One clean loading screen at start (kit logo + thin progress bar on the cream background): preload in parallel the street/obstacle/pickup GLBs, the selected courier, UI kit, fonts; the other courier loads in the background afterwards. Show the main screen only when everything it needs is ready (no pieces appearing one by one). Target ≤ 3 s on a warm cache, ≤ 6 s on 4G; never block on the second courier.
+
+## Menu fixes
+- `walk_phone`: the left arm sticks out sideways; bring it in to a relaxed swing close to the body (post-mixer bone correction for the menu clip; a Blender fix can come later).
+- Picker: both couriers stay on their own marks; the CAMERA moves to the chosen one (~0.9 s ease-in-out) at a gentle 3/4 angle (20–30° off front, slightly below eye level), not head-on; no walking to the centre.
