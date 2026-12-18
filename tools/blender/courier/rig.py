@@ -20,6 +20,13 @@ def extra_bones(variant):
     b["pack"] = (Vector((0, 0.2, 0.86)), Vector((0, 0.2, 1.02)), "chest")
     b["wing.L"] = (Vector((0.07, 0.17, 1.02)), Vector((0.36, 0.24, 1.22)), "chest")
     b["wing.R"] = (Vector((-0.07, 0.17, 1.02)), Vector((-0.36, 0.24, 1.22)), "chest")
+    # Right-hand thumb bone for subtle phone tap animation in walk_phone
+    wr, tip = joints()["hand.R"]
+    d = (tip - wr).normalized()
+    inward = Vector((0.82, -0.57, 0.0)).normalized()
+    fwd = (d.cross(inward).normalized()) * (-1.0)
+    tb = wr + d * 0.016 + fwd * 0.023 + inward * 0.009
+    b["thumb.R"] = (tb, tb + d * 0.043 + fwd * 0.008 + inward * 0.013, "hand.R")
     if variant == "female":
         b["bun.L"] = (Vector((0.13, 0.05, 1.25)), Vector((0.2, 0.06, 1.25)), "head")
         b["bun.R"] = (Vector((-0.13, 0.05, 1.25)), Vector((-0.2, 0.06, 1.25)), "head")

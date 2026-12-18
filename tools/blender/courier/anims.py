@@ -124,9 +124,13 @@ def build_all(arm, variant):
             m["hold_frames"] = [4, 14]
         meta[name] = m
 
-    # Retargeted CC0 UAL 1 & 2 clips (run, turn_lean, jog, idle, jump_start, air, land, toss, stumble, fall, cheer)
+    # Retargeted CC0 UAL 1 & 2 clips (run, turn_lean, jog, idle, jump_start, air, land, toss, stumble, fall, cheer, walk_phone)
     retargeted = retarget.retarget_clips(arm)
     meta.update(retargeted)
+
+    # Layer walk_phone arm/head/thumb pose and build pose_evan / pose_navy
+    from . import menu_clips
+    menu_clips.build_menu_clips(arm, variant, meta)
 
     retarget._bind_action(arm, bpy.data.actions["idle"])
     bpy.context.scene.frame_set(0)

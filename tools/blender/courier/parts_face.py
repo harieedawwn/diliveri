@@ -12,41 +12,42 @@ def tag(obj, bones):
 
 
 def build_mask(pal, head):
-    """Smooth fitted cloth mask: central nose-bridge peak, curved cheek dip, rounded chin cup."""
+    """Full wrap-around lower-face cloth mask: seamless nose-bridge front, tucked behind hair around sides/back."""
     mat = flat("mask", pal["mask"], rough=0.78, fabric=0.22)
-    cols, rows = 18, 7
-    A = 1.22
+    cols, rows = 32, 7
     grid = []
     for r in range(rows + 1):
         v = r / rows
         row = []
-        for c in range(cols + 1):
-            th = (c / cols - 0.5) * 2 * A
-            u = abs(th) / A
-            # Distinct soft nose peak at center (z=1.257), dipping smoothly beneath eyes (z=1.224)
-            top = 1.221 + 0.036 * math.exp(-((th / 0.34) ** 2)) + 0.011 * u ** 2
-            bot = 1.156 + 0.066 * u ** 1.65
+        for c in range(cols):
+            # Full 360-degree wrap around the lower head/neck (closed loop, zero side gaps!)
+            th = (c / cols) * TAU
+            if th > math.pi:
+                th -= TAU
+            ath = abs(th)
+            # Front nose-bridge & cheek dip (|th| <= 1.15); smooth wrap tucked behind hair on sides/back
+            u = min(ath / 1.18, 1.0)
+            nose_peak = 0.035 * math.exp(-((th / 0.34) ** 2))
+            front_top = 1.221 + nose_peak + 0.011 * (u ** 1.8)
+            back_blend = max(0.0, min(1.0, (ath - 1.10) / 0.45))
+            back_blend = back_blend * back_blend * (3.0 - 2.0 * back_blend)
+            top = front_top * (1.0 - back_blend) + 1.258 * back_blend
+            # Low continuous bottom edge tucked cleanly inside the scarf collar all the way around
+            bot = 1.148 + 0.008 * (ath / math.pi)
             z = bot + (top - bot) * v
-            fade = math.cos(u * math.pi * 0.48) ** 0.85
+            # Soft cloth volume only across the front face; flush under hair along sides/back (no hair noclip!)
+            fade = (math.cos(u * math.pi * 0.5) ** 1.1) if ath < 1.18 else 0.0
             proj = (0.006 + 0.014 * math.sin(math.pi * min(1.0, 0.10 + 0.88 * v))) * fade
             ridge = 0.005 * math.exp(-((th / 0.16) ** 2)) * math.sin(math.pi * min(1.0, 0.12 + 0.88 * v))
-            p, _ = head.surf(th, z, 0.003 + proj + ridge)
+            base_off = 0.0022 * (1.0 - back_blend) + 0.0012 * back_blend
+            p, _ = head.surf(th, z, base_off + proj + ridge)
             row.append(p)
         grid.append(row)
-    m = grid_obj("mask", grid, [mat])
-    mods.solidify(m, 0.004)
+    m = grid_obj("mask", grid, [mat], closed_u=True)
+    mods.solidify(m, 0.003)
     out = [tag(m, "head")]
 
-    # Sculpted matte charcoal ears peeking out cleanly between cheek lock and back hair
-    ear_mat = flat("visor", pal["visor"], rough=0.90, spec=0.12)
-    for s in (-1, 1):
-        p, n = head.surf(1.50 * s, 1.252, 0.0)
-        lf = path_loft(
-            [p - n * 0.010, p + n * 0.005, p + n * 0.011],
-            [(0.018, 0.027), (0.017, 0.025), (0.008, 0.012)],
-            rings=4, seg=8, front=(0, 0.25, 1),
-        )
-        out.append(tag(lf.build(f"ear_{s}", [ear_mat], cap1=True), "head"))
+    # Sculpted matte charcoal ears kept tucked inside the wrap-around mask & hair arch
     return out
 
 

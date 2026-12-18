@@ -129,6 +129,8 @@ def _secondary_pose(tgt_arm, style, t_norm, hips_dz):
         lift, swing, k, bounce = -44.0, 12.0, 1.0, 0.8
     elif style == "land":
         lift, swing, k, bounce = -12.0 - 18.0 * (1.0 - t_norm), 7.0, 1.0, 1.4
+    elif style == "walk_phone":
+        lift, swing, k, bounce = -5.0, 4.0, 2.0, 0.5
     else:
         return out
 
@@ -323,6 +325,7 @@ def retarget_clips(tgt_arm, clip_names=None, bonemap_path=BONEMAP_PATH):
                     sf0, sf1 = float(f0_raw), float(f1_raw)
 
                 out_frames = int(c["out_frames"])
+                cycles = int(c.get("cycles", 1))
                 loop = bool(c["loop"])
                 arm_out_rad = math.radians(float(c.get("arm_out_deg", 0.0)))
                 lean_extra_rad = math.radians(float(c.get("lean_extra_deg", 0.0)))
@@ -356,7 +359,8 @@ def retarget_clips(tgt_arm, clip_names=None, bonemap_path=BONEMAP_PATH):
                         t_norm = 0.0
                     else:
                         t_norm = f / max(out_frames, 1)
-                    src_f = sf0 + t_norm * (sf1 - sf0)
+                    src_t = (t_norm * cycles) % 1.0 if loop else t_norm
+                    src_f = sf0 + src_t * (sf1 - sf0)
                     sc.frame_set(int(math.floor(src_f)), subframe=src_f - math.floor(src_f))
                     bpy.context.view_layer.update()
 
@@ -491,7 +495,7 @@ def retarget_clips(tgt_arm, clip_names=None, bonemap_path=BONEMAP_PATH):
                     "loop": loop,
                     "source": f"{src_file}:{c['source_action']}",
                 }
-                if cname in ("run", "jog", "walk", "turn_lean"):
+                if cname in ("run", "jog", "walk", "walk_phone", "turn_lean"):
                     m.update(_measure_gait(tgt_arm, cname, out_frames))
                 results[cname] = m
                 print(f"[retarget] {cname}: {m}", flush=True)

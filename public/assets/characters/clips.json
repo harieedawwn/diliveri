@@ -68,6 +68,18 @@
       "loop": false,
       "source": "UAL1_Standard.glb:Jump_Land"
     },
+    "pose_evan": {
+      "duration": 6.0,
+      "fps": 30,
+      "frames": 180,
+      "loop": true
+    },
+    "pose_navy": {
+      "duration": 6.0,
+      "fps": 30,
+      "frames": 180,
+      "loop": true
+    },
     "run": {
       "contact_frames": {
         "L": 3,
@@ -131,20 +143,36 @@
       "loop": true,
       "speed_mps": 1.043,
       "stride_m": 1.1124
+    },
+    "walk_phone": {
+      "contact_frames": {
+        "L": 9,
+        "R": 1
+      },
+      "duration": 2.4,
+      "foot_slide_pct": 22.52,
+      "fps": 30,
+      "frames": 72,
+      "loop": true,
+      "source": "UAL1_Standard.glb:Walk_Loop",
+      "speed_mps": 0.763,
+      "stride_m": 1.8315
     }
   },
   "note": "In-place loops, 30 fps. stride_m = metres travelled per full cycle (two steps); speed_mps = stride_m / duration. turn_lean leans to the character's left; mirror for right turns.",
   "variants": {
     "female": {
-      "bytes": 2058624,
+      "bytes": 2176544,
       "file": "courier_female.glb",
-      "tris": 37786,
+      "phone_tris": 260,
+      "tris": 39218,
       "wing_tris": 4800
     },
     "male": {
-      "bytes": 1938436,
+      "bytes": 2050756,
       "file": "courier_male.glb",
-      "tris": 33084,
+      "phone_tris": 260,
+      "tris": 34516,
       "wing_tris": 4800
     }
   },

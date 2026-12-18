@@ -13,9 +13,9 @@ def _gt(*args):
     subprocess.run(GT + list(args), check=True, stdout=subprocess.DEVNULL, shell=(os.name == "nt"))
 
 
-def export(arm, body, wing, variant, clips, out_dir):
+def export(arm, body, wing, phone, variant, clips, out_dir):
     bpy.ops.object.select_all(action="DESELECT")
-    for o in (arm, body, wing):
+    for o in (arm, body, wing, phone):
         o.select_set(True)
     bpy.context.view_layer.objects.active = arm
     raw = os.path.join(out_dir, f".courier_{variant}.raw.glb")
@@ -23,7 +23,7 @@ def export(arm, body, wing, variant, clips, out_dir):
     bpy.ops.export_scene.gltf(
         filepath=raw, export_format="GLB", use_selection=True, export_apply=False, export_yup=True,
         export_animations=True, export_animation_mode="ACTIONS", export_force_sampling=True,
-        export_skins=True, export_morph=False, export_image_format="WEBP", export_image_quality=82,
+        export_skins=True, export_morph=True, export_image_format="WEBP", export_image_quality=82,
         export_materials="EXPORT", export_texcoords=True, export_normals=True, export_tangents=False,
         export_vertex_color="MATERIAL", export_all_vertex_colors=False, export_extras=False,
     )
@@ -35,7 +35,7 @@ def export(arm, body, wing, variant, clips, out_dir):
     size = os.path.getsize(final)
     _write_clips(out_dir, variant, clips, {
         "file": os.path.basename(final), "bytes": size, "tris": mods.tri_count([body]),
-        "wing_tris": mods.tri_count([wing]),
+        "wing_tris": mods.tri_count([wing]), "phone_tris": mods.tri_count([phone]),
     })
     print(f"[courier] {final}: {size / 1e6:.2f} MB")
     return final
@@ -50,7 +50,9 @@ def _write_clips(out_dir, variant, clips, info):
     data["version"] = 1
     data["note"] = ("In-place loops, 30 fps. stride_m = metres travelled per full cycle (two steps); "
                     "speed_mps = stride_m / duration. turn_lean leans to the character's left; mirror for right turns.")
-    data["clips"] = clips
+    existing = data.get("clips", {})
+    existing.update(clips)
+    data["clips"] = existing
     data.setdefault("variants", {})[variant] = info
     with open(path, "w") as f:
         json.dump(data, f, indent=2, sort_keys=True)

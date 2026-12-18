@@ -16,7 +16,7 @@ sys.path.insert(0, HERE)
 
 import bpy  # noqa: E402
 import bmesh  # noqa: E402
-from courier import parts_head, parts_coat, parts_body, parts_gear, wings, rig, mods, render, anims, bake, export  # noqa: E402
+from courier import parts_head, parts_coat, parts_body, parts_gear, parts_props, wings, rig, mods, render, anims, bake, export  # noqa: E402
 from courier.palette import palette, SHAPE  # noqa: E402
 
 OUT_DIR = os.path.join(ROOT, "public", "assets", "characters")
@@ -41,7 +41,7 @@ def build_parts(variant):
     parts, head = parts_head.build_head(pal, shape, variant)
     coat, coat_lf = parts_coat.build_coat(pal, shape, variant)
     parts += coat
-    parts += parts_body.build_hands(pal)
+    parts += parts_body.build_hands(pal, variant)
     parts += parts_body.build_legs(pal, shape, variant)
     parts += parts_gear.build_scarf(pal)
     parts += parts_gear.build_pack(pal, coat_lf)
@@ -98,12 +98,13 @@ def main():
     wing = join(wing_parts, "Wings")
     for o in (body, wing):
         rig.bind(o, armature)
+    phone = parts_props.build_phone(armature)
     log("rigged", round(time.time() - t0, 1), "s")
     if not a.no_bake:
-        bake.bake_atlas(body, a.variant, hide=[wing])
+        bake.bake_atlas(body, a.variant, hide=[wing, phone])
         log("baked", round(time.time() - t0, 1), "s")
     clips = anims.build_all(armature, a.variant)
-    export.export(armature, body, wing, a.variant, clips, OUT_DIR)
+    export.export(armature, body, wing, phone, a.variant, clips, OUT_DIR)
     log("exported", round(time.time() - t0, 1), "s")
     if not a.no_render:
         export.previews(armature, wing, a.variant, a.samples, PREVIEW, ROOT)

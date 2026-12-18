@@ -7,7 +7,7 @@ from .skeleton import joints
 from . import mods
 from .parts_head import tag
 
-COAT_BONES = "hips,spine,chest,neck*0.45,shoulder.L*0.55,shoulder.R*0.55,thigh.L*0.32,thigh.R*0.32"
+COAT_BONES = "hips,spine,chest,neck*0.45,shoulder.L*0.55,shoulder.R*0.55,thigh.L*0.44,thigh.R*0.44"
 
 
 def coat_loft(shape):
@@ -183,7 +183,7 @@ def build_sleeves(pal, shape, variant, cream, trim, side_mat, yoke):
         d2 = (wr - el).normalized()
 
         pts = [sh0.lerp(sh1, 0.55), sh1, ua.lerp(el, 0.5), el, el.lerp(wr, 0.52), wr - d2 * 0.006]
-        bell = 1.08 if variant == "male" else 1.02
+        bell = 1.02 if variant == "male" else 1.02
         rad = [
             (r * 1.06, r * 1.06),
             (r * 1.04, r * 1.02),
@@ -204,8 +204,8 @@ def build_sleeves(pal, shape, variant, cream, trim, side_mat, yoke):
 
         # Plush rolled/turned-back cuff band with subtle top trim welt
         cuff_mat = side_mat if is_fem else trim
-        cw = 0.052 if variant == "male" else 0.046
-        cr = r * (1.16 if variant == "male" else 1.13)
+        cw = 0.048 if variant == "male" else 0.046
+        cr = r * (1.10 if variant == "male" else 1.13)
         cpts = [
             wr - d2 * (cw + 0.004),
             wr - d2 * (cw * 0.75),

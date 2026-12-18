@@ -7,9 +7,10 @@ from .skeleton import joints
 from .parts_head import tag
 
 
-def build_hands(pal):
+def build_hands(pal, variant="female"):
     J = joints()
     skin = flat("skin", pal["skin"], rough=0.80, spec=0.2)
+    sc = 1.24 if variant == "male" else 1.0
     out = []
     for s, side in ((1, "L"), (-1, "R")):
         wr, tip = J[f"hand.{side}"]
@@ -21,12 +22,12 @@ def build_hands(pal):
 
         # Sculpted glove palm pad
         p_pts = [
-            wr - d * 0.024,
-            wr + d * 0.010,
-            wr + d * 0.032 + inward * 0.002,
-            wr + d * 0.050 + inward * 0.005,
+            wr - d * (0.024 * sc),
+            wr + d * (0.010 * sc),
+            wr + d * (0.032 * sc) + inward * (0.002 * sc),
+            wr + d * (0.050 * sc) + inward * (0.005 * sc),
         ]
-        p_rad = [(0.023, 0.020), (0.029, 0.020), (0.031, 0.019), (0.026, 0.015)]
+        p_rad = [(0.023 * sc, 0.020 * sc), (0.029 * sc, 0.020 * sc), (0.031 * sc, 0.019 * sc), (0.026 * sc, 0.015 * sc)]
         palm = path_loft(p_pts, p_rad, rings=5, seg=10, front=inward).build(f"hand_{side}", [skin], cap1=True)
         out.append(tag(palm, f"hand.{side},forearm.{side}*0.25"))
 
@@ -38,28 +39,28 @@ def build_hands(pal):
             ("pnk", -0.019, 0.032, 0.0075),
         )
         for fname, f_off, flen, fr in f_specs:
-            fb = wr + d * 0.044 + fwd * f_off + inward * 0.005
+            fb = wr + d * (0.044 * sc) + fwd * (f_off * sc) + inward * (0.005 * sc)
             fpts = [
-                fb - d * 0.005,
-                fb + d * (flen * 0.48) + inward * 0.006,
-                fb + d * flen + inward * 0.016,
+                fb - d * (0.005 * sc),
+                fb + d * (flen * 0.48 * sc) + inward * (0.006 * sc),
+                fb + d * (flen * sc) + inward * (0.016 * sc),
             ]
-            frad = [(fr * 1.05, fr), (fr * 0.96, fr * 0.92), (fr * 0.72, fr * 0.70)]
+            frad = [(fr * 1.05 * sc, fr * sc), (fr * 0.96 * sc, fr * 0.92 * sc), (fr * 0.72 * sc, fr * 0.70 * sc)]
             fo = path_loft(fpts, frad, rings=4, seg=7, front=inward).build(f"finger_{fname}_{side}", [skin], cap1=True)
             fo["nosub"] = True
             out.append(tag(fo, f"hand.{side}"))
 
         # Distinct sculpted opposable thumb on front-inner edge of the glove
-        b = wr + d * 0.016 + fwd * 0.023 + inward * 0.009
+        b = wr + d * (0.016 * sc) + fwd * (0.023 * sc) + inward * (0.009 * sc)
         tp = [
             b,
-            b + d * 0.022 + fwd * 0.012 + inward * 0.006,
-            b + d * 0.043 + fwd * 0.008 + inward * 0.013,
+            b + d * (0.022 * sc) + fwd * (0.012 * sc) + inward * (0.006 * sc),
+            b + d * (0.043 * sc) + fwd * (0.008 * sc) + inward * (0.013 * sc),
         ]
-        th = path_loft(tp, [(0.012, 0.011), (0.011, 0.010), (0.008, 0.008)], rings=4, seg=7, front=inward)
+        th = path_loft(tp, [(0.012 * sc, 0.011 * sc), (0.011 * sc, 0.010 * sc), (0.008 * sc, 0.008 * sc)], rings=4, seg=7, front=inward)
         to = th.build(f"thumb_{side}", [skin], cap1=True)
         to["nosub"] = True
-        out.append(tag(to, f"hand.{side}"))
+        out.append(tag(to, "thumb.R,hand.R*0.15" if side == "R" else f"hand.{side}"))
     return out
 
 
@@ -75,7 +76,7 @@ def build_legs(pal, shape, variant):
     # Slimmer internal pelvis so it never pokes through coat waist in any pose
     pel = [
         dict(c=Vector((0, 0.01, z)), rx=rx, ry=ry, n=2.3)
-        for z, rx, ry in ((0.66, 0.092, 0.076), (0.72, 0.118, 0.088), (0.78, 0.118, 0.088), (0.84, 0.114, 0.084))
+        for z, rx, ry in ((0.66, 0.086, 0.072), (0.72, 0.106, 0.082), (0.78, 0.106, 0.082), (0.84, 0.104, 0.078))
     ]
     o = Loft(pel, rings=4, seg=12).build("pelvis", [pants], cap0=0.02)
     o["nosub"] = True
@@ -93,9 +94,9 @@ def build_legs(pal, shape, variant):
             cuff_z = ank + Vector((0, -0.004, 0.155))
             pts = [top, hip, hip.lerp(knee, 0.5), knee, knee.lerp(ank, 0.42), cuff_z + Vector((0, 0, 0.04)), cuff_z]
             rad = [
-                (th * 1.04, th),
-                (th, th * 0.98),
-                (th * 0.96, th * 0.95),
+                (th * 0.78, th * 0.76),
+                (th * 0.88, th * 0.86),
+                (th * 0.95, th * 0.94),
                 (kn * 1.04, kn * 1.02),
                 (kn * 1.06, kn * 1.06),
                 (an * 1.28, an * 1.28),

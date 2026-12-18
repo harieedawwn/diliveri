@@ -32,7 +32,8 @@ def finish(objs, levels=1):
     for o in objs:
         if not o.get("nosub"):
             subsurf(o, o.get("sub", levels))
-        apply_all(o)
+        if o.modifiers or not o.get("nosub"):
+            apply_all(o)
 
 
 def tri_count(objs):

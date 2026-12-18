@@ -172,6 +172,19 @@
       "lean_extra_deg": 0.0,
       "head_pitch_deg": 0.0,
       "scarf_style": "idle"
+    },
+    "walk_phone": {
+      "source_file": "UAL1_Standard.glb",
+      "source_action": "Walk_Loop",
+      "src_range": null,
+      "out_frames": 72,
+      "cycles": 2,
+      "loop": true,
+      "ground_clamp": true,
+      "arm_out_deg": 10.0,
+      "lean_extra_deg": 1.0,
+      "head_pitch_deg": 0.0,
+      "scarf_style": "walk_phone"
     }
   }
 }

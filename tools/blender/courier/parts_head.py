@@ -44,13 +44,84 @@ class Head:
         return self.loft.at(t, theta, off), self.loft.at_normal(t, theta)
 
 
-def eye(name, p, n, mat):
-    """Friendly vertical rounded-oval eye disc sitting flush on the matte visor (zero glow)."""
-    keys = [p - n * 0.003, p + n * 0.0025, p + n * 0.004]
-    # front=(0,0,1) => ry is vertical height, rx is horizontal width
-    lf = path_loft(keys, [(0.019, 0.022), (0.018, 0.021), (0.008, 0.010)], rings=3, seg=12, front=(0, 0, 1))
-    o = lf.build(name, [mat], cap1=True)
+def _eye_verts(head, th0, z0, happy=False):
+    """Generate eye mesh vertices in either Basis (oval) or eyes_happy (plump filled smile dome) pose."""
+    N, SEG = 10, 8
+    dth = 0.165 if happy else 0.145
+
+    def zc_ry(u):
+        if not happy:
+            return z0, 0.022 * math.sqrt(max(0.08, 1.0 - u * u))
+        s = math.sqrt(max(0.0, 1.0 - u * u))
+        bot = z0 - 0.004 + 0.0070 * (1.0 - u * u)
+        h = 0.0165 * s
+        return bot + 0.5 * h, max(0.0020, 0.5 * h)
+
+    surf_off = 0.0012 if happy else 0.0005
+    verts = []
+    # Left cap center
+    c0_z, _ = zc_ry(-1.0)
+    c0, _ = head.surf(th0 - 0.99 * dth, c0_z, surf_off)
+    verts.append(c0)
+    for i in range(N + 1):
+        u = -0.94 + 1.88 * (i / N)
+        th = th0 + u * dth
+        zc, ry = zc_ry(u)
+        c, n = head.surf(th, zc, surf_off)
+        zp, _ = zc_ry(u - 0.02)
+        zn, _ = zc_ry(u + 0.02)
+        c_prev, _ = head.surf(th0 + (u - 0.02) * dth, zp, surf_off)
+        c_next, _ = head.surf(th0 + (u + 0.02) * dth, zn, surf_off)
+        t_u = (c_next - c_prev).normalized()
+        up_vec = n.cross(t_u).normalized()
+        if up_vec.z < 0.0:
+            up_vec = -up_vec
+        if happy:
+            rz_d = 0.0042 * math.sqrt(max(0.16, 1.0 - u * u))
+        else:
+            rz_d = 0.0040 * math.sqrt(max(0.12, 1.0 - u * u))
+        for k in range(SEG):
+            phi = k * TAU / SEG
+            verts.append(c + n * (rz_d * math.cos(phi)) + up_vec * (ry * math.sin(phi)))
+    # Right cap center
+    c1_z, _ = zc_ry(1.0)
+    c1, _ = head.surf(th0 + 0.99 * dth, c1_z, surf_off)
+    verts.append(c1)
+    return verts
+
+
+def eye(name, head, th0, z0, mat):
+    """Friendly vertical rounded-oval eye disc with an `eyes_happy` upward-arc morph target."""
+    from .loft import mesh_obj
+    N, SEG = 10, 8
+    basis_verts = _eye_verts(head, th0, z0, happy=False)
+    happy_verts = _eye_verts(head, th0, z0, happy=True)
+
+    faces = []
+    # Left cap fan (vertex 0 -> ring 0 at indices 1..SEG)
+    for k in range(SEG):
+        faces.append([0, 1 + (k + 1) % SEG, 1 + k])
+    # Side quads between consecutive slices
+    for i in range(N):
+        r0 = 1 + i * SEG
+        r1 = 1 + (i + 1) * SEG
+        for k in range(SEG):
+            kn = (k + 1) % SEG
+            faces.append([r0 + k, r0 + kn, r1 + kn, r1 + k])
+    # Right cap fan
+    last_ring = 1 + N * SEG
+    c1_idx = len(basis_verts) - 1
+    for k in range(SEG):
+        faces.append([c1_idx, last_ring + k, last_ring + (k + 1) % SEG])
+
+    o = mesh_obj(name, basis_verts, faces, mats=[mat], smooth=True)
     o["nosub"] = True
+    o.shape_key_add(name="Basis", from_mix=False)
+    sk = o.shape_key_add(name="eyes_happy", from_mix=False)
+    for idx, co in enumerate(happy_verts):
+        sk.data[idx].co = co
+    sk.value = 0.0
+    o.active_shape_key_index = 0
     return o
 
 
@@ -67,11 +138,10 @@ def build_head(pal, shape, variant):
     o["nosub"] = True
     out.append(tag(o, "neck"))
 
-    # Non-emissive warm cream eyes (zero bloom, crisp friendly contrast on matte charcoal visor)
+    # Non-emissive warm cream eyes (seated slightly lower closer to the mask edge)
     em = eye_mat(pal["eye"], "EyeMat")
     for s in (-1, 1):
-        p, n = head.surf(0.35 * s, 1.275, 0.001)
-        out.append(tag(eye(f"eye_{s}", p, n, em), "head"))
+        out.append(tag(eye(f"eye_{s}", head, 0.35 * s, 1.266, em), "head"))
 
     out += parts_face.build_mask(pal, head)
     out += build_cap(pal, head)
