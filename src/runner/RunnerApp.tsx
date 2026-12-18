@@ -15,7 +15,9 @@ import { EndRun } from './ui/EndRun';
 import { Hud } from './ui/Hud';
 import { MO } from './ui/motion';
 import { DeliveredToast, PauseScreen } from './ui/Overlays';
-import { preloadKit } from './ui/KitIcon';
+import { startBoot } from './boot/startBoot';
+import { useBoot } from './boot/bootStore';
+import { Loading } from './boot/Loading';
 import { menuModeFor, panelMoving } from './ui/menuSync';
 import { Presence } from './ui/Presence';
 import { useMenu } from './scene/menu/menuState';
@@ -44,6 +46,7 @@ export default function RunnerApp() {
   const boxRef = useRef<HTMLDivElement>(null);
   const screen = useRunStore((s) => s.screen);
   const paused = useRunStore((s) => s.paused);
+  const booted = useBoot((s) => s.ready);
 
   useEffect(() => { // UI drives the 3D menu scene (scene/menu/menuState.ts)
     const m = menuModeFor(screen);
@@ -53,7 +56,7 @@ export default function RunnerApp() {
   const toMain = useCallback(() => { useRunStore.getState().patch({ paused: false }); game.toMain(); }, [game]);
 
   useEffect(() => {
-    preloadKit();
+    startBoot(useRunStore.getState().courier);
     const on = soundSaved();
     sound.setMuted(!on);
     useRunStore.getState().patch({ soundOn: on });
@@ -91,8 +94,9 @@ export default function RunnerApp() {
       <Canvas dpr={[1, BUDGET.dprCap]} camera={{ fov: CAMERA.fov, near: 0.1, far: CAMERA.far }} gl={{ antialias: false, powerPreference: 'high-performance' }}>
         <RunnerScene sim={sim} game={game} debug={debug} onWorld={onWorld} />
       </Canvas>
-      <Presence show={TABS.has(screen)} exitMs={MO.exit}>{(st) => <Shell game={game} tab={(TABS.has(screen) ? screen : 'main') as Tab} state={st} />}</Presence>
+      <Presence show={TABS.has(screen) && booted} exitMs={MO.exit}>{(st) => <Shell game={game} tab={(TABS.has(screen) ? screen : 'main') as Tab} state={st} />}</Presence>
       <Presence show={screen === 'run'} exitMs={MO.hudOut}>{(st) => <Hud game={game} debug={debug} state={st} />}</Presence>
+      <Presence show={!booted} exitMs={340}>{(st) => <Loading state={st} />}</Presence>
       {screen === 'run' && <DeliveredToast />}
       <EndRun game={game} />
       {screen === 'run' && paused && <PauseScreen game={game} onToMain={toMain} />}

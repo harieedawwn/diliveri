@@ -9,6 +9,7 @@ export const VI = {
   hud: { currencySuffix: 'đ' },
 
   runner: {
+    loading: 'Đang tải',
     // Main screen
     cash: 'Tiền',
     start: 'Bắt đầu',
@@ -19,7 +20,6 @@ export const VI = {
     lastRunLine: (amount: number, n: number) => `Chuyến trước · ${n} đơn · +${Math.round(amount).toLocaleString('vi-VN')}đ`,
     receipt: { title: 'Chuyến trước', delivered: 'Đơn đã giao', orders: 'Tiền đơn', coins: 'Xu tip', chain: 'Chuỗi cao nhất', total: 'Tổng cộng', none: 'Chưa có chuyến nào.', close: 'Đóng' },
     ticket: { standard: 'Đơn thường', hard: 'Đơn khó' },
-    dropSide: { left: 'Giao bên trái', right: 'Giao bên phải' } as const,
     blocksN: (n: number) => `${n} khối`,
     base: 'Cước',
     tip: 'Tiền boa',
@@ -35,7 +35,6 @@ export const VI = {
     blocks: 'Còn',
     blockUnit: 'khối',
     uturn: 'Quay đầu',
-    uturnHint: 'Quay đầu đi',
     pause: 'Tạm dừng',
     chainLabel: 'Chuỗi',
     pickup: { shield: 'Khiên', flash: 'Flash', slowmo: 'Slowmo' },
@@ -66,8 +65,7 @@ export const VI = {
     // Navigation (v2 §6)
     nav: {
       left: 'Rẽ trái', right: 'Rẽ phải', straight: 'Đi thẳng', uturn: 'Quay đầu',
-      then: { left: 'rồi rẽ trái', right: 'rồi rẽ phải', uturn: 'rồi quay đầu' },
-      meters: (m: number) => `${m} m`,
+      meters: (m: number) => `${m} m`, far: '…',
       map: 'Bản đồ', mapHold: 'Giữ để xem rộng',
     },
     settings: { title: 'Cài đặt', sound: 'Âm thanh', on: 'Bật', off: 'Tắt', minimap: 'Bản đồ', mapTop: 'Góc trên', mapBottom: 'Góc dưới' },

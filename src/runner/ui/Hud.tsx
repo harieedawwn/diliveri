@@ -52,8 +52,6 @@ export function Hud({ game, debug, state }: { game: Game; debug: boolean; state:
           ))}
         </div>
       )}
-      {h.dropHint && <div className="ui-hint" style={{ top: '30%' }} data-testid="drop-hint"><span className="ui-pill">{T.dropSide[h.dropHint]}</span></div>}
-      {h.uturnHint && <div className="ui-hint"><span className="ui-pill ui-pulse"><KitIcon name="turn_uturn" size={26} />{T.uturnHint}</span></div>}
       {debug && <div className="ui-debug" style={{ color: h.calls > BUDGET.maxDrawCalls ? 'var(--color-tomato)' : undefined }}>{h.fps.toFixed(0)} fps · {h.calls} dc · {(h.tris / 1000).toFixed(0)}k tri</div>}
     </div>
   );

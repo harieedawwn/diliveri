@@ -11,7 +11,7 @@ test('HUD shows turn card + minimap; hold with one finger while another swipes: 
   await startRun(page);
   await ev(page, () => { (window as any).__runner.sim.obstacles = false; });
   await page.waitForSelector('[data-testid=turn-card]'); await page.waitForSelector('[data-testid=minimap]');
-  expect(await page.getByTestId('turn-title').textContent()).toMatch(/Rẽ trái|Rẽ phải|Đi thẳng|Quay đầu/);
+  expect(await page.getByTestId('turn-card').getAttribute('aria-label')).toMatch(/Rẽ trái|Rẽ phải|Đi thẳng|Quay đầu/);
   const box = (await page.getByTestId('minimap').boundingBox())!;
   expect(Math.round(box.width)).toBeLessThanOrEqual(112);
   const mx = box.x + box.width / 2, my = box.y + box.height / 2;

@@ -12,6 +12,7 @@ import type { RunSim } from '../state/RunSim';
 import type { Game } from '../systems/Game';
 import { EMPTY_HUD, useRunStore } from '../state/store';
 import { useArt } from '../art/preload';
+import { rigReady } from '../boot/startBoot';
 import { CameraRig } from './CameraRig';
 import { dropHint } from '../systems/events';
 import { PlayerView } from './PlayerView';
@@ -117,7 +118,7 @@ export function RunnerScene({ sim, game, debug, onWorld }: { sim: RunSim; game: 
       <hemisphereLight args={[LOOK.hemiSky, LOOK.hemiGround, LOOK.hemiIntensity]} />
       <directionalLight position={LOOK.sunPos as [number, number, number]} color={LOOK.sunColor} intensity={LOOK.sunIntensity} />
       <Suspense fallback={null}>
-        {GENDERS.map((g) => (g === courier || both) && <CourierRigHost key={g} gender={g} parcelCount={mode === 'off' && g === courier ? 1 : 0} rigRef={rigRefs[g]} />)}
+        {GENDERS.map((g) => (g === courier || both) && <CourierRigHost key={g} gender={g} parcelCount={mode === 'off' && g === courier ? 1 : 0} rigRef={rigRefs[g]} onRigReady={g === courier ? rigReady : undefined} />)}
       </Suspense>
     </>
   );

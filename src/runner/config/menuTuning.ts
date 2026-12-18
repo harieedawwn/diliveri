@@ -28,16 +28,14 @@ export const MENU_CAM = {
 };
 
 export const MENU_PICKER = {
-  ease: 0.6, // camera ease into / out of the picker
-  height: 1.2, // camera height
+  ease: 0.9, // camera ease into the picker and between couriers (v5: ~0.9 s)
+  markGap: 1.3, // m between the two couriers' marks (they never move)
+  quarterDeg: 25, // camera yaw off front, 20-30° (v5 3/4 angle)
+  height: 1.1, // camera height: slightly below eye level
   screenShare: 0.44, // front courier height share of the screen (closer than the street, not an extreme close-up)
   lookHeight: 0.62, // look target height (below the chest keeps the courier in the upper half, above the panel)
-  backStep: 1.4, // the other courier: this far behind the front one
-  aside: 1.25, // ...and this far to the side (at most)
-  asideOfHalfWidth: 0.6, // ...but within this share of the half screen width at its depth
   courierHeight: 1.5,
   dim: 0.55, // brightness of the courier standing back
-  swap: 0.75, // swap walk (<= 0.8 s)
   happyEyes: 1, // Navy eyes_happy weight when in front
 };
 

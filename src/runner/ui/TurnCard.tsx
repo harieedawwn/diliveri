@@ -6,6 +6,7 @@ import { navFor } from '../nav/feed';
 import type { NavAction } from '../nav/route';
 import type { Game } from '../systems/Game';
 import { KitIcon } from './KitIcon';
+import { distLabel } from './turnLabel';
 
 const T = VI.runner.nav;
 const ICON = { straight: 'turn_straight', left: 'turn_left', right: 'turn_right', uturn: 'turn_uturn' } as const satisfies Record<NavAction, string>;
@@ -25,15 +26,10 @@ export function TurnCard({ game }: { game: Game }) {
     return () => cancelAnimationFrame(raf);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [game]);
-  const title = T[v.action];
   return (
-    <div className="ui-turn" data-testid="turn-card" data-action={v.action} aria-live="off">
+    <div className="ui-turn" data-testid="turn-card" data-action={v.action} role="img" aria-label={T[v.action]} aria-live="off">
       <KitIcon name={ICON[v.action]} size={44} className="ui-turn-ic" key={v.action} />
-      <span className="ui-turn-text">
-        <b data-testid="turn-title">{title}</b>
-        {v.action !== 'straight' && <i className="ui-num" data-testid="turn-dist">{T.meters(v.m)}</i>}
-        {v.chained && <small data-testid="turn-then">{T.then[v.chained as 'left' | 'right' | 'uturn']}</small>}
-      </span>
+      {v.action !== 'straight' && <i className="ui-num ui-turn-dist" data-testid="turn-dist">{distLabel(v.m)}</i>}
     </div>
   );
 }

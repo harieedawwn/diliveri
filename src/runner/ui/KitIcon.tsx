@@ -15,8 +15,12 @@ export function KitIcon({ name, size = 28, alt = '', className, style }: { name:
   );
 }
 
-/** Boot: warm the browser cache for every kit image at the device's density, so no icon pops in on first show. */
-export function preloadKit(): void {
-  const two = (window.devicePixelRatio || 1) > 1.25;
-  for (const n of Object.keys(KIT) as KitName[]) { const im = new Image(); im.decoding = 'async'; im.src = url(n, two); }
+/** Boot: warm and decode every kit image at the device's density so no icon pops in on first show. Resolves when all are done. */
+export function preloadKit(onProgress?: (f: number) => void): Promise<void> {
+  const two = (window.devicePixelRatio || 1) > 1.25, names = Object.keys(KIT) as KitName[];
+  let n = 0;
+  return Promise.all(names.map((k) => {
+    const im = new Image(); im.decoding = 'async'; im.src = url(k, two);
+    return im.decode().catch(() => undefined).then(() => onProgress?.(++n / names.length));
+  })).then(() => undefined);
 }
