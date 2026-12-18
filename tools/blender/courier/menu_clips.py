@@ -145,30 +145,66 @@ def _ground_clamp_action(arm, act, frames):
         hips_pb.keyframe_insert("location", frame=f)
 
 
-def layer_walk_phone(arm, meta):
-    """Layer right-hand phone hold, thumb tap, look-down head, and soft left arm onto walk_phone."""
+def _aim_y_with_z(dir_y, z_hint):
+    """Build 3x3 world matrix with +Y along dir_y and +Z aligned near z_hint (zero twist)."""
+    y = dir_y.normalized()
+    z = z_hint - y * z_hint.dot(y)
+    z = z.normalized() if z.length > 1e-5 else Vector((0.0, -1.0, 0.0))
+    x = y.cross(z).normalized()
+    z = x.cross(y).normalized()
+    return Matrix((x, y, z)).transposed()
+
+
+def _pose_walk_phone_left_arm(arm, rest_rots, t, side_deg=14.5, swing_deg=12.0, elb_base=11.0, elb_sw=4.0):
+    """Relaxed straight-hanging left arm, close outside the coat, gentle +/-12 deg walk swing, zero wrist twist."""
+    # Walk_Loop has 2 cycles in 72 frames; -cos peaks -1 at f=0 (left leg forward -> left arm swings back)
+    sw = -math.cos(math.tau * 2.0 * t)
+    pitch = math.radians(swing_deg * sw)
+    abduct = math.radians(side_deg)
+
+    # Keep left shoulder riding smoothly with the chest (prevents strap pinch / awkward flare)
+    r_chest_delta = _pose_world_rot(arm, "chest") @ rest_rots["chest"].inverted()
+    _set_bone_world_rot(arm, "shoulder_L", r_chest_delta @ rest_rots["shoulder_L"], rest_rots)
+    bpy.context.view_layer.update()
+
+    # Upper arm: straight down (-Z), angled outward (+X) by side_deg, swinging fwd/back (-Y/+Y) by pitch
+    u_dir = (Matrix.Rotation(-pitch, 3, "X") @ Matrix.Rotation(-abduct, 3, "Y") @ Vector((0.0, 0.0, -1.0))).normalized()
+    fwd_u = (Matrix.Rotation(-pitch, 3, "X") @ Vector((0.0, -1.0, 0.0))).normalized()
+    _set_bone_world_rot(arm, "upper_arm_L", _aim_y_with_z(u_dir, fwd_u), rest_rots)
+    bpy.context.view_layer.update()
+
+    # Forearm: gentle 11..15 deg forward elbow bend, aligned to the same plane (no sideways flare, no twist)
+    elb = math.radians(elb_base + elb_sw * 0.5 * (sw + 1.0))
+    f_dir = (Matrix.Rotation(-pitch - elb, 3, "X") @ Matrix.Rotation(-abduct, 3, "Y") @ Vector((0.0, 0.0, -1.0))).normalized()
+    fwd_f = (Matrix.Rotation(-pitch - elb, 3, "X") @ Vector((0.0, -1.0, 0.0))).normalized()
+    r_f = _aim_y_with_z(f_dir, fwd_f)
+    _set_bone_world_rot(arm, "forearm_L", r_f, rest_rots)
+    bpy.context.view_layer.update()
+
+    # Hand follows forearm directly (zero wrist twist; fingers already sculpted loosely curled inward)
+    _set_bone_world_rot(arm, "hand_L", r_f, rest_rots)
+    bpy.context.view_layer.update()
+
+
+def layer_walk_phone(arm, meta, variant="female"):
+    """Layer right-hand phone hold, thumb tap, look-down head, and relaxed left arm onto walk_phone."""
     act = bpy.data.actions["walk_phone"]
     frames = int(meta["walk_phone"]["frames"])
     sc = bpy.context.scene
     retarget._bind_action(arm, act)
+    side_deg = 14.5 if variant == "female" else 16.0
 
     rest_rots = {pb.name: _rest_world_rot(arm, pb.name) for pb in arm.pose.bones}
     hand_r_rest_basis = _hand_r_phone_basis(arm)
     r_hand_r_rest = rest_rots["hand_R"]
 
-    # Pre-read left-arm and head/neck retargeted world rotations across frames so we can soften/layer cleanly
+    # Pre-read chest height across frames so phone target stays locked to the torso bob
     samples = []
     for f in range(frames + 1):
         sc.frame_set(f)
         bpy.context.view_layer.update()
         samples.append({
-            "upper_arm_L": _pose_world_rot(arm, "upper_arm_L"),
-            "forearm_L": _pose_world_rot(arm, "forearm_L"),
-            "hand_L": _pose_world_rot(arm, "hand_L"),
             "chest_z": (arm.matrix_world @ arm.pose.bones["chest"].head).z,
-            "head_pos": (arm.matrix_world @ arm.pose.bones["head"].head),
-            "neck_rot": _pose_world_rot(arm, "neck"),
-            "head_rot": _pose_world_rot(arm, "head"),
         })
 
     for f in range(frames + 1):
@@ -177,17 +213,8 @@ def layer_walk_phone(arm, meta):
         bpy.context.view_layer.update()
         s = samples[f]
 
-        # 1. Soften left arm swing (~55% of walk swing + comfortable clearance outside coat)
-        q_u_l = (s["upper_arm_L"] @ rest_rots["upper_arm_L"].inverted()).to_quaternion()
-        q_u_l_soft = Quaternion((1, 0, 0, 0)).slerp(q_u_l, 0.55)
-        r_out_l = Matrix.Rotation(math.radians(-6.0), 3, "Y")
-        _set_bone_world_rot(arm, "upper_arm_L", r_out_l @ q_u_l_soft.to_matrix() @ rest_rots["upper_arm_L"], rest_rots)
-        bpy.context.view_layer.update()
-
-        q_f_l = (s["forearm_L"] @ rest_rots["forearm_L"].inverted()).to_quaternion()
-        q_f_l_soft = Quaternion((1, 0, 0, 0)).slerp(q_f_l, 0.65)
-        _set_bone_world_rot(arm, "forearm_L", q_f_l_soft.to_matrix() @ rest_rots["forearm_L"], rest_rots)
-        bpy.context.view_layer.update()
+        # 1. Relaxed straight-hanging left arm close outside coat (14.5/16 deg out for zero hem clip, 11..15 deg elbow, +/-12 deg swing)
+        _pose_walk_phone_left_arm(arm, rest_rots, t, side_deg=side_deg)
 
         # 2. Thumb tap pulse twice per 2.4 s loop (t = 0.24 and t = 0.68)
         tap1 = math.exp(-((t - 0.24) / 0.042) ** 2)
@@ -236,7 +263,7 @@ def layer_walk_phone(arm, meta):
             tb.rotation_euler = Euler((math.radians(-14.0 * tap), 0.0, math.radians(-10.0 * tap)), "XYZ")
 
         for bn in ("shoulder_R", "upper_arm_R", "forearm_R", "hand_R", "thumb_R",
-                   "upper_arm_L", "forearm_L", "neck", "head"):
+                   "shoulder_L", "upper_arm_L", "forearm_L", "hand_L", "neck", "head"):
             pb = arm.pose.bones.get(bn)
             if pb:
                 retarget._key_rot(pb, f)
@@ -451,7 +478,7 @@ def build_pose_navy(arm):
 
 def build_menu_clips(arm, variant, meta):
     """Apply walk_phone layering and build variant-specific menu pose clip."""
-    layer_walk_phone(arm, meta)
+    layer_walk_phone(arm, meta, variant=variant)
     if variant == "male":
         meta["pose_evan"] = build_pose_evan(arm)
         print(f"[menu] pose_evan: {meta['pose_evan']}", flush=True)

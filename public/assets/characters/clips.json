@@ -162,14 +162,14 @@
   "note": "In-place loops, 30 fps. stride_m = metres travelled per full cycle (two steps); speed_mps = stride_m / duration. turn_lean leans to the character's left; mirror for right turns.",
   "variants": {
     "female": {
-      "bytes": 2176544,
+      "bytes": 2174292,
       "file": "courier_female.glb",
       "phone_tris": 260,
       "tris": 39218,
       "wing_tris": 4800
     },
     "male": {
-      "bytes": 2050756,
+      "bytes": 2048520,
       "file": "courier_male.glb",
       "phone_tris": 260,
       "tris": 34516,
