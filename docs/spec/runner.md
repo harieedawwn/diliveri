@@ -181,3 +181,38 @@ Delivery during a run: small `Đã giao` stamp + `+X đ` toast near the top (~1.
 
 ## Motion rules (owner: "làm chậm thôi")
 UI transitions 300–600 ms, ease-out (enter) / ease-in (exit), staggered 60–90 ms; count-ups 700–1200 ms; no snaps, no instant screen swaps, no bounce over 6 %. Reduced-motion: crossfades only.
+
+---
+# v4 changes (2026-12-18, owner playtest #3). These OVERRIDE earlier sections.
+
+## Rule: no hand-drawn 2D in code
+Claude never draws illustrations, icons, logos or ticket art with code (SVG paths, canvas, CSS shapes). All 2D art comes as image assets from the Gemini asset kit (`public/assets/ui/`, see `docs/spec/ui-kit.md`). Code only lays out, animates and styles (colours, spacing, type). Existing hand-made SVG icons (`ui/icons.tsx`) and the 2D courier cards are removed when the kit arrives.
+
+## Controls (bugs + tolerance)
+- Swipes and arrow keys must ALWAYS change lane / turn / jump / slide. Today they often do nothing (owner, phone and PC). Prove with Playwright using REAL input (CDP touch swipes + `keyboard.press`), not the sim hook.
+- Turn tolerance: a swipe toward an exit counts if it lands anywhere from the window start until **0.15 s after** the commit line (late grace), from any lane, also mid lane-change. Never require being centred in a lane.
+- U-turn: hidden cooldown 1.2 s after any U-turn or turn; a double-tap during cooldown is buffered once (fires when it ends) instead of being lost. If a U-turn cannot happen (arc, window, no charge), the pips/turn card show it.
+- U-turn keeps the world: rows, pickups and coins of the current and previous segments keep their state (taken stays taken, untouched stays). Only moving `moto`s are removed, and rows within 20 m ahead after the pivot are cleared. Segments the courier revisits restore their saved state instead of respawning.
+
+## Rules
+- **No continue.** A crash ends the run; the active order is lost. Remove `Tiếp tục đơn`, `Còn N lượt`, the pending order, continue penalties and their save fields (migration drops them).
+- Main screen primary button `BẮT ĐẦU`. Pressing it opens the order choice (2 tickets: Đơn thường / Đơn khó); choosing one starts the run. Chained orders inside a run continue as before.
+- Couriers: male = **Evan**, female = **Navy**.
+
+## World streaming (no pop-in)
+Nothing may appear suddenly inside the clear view. Pool and spawn ahead: the next junction, all its exits' full segments and their next junctions; spawn obstacle rows, coins and pickups for those segments when they enter the pool, not when the courier enters them. Fog end sits just inside the pool edge, and any piece entering the pool inside the fog-clear range fades in over 0.35 s. The drop-zone light pillar is visible from 2 blocks away.
+
+## Road look
+Remove the big solid white rectangles on the road near junctions (route arrow shaft / stop bars) — owner: ugly. Road markings: thinner, slightly worn off-white, dashed lane lines, crosswalks kept but softer. Route arrows become soft glowing chevrons painted on the target lane (not blocks).
+
+## UI direction v2 (replaces the Subway-like look of v3)
+Owner: current UI looks like old mobile slop; black-outlined font is ugly; do not chase Subway Surfers. New direction: modern, warm, clean.
+- Type: **Be Vietnam Pro** only (OFL, full Vietnamese): display 800/900 with tight tracking, body 500/600, tabular numerals. No text strokes/outlines, no hard drop shadows; depth from soft shadows and surfaces.
+- Palette: cream surfaces `#FFF6E8`, ink `#2B2118`, tangerine primary `#FF7A3D`, deep teal `#1F6F6B`, butter `#FFD36E`, tomato `#E8452C` (warnings only), dark scrim `#1B1410` @ 55 % for overlays on the 3D scene.
+- Shapes: 18–24 px radii, 1.5 px hairline borders in ink @ 12 %, soft layered shadows; primary button tangerine with a subtle top highlight, pressed = 2 px down.
+- Icons, logo, ticket art, upgrade art: from the Gemini kit only.
+- Motion rules from v3 stay (300–600 ms, eased, staggered).
+
+## Menu scenes (3D, not 2D)
+- **Main screen**: the courier walks slowly on the right lane looking at a phone (`walk_phone` clip + phone prop), turns at some corners (walking), while the camera cuts every 6–9 s between 3 framings: (a) behind-medium (like gameplay but lower), (b) front-medium waiting ahead as the courier walks in, (c) side tracking medium. No extreme close-ups (AI-made 3D shows flaws up close): keep the courier ≥ 1/3 of screen height max. Cuts are hard cuts with a 0.25 s fade; no cuts while a menu panel animates.
+- **Character select**: same street, camera lowered (~1.2 m) and closer; both 3D couriers stand on the road; the selected one stands centre-front in its pose clip, the other steps back/aside slightly dimmed; switching swaps them with a short walk/turn and camera ease. Evan: `pose_evan` (one hand in pocket, relaxed, waves). Navy: `pose_navy` (arms crossed, chin slightly up, looks at the camera, happy arc eyes via `eyes_happy` morph). Names as plain text plates from the UI kit.
