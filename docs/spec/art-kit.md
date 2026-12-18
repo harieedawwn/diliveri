@@ -62,3 +62,19 @@ Add a `slide` action in `tools/blender/courier/anims.py` (+ pose data in `anim_p
 ## 7. Checks before delivering
 - Render `docs/preview/kit-*.png`: each family on a grey background at 3/4 view (one sheet per family), plus `kit-street-test.png`: a 75 m street assembled from the modules seen from the in-game camera (behind the courier, ~3 m high, 9:16), next to `kit-zoom-1c-ingame-street-view-9x16.jpg`.
 - No module over its tri cap; total for the test street ≤ 120k tris; no non-manifold holes visible from the street; no z-fighting at module seams; normals outward; nothing floating.
+
+---
+# Art kit v2 (2026-12-18)
+## A. Courier animations from CC0 libraries
+- Sources: Quaternius **Universal Animation Library 1 & 2** (itch.io, check the LICENSE file in the zip says CC0 and copy it to `art-src/anim/LICENSE-UAL.txt`), optionally KayKit animations (CC0). Never Mixamo, HY-Motion, SMPL, LAFAN1 or any non-CC0/CC-BY source.
+- Retarget onto our courier rig with a deterministic headless bpy script `tools/blender/anim/retarget.py` (bone map file `bonemap.json`, quaternion-delta retarget, Blender 5 slotted actions, max 4 weights, `export_force_sampling=True`). Do not use the Rokoko add-on.
+- Clips (keep these exact names, in-place, 30 fps): `run` (fast stylised sprint, arms pumping), `jog`, `idle`, `jump_start`, `air`, `land`, `slide` (feet-first, keep ours if UAL has none better), `turn_lean` (optional; code also leans), `carry_idle`, `toss` (overhand parcel throw, new), `stumble` (side graze, new), `fall` (crash, new), `cheer` (delivery done / results, new). Loop clips must loop without a pop. Write `stride_m` and `speed_mps` into `clips.json` for run/jog (measure foot contacts).
+- Both variants rebuilt; every other clip unchanged; GLB size stays < 2.5 MB each.
+- Check: a 4-view PNG sheet per clip at mid-cycle (`docs/preview/anim-v2-*.png`) and a short note on foot sliding.
+
+## B. Obstacles v2 (bolder, Subway-readable) — replace in `kit_obstacles.glb`
+- Bigger and bolder: each obstacle fills its lane width (2.6–2.8 m), thick silhouettes, hazard colour code: red/white stripes for barriers and gates, warm yellow for low, bright accents visible at 60 m. Same names and pivots as v1, same caps ×1.5.
+- `OBS_WIRES` / `OBS_WIRES_2L` are removed. New `OBS_GATE` / `OBS_GATE_2L`: red/white striped steel height-limit gate of a construction diversion (two posts + overhead bar, `2,0m` sign), bottom of bar at 1.2 m, top ≤ 2.4 m.
+- `OBS_TRUCK` length 5.7 m kept (code uses it). `OBS_MOTO` headlight disc stays emissive.
+- New `COIN_TIP`: gold coin 0.5 m diameter with an embossed parcel icon, ≤ 120 tris, pivot centre, in `kit_pickups.glb`.
+- Previews: `docs/preview/kit-obstacles-v2.png`, plus an in-game style frame with 3 obstacle rows.
