@@ -41,9 +41,9 @@ export const ROUTE = {
 export const DROP = {
   lift: 0.04, // m above the road surface
   offset: 3, // polygon offset factor/units (depth bias) against z-fighting
-  fadeNear: 40, fadeFar: 190, // m: fully visible inside fadeNear, gone beyond fadeFar (~2 blocks)
-  decalAlpha: 0.5, veilAlpha: 0.38, veilHeight: 1.8,
-  glowSize: 3.2, glowAlpha: 0.45,
+  fadeNear: 35, fadeFar: 150, // m: fully visible inside fadeNear, gone beyond fadeFar (own distance fade: additive + fog would add fog colour)
+  decalAlpha: 0.34, veilAlpha: 0.26, veilHeight: 1.8,
+  glowSize: 2.6, glowAlpha: 0.22,
 } as const;
 
 /** §7 Orders and money */

@@ -4,7 +4,7 @@ import { DROP, GRID, ORDERS } from '../config/tuning';
 import { applyLook } from '../art/shaders/lookPatch';
 
 const mat = (color: number, vertexColors = false): THREE.MeshBasicMaterial => {
-  const m = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, vertexColors,
+  const m = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, vertexColors, fog: false,
     side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -DROP.offset, polygonOffsetUnits: -DROP.offset });
   applyLook(m, false); // same world bend and fog as the street: the decal lies on the road at any distance
   return m;
