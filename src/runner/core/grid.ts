@@ -31,8 +31,15 @@ export const edgeEnds = (e: Edge): [Node, Node] => [{ i: e.i, j: e.j }, e.v === 
 export const edgeKey = (e: Edge): string => `${e.i},${e.j},${e.v}`;
 export const isAvenue = (e: Edge): boolean => (e.v === 0 ? mod(e.j, GRID.avenueEvery) === 0 : mod(e.i, GRID.avenueEvery) === 0);
 
+/** A node's side streets on one axis open or close together, so streets run on without a junction (spec v2 §4). */
+const sealed = (seed: number, n: Node, axis: 0 | 1): boolean =>
+  hash01(seed, 6 + axis, axis === 1 ? n.i : Math.floor(n.i / GRID.sealRun), axis === 1 ? Math.floor(n.j / GRID.sealRun) : n.j) < GRID.sealP;
+/** Edge closed because an end node has sealed the axis this edge lies on. */
+const sealedEdge = (seed: number, e: Edge): boolean => edgeEnds(e).some((n) => sealed(seed, n, e.v === 1 ? 1 : 0));
+/** Through edge of a sealed node: kept open, so the street really runs on. */
+const throughEdge = (seed: number, e: Edge): boolean => edgeEnds(e).some((n) => sealed(seed, n, e.v === 1 ? 0 : 1) && !sealed(seed, n, e.v));
 const baseOpen = (seed: number, e: Edge): boolean =>
-  isAvenue(e) || hash01(seed, 1, e.i, e.j, e.v) < GRID.baseOpenP;
+  isAvenue(e) || throughEdge(seed, e) || (hash01(seed, 1, e.i, e.j, e.v) < GRID.baseOpenP && !sealedEdge(seed, e));
 const baseCount = (seed: number, n: Node): number => HEADINGS.filter((h) => baseOpen(seed, edgeOf(n, h))).length;
 
 /** Signed offset to the nearest multiple of avenueEvery. */

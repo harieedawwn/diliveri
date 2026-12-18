@@ -14,9 +14,11 @@ export const GRID = {
   streetWidth: 14, // W, 3 lanes x 3 m + 2 x 2.5 m sidewalks
   pitch: 89, // P = L + W, node spacing
   laneWidth: 3, // lane centre spacing
-  avenueEvery: 4, // rows/columns with index % 4 == 0 are avenues
-  baseOpenP: 0.7, // chance a non-avenue edge is open
-  culDeSacP: 0.12, // chance an eligible edge becomes a cul-de-sac
+  avenueEvery: 3, // rows/columns with index % 4 == 0 are avenues
+  baseOpenP: 0.5, // chance a non-avenue edge is open
+  sealRun: 4, // nodes in a row that share one seal roll
+  sealP: 0.6, // chance a node closes its side streets on one axis (long junction-free streets)
+  culDeSacP: 0.1, // chance an eligible edge becomes a cul-de-sac
   culDeSacWallFromEnd: 8, // wall sits this far before the closed end
 } as const;
 
