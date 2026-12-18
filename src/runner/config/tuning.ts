@@ -177,9 +177,9 @@ export const CAMERA = {
   fovLambda: 4,
   shakeAmp: 0.18, // m, graze shake
   shakeSeconds: 0.25,
-  fogNear: 36, // camera sits ~6 m from the courier
-  fogFar: 98,
-  far: 150,
+  fogNear: 30, // camera sits ~6 m from the courier
+  fogFar: 80, // v4 streaming: just inside the pool edge (the nearest piece that can enter the pool is ~85 m from the camera)
+  far: 240, // the drop beacon is visible through the fog from two blocks away
 } as const;
 
 
@@ -215,6 +215,10 @@ export const LOOK = {
   fogColor: 0xf0c7a0, // sky horizon peach; fog colour == dome horizon
   fogHeight: 14, // m: above this height fog is thinned by fogHeightFade
   fogHeightFade: 0.55,
+  markMaxY: 0.1, // m: only ground-level paint is softened (not walls, awnings, obstacles)
+  markLumLo: 0.55, // luminance where near-white paint starts to count
+  markLumHi: 0.8,
+  markWear: 0.92, // how far it is pushed toward worn warm grey
   rimColor: 0xff9a4d, // sunset rim
   rimPower: 3,
   rimStrength: 0.22,
@@ -243,3 +247,6 @@ export const COINS = {
   drawBehind: 8,
   spin: 3, // rad/s
 } as const;
+
+/** P20 world streaming (spec v4): pieces entering the pool inside the fog fade in over this long. */
+export const STREAM = { fadeSeconds: 0.35 } as const;

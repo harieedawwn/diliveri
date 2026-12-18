@@ -3,8 +3,9 @@
 import { GRID } from '../config/tuning';
 import { back, Edge, edgeEnds, edgeKey, edgeOf, edgeState, exits, Heading, HEADINGS, left, Node, right, sameNode, step } from '../core/grid';
 import { bestExit, bestExitToEdge, distanceBlocks, distanceToEdgeBlocks, Move } from '../core/router';
-import { dropLaneOf, ObstacleKind, PickupKind, spawnSegment } from '../core/spawner';
+import { dropLaneOf, ObstacleKind, PickupKind, spawnSegment, turnWindow } from '../core/spawner';
 import { ExitSet, Lane, laneForMove, resolveAtCommit, Side } from '../core/turns';
+import { clearDropZone, clearForReentry, clearRouteLane, clearTurnWindow, SegStore } from './segStore';
 
 export const P = GRID.pitch;
 export const HALF_W = GRID.streetWidth / 2;
@@ -20,6 +21,10 @@ export interface Guide { move: Move | null; lane: Lane | null; plain: boolean }
 export interface Seg {
   from: Node; heading: Heading; far: Node; edge: Edge; key: string; dir: 1 | -1;
   rows: SimRow[]; pickups: SimPickup[]; coins: SimCoin[]; deadEnd: boolean; guide: Guide; blocks: number;
+  /** Streets leading out of `far`, spawned in advance (spec v4 streaming); the committed `next` is one of them. */
+  exits: Seg[];
+  /** Streets leading out of `from` on the other side (what a U-turn would meet), spawned in advance too. */
+  behind: Seg[];
 }
 
 const toExitSet = (e: ExitSet): ExitSet => ({ left: e.left, straight: e.straight, right: e.right });
@@ -34,7 +39,7 @@ export function guideAt(seed: number, node: Node, heading: Heading, dest: Node, 
 }
 
 export const blocksTo = (seed: number, node: Node, dest: Node, edge: Edge | null): number => (edge ? distanceToEdgeBlocks(seed, node, edge) : distanceBlocks(seed, node, dest));
-export interface SegOpts { seed: number; speed: number; dest: Node; edge?: Edge | null; visits: Map<string, number>; startZ?: number; noRows?: boolean; tier?: number; drop?: { key: string; dropS: number; side: 'L' | 'R' } | null; active?: readonly PickupKind[] }
+export interface SegOpts { seed: number; speed: number; dest: Node; edge?: Edge | null; visits: Map<string, number>; store?: SegStore; startZ?: number; noRows?: boolean; tier?: number; drop?: { key: string; dropS: number; side: 'L' | 'R' } | null; active?: readonly PickupKind[] }
 export function makeSeg(from: Node, heading: Heading, o: SegOpts): Seg {
   const far = step(from, heading);
   const edge = edgeOf(from, heading);
@@ -50,7 +55,15 @@ export function makeSeg(from: Node, heading: Heading, o: SegOpts): Seg {
   const rows: SimRow[] = [];
   const pickups: SimPickup[] = [];
   const coins: SimCoin[] = [];
-  if (!o.noRows) {
+  const seg: Seg = { from, heading, far, edge, key, dir, rows, pickups, coins, deadEnd, guide, blocks: blocksTo(o.seed, far, o.dest, o.edge ?? null), exits: [], behind: [] };
+  const known = !o.noRows && o.store?.derive(key, dir);
+  if (known) { // a street already met in this run: restore its state, never respawn it
+    seg.rows = known.rows; seg.pickups = known.pickups; seg.coins = known.coins;
+    clearTurnWindow(seg, GRID.segmentLength - turnWindow(o.speed) - (deadEnd ? GRID.culDeSacWallFromEnd : 0));
+    clearForReentry(seg, o.startZ ?? -1); // moving motos never survive a re-entry
+    clearRouteLane(seg, guide.lane);
+    clearDropZone(seg, o.drop && o.drop.key === key ? o.drop : null);
+  } else if (!o.noRows) {
     const res = spawnSegment({
       seed: o.seed, edge, direction: dir, visitCount, speed: o.speed, routeLane: guide.lane,
       orderIndex: o.tier ?? 0, startZ: o.startZ, deadEnd,
@@ -60,8 +73,9 @@ export function makeSeg(from: Node, heading: Heading, o: SegOpts): Seg {
     for (const c of res.coins) coins.push({ z: c.z, lane: c.lane, taken: false });
     for (const p of res.pickups) pickups.push({ ...p, taken: false });
     for (const r of res.rows) rows.push({ z: r.z, kind: r.kind, lanes: r.lanes, len: r.len, moving: !!r.moving });
+    o.store?.put(key, dir, seg);
   }
-  return { from, heading, far, edge, key, dir, rows, pickups, coins, deadEnd, guide, blocks: blocksTo(o.seed, far, o.dest, o.edge ?? null) };
+  return seg;
 }
 
 /** Exits at the junction ahead (none at a dead end: its wall comes first). */
@@ -86,4 +100,16 @@ export function findJunction(seed: number, around: Node, want: ExitSet): { node:
     }
   }
   return null;
+}
+
+/** Spawn every street leading out of the junction ahead (`exits`) and out of the junction behind (`behind`, what a U-turn meets),
+ *  so nothing appears when the courier commits or turns back (spec v4 streaming). */
+export function prespawn(s: Seg, seed: number, o: SegOpts): void {
+  s.exits = []; s.behind = [];
+  const out = (node: Node, heading: Heading, into: Seg[]): void => {
+    const e = exits(seed, node, heading);
+    for (const [open, h] of [[e.left, left(heading)], [e.straight, heading], [e.right, right(heading)]] as const) if (open) into.push(makeSeg(node, h, o));
+  };
+  if (!s.deadEnd) out(s.far, s.heading, s.exits);
+  out(s.from, back(s.heading), s.behind);
 }

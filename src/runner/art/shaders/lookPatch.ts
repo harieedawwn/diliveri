@@ -10,11 +10,19 @@ const PATCHED = new WeakSet<THREE.Material>();
 export const BEND_GLSL = `mvPosition.y -= ${LOOK.bend.toFixed(6)} * mvPosition.z * mvPosition.z;`;
 
 const rimColor = new THREE.Color(LOOK.rimColor);
+/** v4 road look: ground-level near-white paint (lane dashes, crosswalks, stop bars baked in kit_street.glb) becomes thinner-looking, worn off-white. */
+const SOFT_MARKS = `
+        if (vWorldY < ${LOOK.markMaxY.toFixed(3)}) {
+          float lum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+          float mk = smoothstep(${LOOK.markLumLo.toFixed(2)}, ${LOOK.markLumHi.toFixed(2)}, lum);
+          diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.6, 0.55, 0.46), mk * ${LOOK.markWear.toFixed(2)});
+        }`;
 
 export function applyLook(mat: THREE.Material, rim = true): void {
   if (PATCHED.has(mat)) return;
   PATCHED.add(mat);
   const prev = mat.onBeforeCompile;
+  const marks = mat.name === 'MI_Kit'; // the street kit's baked road paint: worn down in the shader (P20)
   mat.onBeforeCompile = (shader, renderer) => {
     prev?.call(mat, shader, renderer);
     shader.uniforms.uRim = { value: rimColor };
@@ -26,6 +34,8 @@ export function applyLook(mat: THREE.Material, rim = true): void {
         vWorldY = (modelMatrix * vec4(transformed, 1.0)).y;`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying float vWorldY;\nuniform vec3 uRim;')
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        ${marks ? SOFT_MARKS : ''}`)
       .replace('#include <fog_fragment>', `
         ${rim ? `{
           vec3 vd = normalize(vViewPosition);
@@ -40,7 +50,7 @@ export function applyLook(mat: THREE.Material, rim = true): void {
           gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, fogT);
         #endif`);
   };
-  mat.customProgramCacheKey = () => `${KEY}${rim ? 'r' : ''}`;
+  mat.customProgramCacheKey = () => `${KEY}${rim ? 'r' : ''}${marks ? 'm' : ''}`;
   mat.needsUpdate = true;
 }
 

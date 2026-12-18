@@ -28,7 +28,7 @@ export interface BotResult {
 /** Spawner constraints (spec §8) for one freshly entered segment. */
 export function segViolations(seg: Seg, speed: number, startZ: number, routeLane: number | null, dropZ: number | null, dropLane: number | null = null): string[] {
   const out: string[] = [];
-  const rows = seg.rows as unknown as Row[];
+  const rows = (seg.rows as unknown as Row[]).filter((r) => r.lanes.length > 0).sort((a, b) => a.z - b.z); // rows emptied by a U-turn / re-entry no longer exist
   const zMax = GRID.segmentLength - SPAWN.emptyBeforeCommit - (seg.deadEnd ? GRID.culDeSacWallFromEnd : 0);
   rows.forEach((r, k) => {
     const where = `${seg.key}@${r.z.toFixed(1)}:${r.kind}`;
@@ -60,7 +60,7 @@ const payoutSpec = (kind: 'standard' | 'hard', tip: number, intact: boolean, cha
   return Math.floor((base + tip + (intact ? 40 : 0)) * mult + 0.5);
 };
 
-export interface BotOpts { orders?: number; maxSeconds?: number; kind?: 'standard' | 'hard'; chaosEvery?: number }
+export interface BotOpts { orders?: number; maxSeconds?: number; kind?: 'standard' | 'hard'; chaosEvery?: number; uturnEvery?: number; onFrame?: (sim: RunSim, game: Game) => void; timeBound?: boolean }
 /** chaosEvery: force a crash every N seconds of run time to exercise crash -> new run. */
 export function runBot(seed: number, o: BotOpts = {}): BotResult {
   const targetOrders = o.orders ?? 3, maxSeconds = o.maxSeconds ?? 1200, kind = o.kind ?? 'standard';
@@ -97,7 +97,7 @@ export function runBot(seed: number, o: BotOpts = {}): BotResult {
   let lastSeg: Seg | null = null;
   const dt = 1 / 60;
   const maxFrames = maxSeconds * 60;
-  let lastCharges = sim.charges, nextChaos = o.chaosEvery ?? Infinity;
+  let lastCharges = sim.charges, nextChaos = o.chaosEvery ?? Infinity, nextU = o.uturnEvery ?? Infinity;
   while (res.delivered < targetOrders && res.frames < maxFrames) {
     if (game.screen === 'crash') { // end of run -> main -> a fresh order
       game.toMain(); res.cancelled++; start();
@@ -111,8 +111,10 @@ export function runBot(seed: number, o: BotOpts = {}): BotResult {
       if (!sim.seg.rows.length && sim.obstacles && sim.runTime > 5) { /* empty segments are legal */ }
     }
     if (res.seconds >= nextChaos && sim.phase === 'run') { nextChaos = res.seconds + (o.chaosEvery ?? Infinity); sim.phase = 'crashed'; sim.onCrash!('obstacle'); continue; }
+    if (o.uturnEvery && res.seconds >= nextU) { nextU = res.seconds + o.uturnEvery; sim.input('uturn'); }
     botStep(sim, BOT_K);
     sim.step(dt); game.tick(dt);
+    o.onFrame?.(sim, game);
     res.frames++; res.seconds += dt;
     if (!(Number.isFinite(sim.x) && Number.isFinite(sim.z) && Number.isFinite(sim.y) && Number.isFinite(sim.speed))) { bad('non-finite sim state'); break; }
     if (sim.laneA < 0 || sim.laneA > 2 || sim.laneB < 0 || sim.laneB > 2) bad('lane out of range');
@@ -123,6 +125,6 @@ export function runBot(seed: number, o: BotOpts = {}): BotResult {
     if (game.run && (game.run.tip < 0 || game.run.tip > ORDERS.hard.tip + 1e-6)) bad(`tip out of range ${game.run.tip}`);
     if (game.save.cash < 0 || !Number.isInteger(game.save.cash)) bad(`cash not a non-negative integer ${game.save.cash}`);
   }
-  if (res.delivered < targetOrders) bad(`only ${res.delivered}/${targetOrders} delivered in ${maxSeconds}s`);
+  if (!o.timeBound && res.delivered < targetOrders) bad(`only ${res.delivered}/${targetOrders} delivered in ${maxSeconds}s`);
   return res;
 }

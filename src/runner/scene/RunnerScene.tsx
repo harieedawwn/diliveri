@@ -53,7 +53,7 @@ export function RunnerScene({ sim, game, debug, onWorld }: { sim: RunSim; game: 
       if (sim.justJumped) game.sfx('jump');
       if (sim.justLanded) game.sfx('land');
     }
-    world.sync(sim); world.tickToss(sim, rawDt);
+    world.sync(sim); world.tickToss(sim, rawDt); world.tickFade(rawDt);
     const rig = rigRef.current, tz = toss.current;
     if (rig) {
       if (!looked.current) { looked.current = true; applyLookTree(rig.group, false); }

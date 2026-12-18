@@ -1,28 +1,30 @@
 // Three.js side of the world: pooled street pieces, obstacles and route guides, synced from RunSim.
 // sync() allocates only when sim.version changes (segment entered, turn committed, U-turn).
 import * as THREE from 'three';
-import { COINS, GRID, OBSTACLE, ORDERS, PLAYER, ROUTE, TURN } from '../config/tuning';
-import { edgeKey, left, right } from '../core/grid';
+import { CAMERA, COINS, GRID, OBSTACLE, ORDERS, PLAYER, ROUTE, STREAM, TURN } from '../config/tuning';
+import { edgeEnds, edgeKey, headingBetween, left, right } from '../core/grid';
 import { dropLaneOf, dropZ, OBSTACLES } from '../core/spawner';
 import type { RunSim } from '../state/RunSim';
-import { headingYaw, HALF_W, Seg, SimPickup, SimRow } from '../state/segment';
+import { FWD, headingYaw, HALF_W, RIGHT, Seg, SimPickup, SimRow } from '../state/segment';
 import type { ArtKind } from '../art/registry';
 import { ArtPool } from './ArtPool';
 import { makeCoinMesh } from '../art/props';
 import { GlowCards } from '../art/shaders/glowCards';
-import { streetPoint, visiblePieces } from './layout';
+import { pieceNearDistance, streetPoint, visiblePieces } from './layout';
+import { PieceFade } from './PieceFade';
 
 interface PickView { obj: THREE.Object3D; p: SimPickup; seg: Seg; x: number }
 interface ObstacleView { obj: THREE.Object3D | null; hit: THREE.Object3D | null; row: SimRow; seg: Seg; x: number; hx: number }
 const PICK_Y = 1.0;
 const ZONE_MAT = new THREE.MeshBasicMaterial({ color: 0xffe7a3, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false });
-const PILLAR_MAT = new THREE.MeshBasicMaterial({ color: 0xfff1c4, transparent: true, opacity: 0.32, blending: THREE.AdditiveBlending, depthWrite: false });
+const PILLAR_MAT = new THREE.MeshBasicMaterial({ color: 0xfff1c4, transparent: true, opacity: 0.32, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }); // a beacon: stays visible through the fog
 const DOOR_MAT = new THREE.MeshBasicMaterial({ color: 0xffd36b });
 const ZONE_GEO = new THREE.BoxGeometry(GRID.laneWidth, 0.05, ORDERS.dropZoneLength);
 const PILLAR_GEO = new THREE.CylinderGeometry(1.1, 1.1, 40, 10, 1, true);
 const PARCEL_GEO = new THREE.BoxGeometry(0.35, 0.3, 0.35);
 const PARCEL_MAT = new THREE.MeshBasicMaterial({ color: 0xc8924a });
 const TOSS_SECONDS = 0.5;
+const BEACON_RANGE = 2.3 * GRID.pitch; // the pillar shows from two blocks away
 const PICK_GLOW = { shield: 0xffc94a, flash: 0xffd24a, slowmo: 0x5fd6c8 } as const;
 const LANTERN_XS = [-4, 0, 4]; // across the street; the string sits at y 5.6 and sags a little
 const LANTERN_Z = [22, 37.5, 53]; // streetLayout.ts roadLayout
@@ -43,7 +45,11 @@ export class WorldView {
   private guides: THREE.Object3D[];
   private blinker: THREE.Object3D; // v2 §3: armed turn, blinking arrow in the edge lane on that side
   private playerHit: THREE.Object3D | null = null;
+  private fade = new PieceFade(STREAM.fadeSeconds);
+  /** Pieces that entered the pool closer than the fog end (test / QA probe; 0 when the streaming rules hold). */
+  poppedIn = 0;
   private version = -1;
+  private segs: Seg[] = []; // the street under the courier + every street leading out of the junction ahead (all spawned already)
   private tmp = { x: 0, z: 0, yaw: 0 };
   private coins = makeCoinMesh(COINS.maxLive);
   private coinM = new THREE.Matrix4();
@@ -68,6 +74,8 @@ export class WorldView {
 
   /** Ids of the street pieces currently shown (test hook). */
   pieceIds(): string[] { return [...this.pieces.keys()].sort(); }
+
+  tickFade(dt: number): void { this.fade.tick(dt); }
 
   sync(sim: RunSim): void {
     if (sim.version !== this.version) { this.version = sim.version; this.rebuild(sim); }
@@ -111,12 +119,21 @@ export class WorldView {
   private fwd(yaw: number): THREE.Vector3 { return this.fwdV.set(Math.sin(yaw), 0, Math.cos(yaw)); }
 
   private rebuild(sim: RunSim): void {
+    this.segs.length = 0; this.segs.push(sim.seg);
+    for (const x of sim.seg.exits) this.segs.push(x);
+    for (const x of sim.seg.behind) this.segs.push(x);
+    if (sim.next && !this.segs.includes(sim.next)) this.segs.push(sim.next);
     const specs = visiblePieces(sim.seed, sim.seg, sim.next);
     const keep = new Set(specs.map((s) => s.id));
-    for (const [id, o] of this.pieces) if (!keep.has(id)) { this.pool.release(o); this.pieces.delete(id); }
+    for (const [id, o] of this.pieces) if (!keep.has(id)) { this.fade.end(o); this.pool.release(o); this.pieces.delete(id); }
+    const cx = sim.x - Math.sin(sim.travelYaw) * CAMERA.back, cz = sim.z - Math.cos(sim.travelYaw) * CAMERA.back;
+    const continuous = specs.some((s) => this.pieces.has(s.id)); // false on a fresh start / teleport: the whole world is new then
     for (const s of specs) {
       let o = this.pieces.get(s.id);
-      if (!o) { o = this.add(this.pool.acquire(s.kind, s.variant)); this.pieces.set(s.id, o); }
+      if (!o) {
+        o = this.add(this.pool.acquire(s.kind, s.variant)); this.pieces.set(s.id, o);
+        if (continuous && pieceNearDistance(s, cx, cz) < CAMERA.fogFar) { this.poppedIn++; this.fade.start(o); } // normally never: the pool edge lies beyond the fog
+      }
       o.position.set(s.x, 0, s.z);
       o.rotation.set(0, s.yaw, 0);
     }
@@ -128,7 +145,7 @@ export class WorldView {
     }
     for (const v of this.obstacles) { if (v.obj) this.pool.release(v.obj); if (v.hit) this.pool.release(v.hit); }
     this.obstacles.length = 0;
-    for (const seg of sim.next ? [sim.seg, sim.next] : [sim.seg]) {
+    for (const seg of this.segs) {
       for (const row of seg.rows) for (let n = 0; n < row.lanes.length; n++) {
         const lane = row.lanes[n];
         const wide = (row.kind === 'awning' || row.kind === 'gate') && row.lanes.length === 2 && row.lanes[1] - row.lanes[0] === 1;
@@ -144,7 +161,7 @@ export class WorldView {
     }
     for (const v of this.picks) this.pool.release(v.obj);
     this.picks.length = 0;
-    for (const seg of sim.next ? [sim.seg, sim.next] : [sim.seg]) {
+    for (const seg of this.segs) {
       for (const p of seg.pickups) if (!p.taken) {
         const v: PickView = { obj: this.add(this.pool.acquire(p.kind)), p, seg, x: (p.lane - 1) * GRID.laneWidth };
         streetPoint(seg, p.z, v.x, this.tmp);
@@ -162,21 +179,31 @@ export class WorldView {
     zone.visible = pillar.visible = door.visible = false;
     const o = sim.order;
     if (!o || sim.dropDone) return;
-    for (const seg of sim.next ? [sim.seg, sim.next] : [sim.seg]) {
+    this.placePillar(sim, o);
+    for (const seg of this.segs) {
       if (seg.key !== edgeKey(o.edge)) continue;
       const z = dropZ(o.dropS, seg.dir), lane = dropLaneOf(o.side, seg.dir), lat = (lane - 1) * GRID.laneWidth;
       streetPoint(seg, z, lat, this.tmp);
       zone.position.set(this.tmp.x, 0.05, this.tmp.z); zone.rotation.set(0, this.tmp.yaw, 0); zone.visible = true;
-      pillar.position.set(this.tmp.x, 20, this.tmp.z); pillar.visible = true;
       streetPoint(seg, z, (lane - 1) * (HALF_W - 0.2), this.tmp);
       door.position.set(this.tmp.x, 1.2, this.tmp.z); door.rotation.set(0, this.tmp.yaw, 0); door.visible = true;
     }
   }
 
+  /** Light pillar over the drop point, placed from the edge itself so it shows from two blocks away (spec v4). */
+  private placePillar(sim: RunSim, o: NonNullable<RunSim['order']>): void {
+    const [a, b] = edgeEnds(o.edge), h = headingBetween(a, b)!, f = FWD[h], r = RIGHT[h];
+    const lat = (dropLaneOf(o.side, 1) - 1) * GRID.laneWidth, d = HALF_W + o.dropS;
+    const x = a.i * GRID.pitch + f.x * d + r.x * lat, z = a.j * GRID.pitch + f.z * d + r.z * lat;
+    const pillar = this.markers[1];
+    pillar.position.set(x, 20, z);
+    pillar.visible = Math.hypot(x - sim.x, z - sim.z) < BEACON_RANGE;
+  }
+
   /** Coins: one InstancedMesh; only coins within view are written (matrices only, no allocation). */
   private drawCoins(sim: RunSim): void {
     let n = 0;
-    const segs = sim.next ? [sim.seg, sim.next] : [sim.seg];
+    const segs = this.segs;
     for (let s = 0; s < segs.length && n < COINS.maxLive; s++) {
       const seg = segs[s], here = seg === sim.seg, cs = seg.coins;
       for (let k = 0; k < cs.length && n < COINS.maxLive; k++) {

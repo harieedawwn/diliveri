@@ -47,8 +47,11 @@ export function visiblePieces(seed: number, seg: Seg, next: Seg | null): PieceSp
   const edges = new Map<string, Edge>();
   const add = (e: Edge) => edges.set(edgeKey(e), e);
   add(seg.edge);
-  for (const h of nodePieces(seed, seg.far, out)) add(edgeOf(seg.far, h));
-  nodePieces(seed, seg.from, out);
+  for (const h of nodePieces(seed, seg.far, out)) { // the junction ahead, every street out of it and the junction at each of their ends
+    add(edgeOf(seg.far, h));
+    nodePieces(seed, step(seg.far, h), out);
+  }
+  for (const h of nodePieces(seed, seg.from, out)) add(edgeOf(seg.from, h)); // behind: a U-turn must not make anything appear
   if (next) add(next.edge);
   for (const e of edges.values()) edgePieces(seed, e, out);
   const seen = new Set<string>();
@@ -61,4 +64,18 @@ export function streetPoint(seg: Seg, z: number, x: number, out: { x: number; z:
   out.x = seg.from.i * P + f.x * d + r.x * x;
   out.z = seg.from.j * P + f.z * d + r.z * x;
   out.yaw = headingYaw(seg.heading);
+}
+
+/** Distance from (cx, cz) to the nearest part of a street piece (spec v4 probe: nothing may enter the pool inside the fog). */
+export function pieceNearDistance(p: PieceSpec, cx: number, cz: number): number {
+  const len = p.kind === 'road' || p.kind === 'frontage' ? GRID.segmentLength : 0;
+  const half = p.kind === 'junction' ? HALF_W : 0;
+  const sn = Math.sin(p.yaw), cs = Math.cos(p.yaw);
+  let best = Infinity;
+  for (let k = 0; k <= 4; k++) {
+    const t = (len * k) / 4;
+    const dx = Math.max(0, Math.abs(p.x + sn * t - cx) - half), dz = Math.max(0, Math.abs(p.z + cs * t - cz) - half);
+    best = Math.min(best, Math.hypot(dx, dz));
+  }
+  return best;
 }

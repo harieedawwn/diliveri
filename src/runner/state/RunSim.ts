@@ -1,6 +1,6 @@
 // Per-frame run simulation (plain TS, no React, no three). step() allocates nothing; segment changes do.
 import { CAMERA, FEEL, GRID, OBSTACLE, PICKUPS, PLAYER, SPAWN, TURN, UTURN } from '../config/tuning';
-import { back, edgeEnds, edgeKey, Heading, Node, step } from '../core/grid';
+import { back, edgeEnds, edgeKey, exits, Heading, left, Node, right, step } from '../core/grid';
 import type { Order } from '../core/orders';
 import { PickupKind, turnWindow } from '../core/spawner';
 import { distanceBlocks } from '../core/router';
@@ -11,7 +11,9 @@ import { checkCollision, culDeSacWallZ, hitsWall, PlayerBody, resolveGraze } fro
 import { speedAt } from '../core/speed';
 import { Lane, Side } from '../core/turns';
 import { flashSteer, releaseTurnBuffer, turnSwipe } from './junctionInput';
-import { blocksTo, commitTurn, FWD, guideAt, HALF_W, headingYaw, makeSeg, P, RIGHT, Seg } from './segment';
+import { clearDropZone, clearRouteLane, SegStore } from './segStore';
+import { flushUturn, inputUturn } from './uturn';
+import { blocksTo, commitTurn, prespawn, FWD, guideAt, HALF_W, headingYaw, makeSeg, P, RIGHT, Seg } from './segment';
 import { TurnArc } from './turnArc';
 
 export type Action = 'left' | 'right' | 'jump' | 'slide' | 'uturn';
@@ -61,6 +63,7 @@ export class RunSim {
   x = 0; z = 0; yaw = 0; travelYaw = 0; yawRate = 0; lat = 0; latVel = 0; // yawRate signed (rad/s), latVel m/s (+ right)
   onCrash: ((r: CrashReason) => void) | null = null;
   readonly visits = new Map<string, number>();
+  readonly store = new SegStore(); // rows / pickups / coins of every street met in this run (spec v4)
   readonly arc = new TurnArc();
   private body: PlayerBody = { z: 0, laneFrom: 1, laneTo: 1, t: 0, y: 0, sliding: false };
 
@@ -70,7 +73,7 @@ export class RunSim {
     this.power.clear(); this.dropDone = false; this.toss = null; this.phase = 'run'; this.crashReason = null; this.runTime = 0; this.time = 0;
     this.laneA = this.laneB = 1; this.laneT = 0; this.y = 0; this.vy = 0; this.airborne = false; this.slideT = 0;
     this.charges = opts.charges ?? UTURN.startCharges; this.junctions = 0; this.penaltyT = this.invulnT = this.pivotT = this.graceT = this.shakeT = 0;
-    this.lastGrazeAt = null; this.buffered = null; this.uturnCd = 0; this.uturnQueued = false; this.armed = this.turnBuffer = null; this.destIdx = 0; this.visits.clear();
+    this.lastGrazeAt = null; this.buffered = null; this.uturnCd = 0; this.uturnQueued = false; this.armed = this.turnBuffer = null; this.destIdx = 0; this.visits.clear(); this.store.clear();
     this.speed = speedAt(0, this.tier);
     this.dest = this.pickDest(start);
     this.enter(start, heading, ENTRY_D, this.speed * SPAWN.firstSecondsClear);
@@ -87,9 +90,11 @@ export class RunSim {
     this.order = o; this.dropDone = false;
     if (!this.seg) return;
     this.dest = this.pickDest(this.seg.far);
-    for (const sg of [this.seg, this.next]) if (sg) {
+    for (const sg of [this.seg, this.next, ...this.seg.exits, ...this.seg.behind]) if (sg) {
       if (!sg.deadEnd) sg.guide = guideAt(this.seed, sg.far, sg.heading, this.dest, o?.edge ?? null);
       sg.blocks = blocksTo(this.seed, sg.far, this.dest, o?.edge ?? null);
+      clearRouteLane(sg, sg.guide.lane); // streets spawned for the previous order: keep the new route lane and drop zone fair
+      clearDropZone(sg, o && sg.key === edgeKey(o.edge) ? o : null);
     }
     this.version++;
   }
@@ -99,19 +104,21 @@ export class RunSim {
   }
   private segOpts(startZ?: number) {
     const drop = this.order ? { key: edgeKey(this.order.edge), dropS: this.order.dropS, side: this.order.side } : null;
-    return { seed: this.seed, speed: this.speed, dest: this.dest, edge: this.order?.edge ?? null, visits: this.visits, startZ, noRows: !this.obstacles, tier: this.tier, drop, active: this.power.active() };
+    return { seed: this.seed, speed: this.speed, dest: this.dest, edge: this.order?.edge ?? null, visits: this.visits, startZ, store: this.store, noRows: !this.obstacles, tier: this.tier, drop, active: this.power.active() };
   }
   /** Enter a segment at distance d from its start node. */
   enter(from: Node, heading: Heading, d: number, startZ?: number, seg?: Seg): void {
     if (!this.order && from.i === this.dest.i && from.j === this.dest.j) this.dest = this.destFrom(from);
     else if (this.order) this.dest = this.pickDest(from);
+    if (this.seg) this.store.save(this.seg); // leave the street behind with its current state
     this.seg = seg ?? makeSeg(from, heading, this.segOpts(startZ));
+    prespawn(this.seg, this.seed, this.segOpts());
     this.next = null; this.turn = 'pending'; this.armed = this.turnBuffer = null; this.d = d; this.version++;
   }
 
   input(a: Action): void {
     if (this.phase === 'crashed') return;
-    if (a === 'uturn') return this.inputUturn();
+    if (a === 'uturn') return inputUturn(this);
     if ((a === 'left' || a === 'right') && this.phase === 'run' && this.turn === 'pending' && !turnSwipe(this, a)) return;
     if (!this.apply(a)) this.buffered = a;
   }
@@ -135,29 +142,8 @@ export class RunSim {
         if (this.airborne) { this.fastFall = true; this.vy = Math.min(this.vy, -FEEL.fastFallSpeed); return true; }
         if (this.slideT > 0) return false;
         this.slideT = PLAYER.slideSeconds; return true;
-      case 'uturn': return this.uTurn();
+      case 'uturn': return true; // handled in input()
     }
-  }
-
-  /** Double-tap: only fires on a clear street; refused attempts flash the pips, a cooldown one is queued once. */
-  private inputUturn(): void {
-    if (this.uturnCd > 0 && this.phase === 'run' && this.turn === 'pending') { this.uturnQueued = true; this.pipsFlash = 0.35; return; }
-    if (!this.canUturn()) { this.pipsFlash = 0.6; return; }
-    this.uTurn();
-  }
-  private canUturn(): boolean {
-    return this.phase === 'run' && this.turn === 'pending' && this.uturnCd <= 0 && this.pivotT <= 0 && this.d >= ENTRY_D && this.charges > 0;
-  }
-  private uTurn(): boolean {
-    this.uturnCd = UTURN.cooldownSeconds;
-    this.charges--;
-    const h = back(this.seg.heading);
-    const from = this.seg.far;
-    const d = P - this.d;
-    this.laneA = (2 - this.laneA) as Lane; this.laneB = (2 - this.laneB) as Lane;
-    this.enter(from, h, d, d - ENTRY_D + SPAWN.uTurnRespawnAhead);
-    this.penaltyT = UTURN.penaltySeconds; this.invulnT = UTURN.invulnSeconds; this.pivotT = FEEL.pivotSeconds;
-    return true;
   }
 
   get sliding(): boolean { return this.slideT > 0 && !this.airborne; }
@@ -173,7 +159,7 @@ export class RunSim {
     if (this.power.tick(dt)) this.invulnT = Math.max(this.invulnT, PICKUPS.flash.graceSeconds);
     this.speed = speedAt(this.runTime, this.tier) * (this.penaltyT > 0 ? 1 - UTURN.speedPenalty : 1) * this.power.speedMult;
     if (this.buffered && this.apply(this.buffered)) this.buffered = null;
-    if (this.uturnQueued && this.uturnCd <= 0) { this.uturnQueued = false; if (this.canUturn()) this.uTurn(); else this.pipsFlash = 0.6; }
+    flushUturn(this);
     const lat0 = this.lat;
     this.stepLane(dt);
     this.stepVertical(dt);
@@ -230,7 +216,7 @@ export class RunSim {
     this.turn = result; this.turnBuffer = null;
     if (result === 'left' || result === 'right') this.uturnCd = UTURN.cooldownSeconds;
     if (result === 'crash') return;
-    this.next = makeSeg(this.seg.far, heading, this.segOpts());
+    this.next = this.seg.exits.find((x) => x.heading === heading) ?? makeSeg(this.seg.far, heading, this.segOpts());
     this.version++;
   }
   private startArc(): void {

@@ -10,7 +10,7 @@
 //   its front face is at z = 0 and it extends toward +Z. `deadEndWall`/`deadEndSign` stand at z = 0 across the road.
 // - Obstacles span one lane (centred on x = 0) and z ∈ [0, len] (len from core/spawner OBSTACLES).
 //   `moto` faces -Z (toward the courier).
-// - Guides: `roadArrow` is flat paint pointing +Z (scene yaws it). `sign` is an overhead gantry across the
+// - Guides: `roadArrow` is three soft glowing chevrons painted flat, pointing +Z (scene yaws it). `sign` is an overhead gantry across the
 //   road; `signArrow` is a vertical arrow pointing +X (= left as seen by the courier) in its own XY plane;
 //   the scene rolls it about Z. The sign's post stands on the right (-X).
 // - Factories may share geometries/materials; the scene never disposes them.
@@ -21,7 +21,7 @@ import { OBSTACLE_ART } from './props';
 import { DROP_ART, PICKUP_ART } from './pickups';
 import { closedPiece, deadEndPiece, frontagePiece, junctionPiece, roadPiece } from './kitPieces';
 import { FRONTAGE_VARIANTS, ROAD_VARIANTS } from './streetLayout';
-import { arrowParts, deadEndSignParts, signArrowParts, signParts } from './street';
+import { deadEndSignParts, makeChevrons, signArrowParts, signParts } from './street';
 import { mesh } from './geo';
 
 export type StreetKind = 'road' | 'frontage' | 'junction' | 'closedEnd' | 'deadEndWall' | 'deadEndSign';
@@ -44,7 +44,7 @@ export const ART: Record<ArtKind, ArtEntry> = {
   closedEnd: { variants: 1, make: closedPiece },
   deadEndWall: { variants: 1, make: deadEndPiece },
   deadEndSign: one('deadEndSign', deadEndSignParts),
-  roadArrow: one('roadArrow', arrowParts),
+  roadArrow: { variants: 1, make: makeChevrons },
   sign: one('sign', signParts),
   signArrow: one('signArrow', signArrowParts),
   hitbox: { variants: 1, make: () => new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0.5), wire) },
