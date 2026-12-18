@@ -118,3 +118,41 @@ Pickup upgrades (§11) and the second courier (500). Couriers: female and male G
 
 ## 16. Later (not MVP)
 Districts (night market, riverfront, overpasses), time-of-day, near-miss bonus, shortcut alleys, crossing traffic, weather, vehicles as pickups/rides (bicycle = 1-hit armor, van = plough + multi-order, gravboots, wings, moto, mech), remaining cargo traits (restless, float-leak, keep-moving, weight-shift), cosmetics, higher-tier tickets, stats stamp-book, minimap, real slide clip.
+
+---
+# v2 changes (2026-12-18, owner playtest + research round 2). These OVERRIDE the sections they name.
+Sources: `docs/spec/ref-subway-city.md`, research summary in `docs/spec/notes.md` ("research round 2").
+
+## §3/§5 Turning: Hybrid swipe-turn (replaces lane = turn)
+- **Turn window**: the last `max(18 m, speed × 1.1 s)` before the commit line. The spawner keeps it free of obstacles (it already starts the empty zone 10 m before the commit line; extend it to the window).
+- Inside the window a swipe toward an open exit **turns** (from any lane). A swipe toward a side with no exit is a normal lane change. Jump/slide still work.
+- **Pre-arm (owner's idea)**: up to 60 m before the commit line, if the courier is already in the edge lane next to an open exit and swipes toward it again, the turn is armed: a road blinker/arrow on that side lights up, no curb stumble. Swiping the other way disarms it.
+- No input: go straight if straight is open. Corner (single exit): follow it automatically. T-stem (no straight): no input = crash into the wall (Temple Run rule) — the wall, `Ngã ba` sign and arrows must be visible from the window start.
+- One turn per junction; a swipe during jump/slide inside the window is buffered and applied on landing if still in the window.
+- **Turn motion**: quarter-circle arc that keeps the lane (left lane stays left lane); radius by lane; courier yaw leads, camera yaw trails with a critically damped spring (~0.3 s), 3–5° roll into the turn, no hard control lock beyond the arc itself (≤ 0.35 s at base speed, shorter at speed). No snapping.
+
+## §4 City variety
+Junction mix the courier actually meets on random walks (measured by a test over ≥ 2,000 junction passes): `+` 40–50 %, T (any orientation) 15–25 %, corner 8–15 %, plain straight-through (no junction, longer street) 15–25 %, cul-de-sac openings ≤ 6 %. Never the same T orientation twice in a row on one walk is not required, but the same junction type should not repeat more than 3 times in a row in > 90 % of walks.
+
+## §6 Navigation UI
+- **Turn card** (Google-Maps style, top centre under the HUD band): big arrow + distance (`Rẽ phải · 120 m`, `Đi thẳng`, `Quay đầu`), next turn chained small underneath when < 1 block apart. Updates at each junction.
+- **Minimap**: small (~22 % of screen width, rounded square), heading-up, 2D canvas (no WebGL), shows street lines within ~1.5 blocks, bold route line with dark casing, courier arrow at centre-bottom, destination flag pinned to the rim when out of range, cul-de-sacs as X. Zoom out slightly with speed.
+- **Press-and-hold** the minimap: it grows to ~65 % width showing ~4 blocks; world time slows to 0.65× while held, auto-closes after 4 s or on release. Multi-touch: the minimap pointer is isolated (never becomes a swipe) while other fingers keep swiping.
+- Setting: minimap at top-left (default) or bottom-left. Saved.
+- In-world: road arrows in the turn window + blinker on pre-arm (existing guides stay).
+
+## §8 Obstacles: patterns, not random
+- Rows come from a hand-authored **pattern library** (data file): each pattern spans 15–40 m, lists rows (lane occupancy + kind), has a difficulty tag (1–5) and a speed range. A segment = breather → 1–3 patterns → breather → turn window. After a delivery, a continue or a graze: a breather pattern first.
+- Spacing in reaction time: gap between rows ≥ speed × 0.7 s (≥ 0.55 s from order 4). Max 2 lanes fully blocked per row. Passability validator (existing property tests) runs on every pattern and every composed segment.
+- **Forgiving hitboxes**: courier collider 80 % of the lane width, shifted back; low obstacles trimmed 10 cm at the top; overhead clearance +10 cm.
+- **Tip coins** (`xu tip`, +1 cash each, tunable): trails along the safe line through patterns and toward the route lane before the turn window (diegetic route guidance). Magnetic pull 1 m.
+- `wires` (laundry line across the road) is removed; replaced by `gate` = red/white height-limit gate of a construction diversion (overhead, slide), 1–2 lanes.
+
+## §13 Couriers
+Both couriers free from the start; picker on the main screen; selection saved.
+
+## Camera (new)
+Match the Subway Surfers City portrait framing (`docs/ref/subway/camera-portrait-3up.jpg`): courier at ~78 % of screen height and ~1/7 of screen height tall, horizon ~25–30 % from top, 3 lanes nearly fill the width at the courier's depth. Camera Y does not bounce on normal jumps (small damped dip on slide only); lateral lane follow damped; small FOV kick with speed and during Flash. Keep the horizontal-FOV derivation.
+
+## Animation (new)
+All clip changes through one `safeCrossFade` (enabled, weight 1, effective time scale, reset time) with 0.08–0.15 s fades; mixer delta clamped to 0.1 s; run playback rate synced to speed from the clip's stride (≤ 10 % foot slide, switch jog/run/sprint tiers instead of over-scaling); post-mixer procedural spine lean into lane changes and turns and squash/stretch on jump/land (do not use `makeClipAdditive`, three r187 bug #35287); landing → run blends without a pop.

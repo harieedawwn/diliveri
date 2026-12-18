@@ -84,3 +84,13 @@
 - Blender 5.2 bundled Python does not ship `PIL`; keep `PIL` imports inside texture-generation functions in `atlas.py` so UV lookup helpers remain importable inside Blender.
 - Static street kit pieces use `MI_Kit` (+ `MI_Sign` on signboards); emissive accents on `OBS_BARRIER` (amber lamps), `OBS_MOTO` (headlight disc), and `PU_*` (glowing trims) use separate un-textured emissive materials (`KHR_materials_emissive_strength`).
 - Courier `slide` clip added in `tools/blender/courier/anim_poses.py` + `anims.py`: 0.6 s (18 frames @ 30 fps), `"hold_frames": [4, 14]` in `public/assets/characters/clips.json`; all other clips kept unchanged.
+
+# Notes — research round 2 (Deep Research PDF + Grok, 2026-12-18; manager-filtered)
+- No public exact camera/turn constants exist for Subway Surfers / Temple Run 2; tune by frame comparison with `docs/ref/subway/`.
+- Turning: pure edge-lane-only fails when the edge lane is blocked; pure any-lane fails when dodges near junctions trigger turns → hybrid: obstacle-free turn window + any-lane swipe inside it + edge-lane pre-arm (Crazy Taxi City Rush and Temple Run 2 precedents).
+- Portrait FOV: derive vertical FOV from a target horizontal FOV, cap vertical at ~70°, pull back with aspect instead of widening further.
+- three r187: `AnimationUtils.makeClipAdditive` distorts CUBICSPLINE quaternion tracks (issue #35287) → do procedural lean after `mixer.update()`. Clamp mixer delta (≤ 0.1 s); always set enabled/weight/timeScale/time before `crossFadeTo`; `THREE.Clock` is deprecated since r183 (use R3F delta or `THREE.Timer`).
+- Animation sources safe for a public repo: Quaternius Universal Animation Library 1 & 2 (CC0, in-place clips), KayKit animations (CC0). Not allowed: Mixamo raw files, Tencent HY-Motion (regional bans), SMPL, LAFAN1. Retarget with headless bpy scripts (Rokoko add-on is broken on Blender 5.x).
+- Minimap: heading-up rotation, speed-scaled zoom, destination pinned to the rim, route line with casing, shape-coded icons; hold-to-enlarge with slight slow motion and pointer isolation.
+- Obstacles: author in reaction time, forgiving hitboxes (Canabalt rule), breathers after events, a passability validator.
+- Grok/X: no official SYBO/Imangi technical posts; only indie three.js clones (low value).
