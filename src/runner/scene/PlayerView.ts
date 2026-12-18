@@ -1,9 +1,9 @@
-// Drives the GLB courier rig from RunSim: run playback scaled to speed (capped), jump clips,
-// turn_lean from yaw rate, the `slide` clip (held while sliding) + pooled dust. Reuses one motion snapshot (no per-frame allocation).
+// Drives the GLB courier rig from RunSim: world speed (the anim controller picks tier + stride-synced rate),
+// signed lean from yaw rate + lane-change speed, jump/land/slide pulses, delivery toss + pooled dust.
+// Reuses one motion snapshot (no per-frame allocation).
 import * as THREE from 'three';
 import type { CharacterMotionSnapshot, CharacterRig } from '../../character/types';
-import { FEEL, SPEED } from '../config/tuning';
-import { dampScalar } from '../core/math';
+import { ANIM } from '../config/tuning';
 import type { RunSim } from '../state/RunSim';
 
 const motion: CharacterMotionSnapshot = {
@@ -21,6 +21,8 @@ export class PlayerView {
   private dust: THREE.Mesh[] | null = null;
   private dustAge = new Float32Array(DUST_N).fill(DUST_LIFE);
   private dustNext = 0;
+  private tossT = 0;
+  private lastToss: unknown = null;
 
   private puff(rig: CharacterRig): void {
     const parent = rig.group.parent;
@@ -50,13 +52,17 @@ export class PlayerView {
 
   update(rig: CharacterRig, sim: RunSim, dt: number): void {
     const run = sim.phase !== 'crashed' && !sim.idle;
-    const k = Math.min(1, Math.max(0, (sim.speed - SPEED.start) / (SPEED.cap - SPEED.start)));
     motion.x = sim.x; motion.y = sim.y; motion.z = sim.z; motion.yaw = sim.yaw;
-    motion.speed = run ? FEEL.animSpeedMin + (FEEL.animSpeedMax - FEEL.animSpeedMin) * k : 0;
+    motion.speed = run ? sim.speed : 0;
     motion.running = run; motion.vy = sim.vy; motion.grounded = !sim.airborne; motion.sliding = sim.sliding; // the `slide` GLB clip plays on the ground
-    motion.turningRate = sim.yawRate; motion.justJumped = sim.justJumped; motion.justLanded = sim.justLanded;
+    motion.turningRate = run ? sim.yawRate - sim.latVel * ANIM.laneLean : 0; // signed: + = left (yaw grows)
+    motion.justJumped = sim.justJumped; motion.justLanded = sim.justLanded;
     motion.landImpactSpeed = sim.justLanded ? 6 : 0;
     rig.update(dt, motion);
+    if (sim.toss && sim.toss !== this.lastToss) this.tossT = ANIM.tossSeconds; // delivery: swing the parcel out (post-mixer)
+    this.lastToss = sim.toss;
+    this.tossT = Math.max(0, this.tossT - dt);
+    (rig as { setToss?: (k: number) => void }).setToss?.(this.tossT > 0 ? Math.sin(Math.PI * (1 - this.tossT / ANIM.tossSeconds)) : 0);
     if (sim.sliding && !this.wasSliding) this.puff(rig);
     this.wasSliding = sim.sliding;
     this.tickDust(dt);

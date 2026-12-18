@@ -11,3 +11,4 @@
 - P13 DONE (2026-12-17): look pass finished (rim fix, sheets, e2e 11 pass); bot test 29/40 failing on baseline noted.
 - 2026-12-18 P15: turn card, heading-up minimap (hold to enlarge, 0.65x time, multi-touch safe), minimap position setting, free courier picker; save v2.
 - P14 · city variety (sealed junction runs, mix test), 35-pattern library + composer, forgiving hitboxes, wires->gate, tip coins (+1 cash, instanced discs)
+- 2026-12-18 · P16 · Hybrid swipe-turn (window, pre-arm blinker, buffer, T-stem), lane-keeping concentric turn arc, Subway-style camera (spring yaw, roll, no jump bounce), crossfade anim controller; stutter cause: jump pulse cleared before the rig read it + slide weight pops + unsigned lean.

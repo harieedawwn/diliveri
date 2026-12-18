@@ -62,14 +62,14 @@ test('U-turn after the commit line (turn decided) does nothing and costs nothing
   assert.equal(sim.seg.heading, h);
 });
 
-test('input during the turn arc: lanes locked, a buffered U-turn is dropped (spec §3)', () => {
-  const { sim, j } = onStreet(P - 9, 0);
-  for (let k = 0; k < 40 && sim.phase !== 'arc'; k++) sim.step(1 / 60);
+test('input during the turn arc: lanes stay free, a U-turn is dropped (spec v2 §3)', () => {
+  const { sim, j } = onStreet(P - 30, 0);
+  sim.input('left'); // inside the window: arms the left turn
+  for (let k = 0; k < 300 && sim.phase !== 'arc'; k++) sim.step(1 / 60);
   assert.equal(sim.phase, 'arc');
   const charges = sim.charges;
-  sim.input('right'); sim.input('jump');
-  assert.equal(sim.laneA, sim.laneB, 'no lane change started in the arc');
-  assert.equal(sim.airborne, false, 'no jump in the arc');
+  sim.input('right');
+  assert.notEqual(sim.laneA, sim.laneB, 'lane change starts inside the arc');
   sim.buffered = null;
   sim.input('uturn');
   assert.equal(sim.buffered, null, 'U-turn is not buffered');

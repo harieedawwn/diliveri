@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import type { CourierGender } from './types';
+import { ANIM } from '../runner/config/tuning';
 import { CourierAnimController } from './animController';
 import { collectRigBones, CourierBoneOverrides, type RigBones } from './boneOverrides';
 import {
@@ -17,6 +18,8 @@ const _up = new THREE.Vector3(0, 1, 0);
 const _quat = new THREE.Quaternion();
 const _worldPos = new THREE.Vector3();
 const _worldQuat = new THREE.Quaternion();
+const _tossQ = new THREE.Quaternion();
+const _tossAxis = new THREE.Vector3(1, 0, 0);
 
 /**
  * Production GLB-backed CharacterRig:
@@ -163,6 +166,15 @@ export class GltfCourierRig implements CharacterRig {
     outBackDir: THREE.Vector3,
   ): void {
     this.mechExo.getNozzleWorldPositions(outLeft, outRight, outBackDir);
+  }
+
+  /** Post-mixer delivery toss: k 0..1 swings the right arm forward and up (P16). */
+  setToss(k: number): void {
+    const arm = this.bones.upper_arm_R;
+    if (!arm || k <= 0) return;
+    _tossQ.setFromAxisAngle(_tossAxis, -k * ANIM.tossArm);
+    arm.quaternion.multiply(_tossQ);
+    this.bones.spine?.rotateY(-k * 0.25);
   }
 
   update(dt: number, motion: CharacterMotionSnapshot): void {

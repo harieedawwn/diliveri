@@ -1,7 +1,7 @@
 // Three.js side of the world: pooled street pieces, obstacles and route guides, synced from RunSim.
 // sync() allocates only when sim.version changes (segment entered, turn committed, U-turn).
 import * as THREE from 'three';
-import { COINS, GRID, OBSTACLE, ORDERS, PLAYER, ROUTE } from '../config/tuning';
+import { COINS, GRID, OBSTACLE, ORDERS, PLAYER, ROUTE, TURN } from '../config/tuning';
 import { edgeKey, left, right } from '../core/grid';
 import { dropLaneOf, dropZ, OBSTACLES } from '../core/spawner';
 import type { RunSim } from '../state/RunSim';
@@ -28,6 +28,7 @@ const LANTERN_XS = [-4, 0, 4]; // across the street; the string sits at y 5.6 an
 const LANTERN_Z = [22, 37.5, 53]; // streetLayout.ts roadLayout
 const DOOR_GEO = new THREE.BoxGeometry(0.3, 2.4, 2);
 const GUIDE_Z = GRID.segmentLength - ROUTE.guideBeforeJunction;
+const BLINK_Z = GRID.segmentLength - TURN.blinkBeforeCommit; // street z of the commit line = segmentLength
 const SIGN_PANEL = { x: 3.5, y: 6.2, z: -0.25 };
 const ROLL = { left: 0, straight: Math.PI / 2, right: Math.PI } as const; // signArrow points +X = left
 
@@ -40,6 +41,7 @@ export class WorldView {
   private markers = [new THREE.Mesh(ZONE_GEO, ZONE_MAT), new THREE.Mesh(PILLAR_GEO, PILLAR_MAT), new THREE.Mesh(DOOR_GEO, DOOR_MAT)];
   private parcel = new THREE.Mesh(PARCEL_GEO, PARCEL_MAT);
   private guides: THREE.Object3D[];
+  private blinker: THREE.Object3D; // v2 §3: armed turn, blinking arrow in the edge lane on that side
   private playerHit: THREE.Object3D | null = null;
   private version = -1;
   private tmp = { x: 0, z: 0, yaw: 0 };
@@ -54,6 +56,8 @@ export class WorldView {
 
   constructor(private debug: boolean) {
     this.guides = (['roadArrow', 'sign', 'signArrow'] as const).map((k) => this.add(this.pool.acquire(k)));
+    this.blinker = this.add(this.pool.acquire('roadArrow'));
+    this.blinker.visible = false;
     if (debug) this.playerHit = this.add(this.pool.acquire('hitbox'));
     for (const m of this.markers) { m.visible = false; this.group.add(m); }
     this.parcel.visible = false; this.group.add(this.parcel);
@@ -73,6 +77,7 @@ export class WorldView {
       o.position.y = PICK_Y + 0.14 * Math.sin(sim.time * 3 + k); o.rotation.y += 0.03;
     }
     this.drawGlow(sim);
+    this.placeBlinker(sim);
     this.drawCoins(sim);
     if (this.playerHit) {
       const h = sim.sliding ? PLAYER.slideHeight : PLAYER.standHeight;
@@ -214,6 +219,16 @@ export class WorldView {
     v.hit.rotation.set(0, this.tmp.yaw, 0);
     v.hit.scale.set(OBSTACLE.halfWidth * 2, top - y0, v.row.len);
     return v;
+  }
+
+  private placeBlinker(sim: RunSim): void {
+    const b = this.blinker, side = sim.armed, seg = sim.seg;
+    b.visible = !!side && sim.turn === 'pending' && sim.phase === 'run' && Math.floor(sim.time * TURN.blinkHz * 2) % 2 === 0;
+    if (!b.visible) return;
+    streetPoint(seg, BLINK_Z, (side === 'left' ? -1 : 1) * GRID.laneWidth, this.tmp);
+    b.position.set(this.tmp.x, 0.03, this.tmp.z);
+    b.rotation.set(0, headingYaw(side === 'left' ? left(seg.heading) : right(seg.heading)), 0);
+    b.scale.setScalar(TURN.blinkScale);
   }
 
   private placeGuides(seg: Seg): void {

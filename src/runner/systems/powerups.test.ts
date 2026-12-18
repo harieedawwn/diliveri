@@ -19,15 +19,14 @@ test('pickup durations follow upgrade tiers; same kind is not active twice', () 
   assert.equal(p.timeScale, PICKUPS.slowmo.timeScale);
 });
 
-test('Flash: the courier drifts to the route lane before the junction, then 1 s grace', () => {
+test('Flash: arms the route turn before the junction, then 1 s grace', () => {
   const sim = new RunSim(123);
   sim.obstacles = false;
   sim.teleport({ i: 0, j: 1 }, 'N', P - 60, 1);
   sim.seg.guide = { move: 'left', lane: 0, plain: false };
   sim.power.start('flash');
-  let laneAtCommit = -1;
-  for (let k = 0; k < 400 && sim.turn === 'pending'; k++) { sim.step(1 / 60); if (sim.turn !== 'pending') laneAtCommit = sim.laneA; }
-  assert.equal(laneAtCommit, 0);
+  for (let k = 0; k < 400 && sim.turn === 'pending'; k++) sim.step(1 / 60);
+  assert.equal(sim.turn, 'left');
   assert.ok(sim.speed > 12 * 1.5); // 1.6x speed
   sim.power.flashT = 0.01;
   sim.step(0.05);

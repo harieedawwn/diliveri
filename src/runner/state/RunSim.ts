@@ -1,21 +1,25 @@
 // Per-frame run simulation (plain TS, no React, no three). step() allocates nothing; segment changes do.
-import { CAMERA, FEEL, FLOW, GRID, OBSTACLE, PICKUPS, PLAYER, SPAWN, TURN, UTURN } from '../config/tuning';
+import { CAMERA, FEEL, GRID, OBSTACLE, PICKUPS, PLAYER, SPAWN, TURN, UTURN } from '../config/tuning';
 import { back, edgeEnds, edgeKey, Heading, Node, step } from '../core/grid';
 import type { Order } from '../core/orders';
-import type { PickupKind } from '../core/spawner';
+import { PickupKind, turnWindow } from '../core/spawner';
 import { distanceBlocks } from '../core/router';
 import { checkDrop, checkPickups } from '../systems/events';
 import { Powerups } from '../systems/powerups';
 import { collectCoins } from '../core/coins';
 import { checkCollision, culDeSacWallZ, hitsWall, PlayerBody, resolveGraze } from '../core/collision';
 import { speedAt } from '../core/speed';
-import { Lane } from '../core/turns';
+import { Lane, Side } from '../core/turns';
+import { flashSteer, releaseTurnBuffer, turnSwipe } from './junctionInput';
 import { blocksTo, commitTurn, FWD, guideAt, HALF_W, headingYaw, makeSeg, P, RIGHT, Seg } from './segment';
+import { TurnArc } from './turnArc';
 
 export type Action = 'left' | 'right' | 'jump' | 'slide' | 'uturn';
 export type CrashReason = 'obstacle' | 'wall' | 'graze';
-const COMMIT_D = P - TURN.commitBeforeCenter; // distance from the segment's start node centre
+export const COMMIT_D = P - TURN.commitBeforeCenter; // distance from the segment's start node centre
 const ENTRY_D = HALF_W; // street starts at the edge of the junction square
+const ARC_D = P - TURN.arcRadius; // the arc starts here (after the commit line)
+const ease = (t: number): number => t * t * (3 - 2 * t);
 const G = (8 * PLAYER.jumpApex) / (PLAYER.jumpAirSeconds * PLAYER.jumpAirSeconds);
 const V0 = (4 * PLAYER.jumpApex) / PLAYER.jumpAirSeconds;
 const TEST_DEST: readonly [number, number][] = [[3, -3], [-2, -4], [-4, 2], [3, 3]];
@@ -30,10 +34,12 @@ export class RunSim {
   d = 0; time = 0; runTime = 0; speed = 0;
   laneA: Lane = 1; laneB: Lane = 1; laneT = 0; laneDir: 1 | -1 = 1;
   y = 0; vy = 0; airborne = false; slideT = 0; fastFall = false;
-  justJumped = false; justLanded = false;
+  justJumped = false; justLanded = false; private jumpPulse = false; // jump input lands between steps: shown for one step
   charges: number = UTURN.startCharges; junctions = 0;
   penaltyT = 0; invulnT = 0; pivotT = 0; graceT = 0; shakeT = 0; lastGrazeAt: number | null = null;
   buffered: Action | null = null;
+  armed: Side | null = null; // v2 §3: turn chosen for the junction ahead (blinker)
+  turnBuffer: Side | null = null; // turn swipe made in the air / mid-slide inside the window
   pipsFlash = 0; // U-turn pips flash when a double-tap has no charge
   dest: Node = { i: 0, j: 0 }; destIdx = 0;
   /** Bumped when segments change (scene rebuilds pieces/obstacles). */
@@ -51,10 +57,10 @@ export class RunSim {
   onCoin: ((n: number) => void) | null = null;
   onGraze: (() => void) | null = null;
   // Outputs, world space
-  x = 0; z = 0; yaw = 0; travelYaw = 0; yawRate = 0; lat = 0;
+  x = 0; z = 0; yaw = 0; travelYaw = 0; yawRate = 0; lat = 0; latVel = 0; // yawRate signed (rad/s), latVel m/s (+ right)
   onCrash: ((r: CrashReason) => void) | null = null;
   readonly visits = new Map<string, number>();
-  private arc = { t: 0, x0: 0, z0: 0, x1: 0, z1: 0, x2: 0, z2: 0, lat0: 0 };
+  readonly arc = new TurnArc();
   private body: PlayerBody = { z: 0, laneFrom: 1, laneTo: 1, t: 0, y: 0, sliding: false };
 
   constructor(seed: number) { this.seed = seed; this.reset(); }
@@ -63,7 +69,7 @@ export class RunSim {
     this.power.clear(); this.dropDone = false; this.toss = null; this.phase = 'run'; this.crashReason = null; this.runTime = 0; this.time = 0;
     this.laneA = this.laneB = 1; this.laneT = 0; this.y = 0; this.vy = 0; this.airborne = false; this.slideT = 0;
     this.charges = opts.charges ?? UTURN.startCharges; this.junctions = 0; this.penaltyT = this.invulnT = this.pivotT = this.graceT = this.shakeT = 0;
-    this.lastGrazeAt = null; this.buffered = null; this.destIdx = 0; this.visits.clear();
+    this.lastGrazeAt = null; this.buffered = null; this.armed = this.turnBuffer = null; this.destIdx = 0; this.visits.clear();
     this.speed = speedAt(0, this.tier);
     this.dest = this.pickDest(start);
     this.enter(start, heading, ENTRY_D, this.speed * SPAWN.firstSecondsClear);
@@ -99,14 +105,17 @@ export class RunSim {
     if (!this.order && from.i === this.dest.i && from.j === this.dest.j) this.dest = this.destFrom(from);
     else if (this.order) this.dest = this.pickDest(from);
     this.seg = seg ?? makeSeg(from, heading, this.segOpts(startZ));
-    this.next = null; this.turn = 'pending'; this.d = d; this.version++;
+    this.next = null; this.turn = 'pending'; this.armed = this.turnBuffer = null; this.d = d; this.version++;
   }
 
   input(a: Action): void {
     if (this.phase === 'crashed') return;
     if (a === 'uturn' && this.phase === 'arc') return; // not between the commit line and the turn end (§3)
-    if (this.phase === 'arc' || !this.apply(a)) this.buffered = a;
+    if ((a === 'left' || a === 'right') && this.phase === 'run' && this.turn === 'pending' && !turnSwipe(this, a)) return;
+    if (!this.apply(a)) this.buffered = a;
   }
+  get toCommit(): number { return COMMIT_D - this.d; }
+  get window(): number { return turnWindow(this.speed); }
   /** Try an action now; false = buffer it. */
   private apply(a: Action): boolean {
     switch (a) {
@@ -118,7 +127,7 @@ export class RunSim {
       }
       case 'jump':
         if (this.airborne) return false;
-        this.slideT = 0; this.airborne = true; this.vy = V0; this.justJumped = true; return true;
+        this.slideT = 0; this.airborne = true; this.vy = V0; this.jumpPulse = true; return true;
       case 'slide':
         if (this.airborne) { this.fastFall = true; this.vy = Math.min(this.vy, -FEEL.fastFallSpeed); return true; }
         if (this.slideT > 0) return false;
@@ -144,7 +153,7 @@ export class RunSim {
   get laneNow(): Lane { return (this.laneT > 0.5 ? this.laneB : this.laneA) as Lane; }
 
   step(dt: number): void {
-    this.justJumped = false; this.justLanded = false;
+    this.justJumped = this.jumpPulse; this.jumpPulse = false; this.justLanded = false;
     if (this.phase === 'crashed' || this.idle) { this.yawRate = 0; if (this.idle) this.place(); return; }
     this.time += dt; this.runTime += dt;
     this.penaltyT = Math.max(0, this.penaltyT - dt); this.invulnT = Math.max(0, this.invulnT - dt);
@@ -152,15 +161,18 @@ export class RunSim {
     this.shakeT = Math.max(0, this.shakeT - dt); this.pipsFlash = Math.max(0, this.pipsFlash - dt);
     if (this.power.tick(dt)) this.invulnT = Math.max(this.invulnT, PICKUPS.flash.graceSeconds);
     this.speed = speedAt(this.runTime, this.tier) * (this.penaltyT > 0 ? 1 - UTURN.speedPenalty : 1) * this.power.speedMult;
-    if (this.buffered && this.phase === 'run' && this.apply(this.buffered)) this.buffered = null;
+    if (this.buffered && this.apply(this.buffered)) this.buffered = null;
+    const lat0 = this.lat;
     this.stepLane(dt);
     this.stepVertical(dt);
+    releaseTurnBuffer(this);
     const prevYaw = this.yaw;
     if (this.phase === 'arc') this.stepArc(dt); else this.stepStreet(dt);
     if ((this.phase as string) === 'crashed') return;
     let dy = this.yaw - prevYaw;
     if (dy > Math.PI) dy -= 2 * Math.PI; else if (dy < -Math.PI) dy += 2 * Math.PI;
-    this.yawRate = dt > 0 ? Math.abs(dy) / dt : 0;
+    this.yawRate = dt > 0 ? dy / dt : 0;
+    this.latVel = dt > 0 && this.phase === 'run' ? (this.lat - lat0) / dt : this.latVel;
   }
 
   private stepLane(dt: number): void {
@@ -183,9 +195,9 @@ export class RunSim {
     this.d += this.speed * dt;
     const rows = this.seg.rows;
     for (let k = 0; k < rows.length; k++) if (rows[k].moving) rows[k].z -= OBSTACLE.motoSpeed * dt;
-    if (this.power.flashT > 0 && this.turn === 'pending') this.flashSteer();
+    if (this.power.flashT > 0 && this.turn === 'pending') flashSteer(this);
     if (this.turn === 'pending' && this.d >= COMMIT_D) this.commit();
-    if (this.phase === 'arc') return;
+    if ((this.turn === 'left' || this.turn === 'right') && this.d >= ARC_D) return this.startArc();
     if (this.seg.deadEnd && hitsWall(this.d - ENTRY_D, culDeSacWallZ())) return this.crash('wall');
     if (this.turn === 'crash' && hitsWall(this.d, P + HALF_W)) return this.crash('wall');
     if (this.turn === 'straight' && this.d >= P) {
@@ -201,43 +213,28 @@ export class RunSim {
     if (got) this.onCoin?.(got);
   }
 
-  /** Flash: drift to the route lane before the junction (spec §11). */
-  private flashSteer(): void {
-    const g = this.seg.guide.lane;
-    if (g === null || this.laneA !== this.laneB || g === this.laneA || this.d < P - FLOW.flashLaneLookAhead) return;
-    this.apply(g < this.laneA ? 'left' : 'right');
-  }
   private commit(): void {
-    const { result, heading } = commitTurn(this.seed, this.seg, this.laneNow);
-    this.turn = result;
+    const { result, heading } = commitTurn(this.seed, this.seg, this.armed);
+    this.turn = result; this.turnBuffer = null;
     if (result === 'crash') return;
     this.next = makeSeg(this.seg.far, heading, this.segOpts());
     this.version++;
-    if (result === 'straight') return;
-    // Bezier arc: current point -> corner on this lane's line -> lane 1 of the new street at its entry.
-    const f = FWD[this.seg.heading], r = RIGHT[this.seg.heading], f2 = FWD[heading];
-    const nx = this.seg.far.i * P, nz = this.seg.far.j * P, lat = this.latNow();
-    const a = this.arc;
-    a.t = 0; a.lat0 = lat;
-    a.x0 = nx - f.x * (P - this.d) + r.x * lat; a.z0 = nz - f.z * (P - this.d) + r.z * lat;
-    a.x1 = nx + r.x * lat; a.z1 = nz + r.z * lat;
-    a.x2 = nx + f2.x * ENTRY_D; a.z2 = nz + f2.z * ENTRY_D;
+  }
+  private startArc(): void {
+    const h = this.seg.heading;
+    this.arc.start(this.seg.far.i * P, this.seg.far.j * P, FWD[h], RIGHT[h], this.turn === 'right' ? 1 : -1, this.speed);
     this.phase = 'arc';
+    this.arc.place(this.latNow());
   }
   private stepArc(dt: number): void {
     const a = this.arc;
-    a.t = Math.min(1, a.t + dt / TURN.arcSeconds);
-    const t = a.t, u = 1 - t;
-    this.x = u * u * a.x0 + 2 * u * t * a.x1 + t * t * a.x2;
-    this.z = u * u * a.z0 + 2 * u * t * a.z1 + t * t * a.z2;
-    const tx = 2 * u * (a.x1 - a.x0) + 2 * t * (a.x2 - a.x1), tz = 2 * u * (a.z1 - a.z0) + 2 * t * (a.z2 - a.z1);
-    this.yaw = this.travelYaw = Math.atan2(tx, tz);
-    this.lat = a.lat0 * u;
-    if (t < 1) return;
+    const left = a.step(dt, this.latNow());
+    this.x = a.x; this.z = a.z; this.travelYaw = a.travelYaw; this.yaw = a.bodyYaw; this.lat = this.latNow();
+    if (left < 0) return;
     const nx = this.next!;
-    this.phase = 'run'; this.laneA = this.laneB = 1; this.laneT = 0;
+    this.phase = 'run';
     this.junctionPassed();
-    this.enter(nx.from, nx.heading, ENTRY_D, undefined, nx);
+    this.enter(nx.from, nx.heading, TURN.arcRadius + left * this.speed, undefined, nx);
     this.place();
   }
 
@@ -285,7 +282,7 @@ export class RunSim {
     this.x = s.from.i * P + f.x * this.d + r.x * this.lat;
     this.z = s.from.j * P + f.z * this.d + r.z * this.lat;
     this.travelYaw = headingYaw(s.heading);
-    this.yaw = this.travelYaw + (this.pivotT > 0 ? Math.PI * (this.pivotT / FEEL.pivotSeconds) : 0);
+    this.yaw = this.travelYaw + (this.pivotT > 0 ? Math.PI * ease(this.pivotT / FEEL.pivotSeconds) : 0);
   }
 
   /** Test hook: put the courier at distance d along the street from `from` toward `heading`. */

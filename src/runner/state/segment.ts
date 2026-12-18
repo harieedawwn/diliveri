@@ -4,7 +4,7 @@ import { GRID } from '../config/tuning';
 import { back, Edge, edgeEnds, edgeKey, edgeOf, edgeState, exits, Heading, HEADINGS, left, Node, right, sameNode, step } from '../core/grid';
 import { bestExit, bestExitToEdge, distanceBlocks, distanceToEdgeBlocks, Move } from '../core/router';
 import { dropLaneOf, ObstacleKind, PickupKind, spawnSegment } from '../core/spawner';
-import { ExitSet, Lane, resolveTurn } from '../core/turns';
+import { ExitSet, Lane, laneForMove, resolveAtCommit, Side } from '../core/turns';
 
 export const P = GRID.pitch;
 export const HALF_W = GRID.streetWidth / 2;
@@ -22,17 +22,7 @@ export interface Seg {
   rows: SimRow[]; pickups: SimPickup[]; coins: SimCoin[]; deadEnd: boolean; guide: Guide; blocks: number;
 }
 
-const LANE_FOR: Record<Exclude<Move, 'back'>, Lane> = { left: 0, straight: 1, right: 2 };
 const toExitSet = (e: ExitSet): ExitSet => ({ left: e.left, straight: e.straight, right: e.right });
-
-/** Lane that produces `move` at a node with these exits (natural lane first). */
-export function laneForMove(ex: ExitSet, move: Move): Lane | null {
-  if (move === 'back') return null;
-  const natural = LANE_FOR[move];
-  if (resolveTurn(ex, natural) === move) return natural;
-  for (const l of [0, 1, 2] as Lane[]) if (resolveTurn(ex, l) === move) return l;
-  return null;
-}
 
 /** Route guide at `node`. With an order edge the target is the street itself (a turn onto it at its end node). */
 export function guideAt(seed: number, node: Node, heading: Heading, dest: Node, edge: Edge | null = null): Guide {
@@ -74,9 +64,11 @@ export function makeSeg(from: Node, heading: Heading, o: SegOpts): Seg {
   return { from, heading, far, edge, key, dir, rows, pickups, coins, deadEnd, guide, blocks: blocksTo(o.seed, far, o.dest, o.edge ?? null) };
 }
 
-/** Result at the commit line for the lane the courier is in. */
-export function commitTurn(seed: number, seg: Seg, lane: Lane): { result: ReturnType<typeof resolveTurn>; heading: Heading } {
-  const result = resolveTurn(toExitSet(exits(seed, seg.far, seg.heading)), lane);
+/** Exits at the junction ahead (none at a dead end: its wall comes first). */
+export const segExits = (seed: number, seg: Seg): ExitSet => (seg.deadEnd ? { left: false, straight: false, right: false } : toExitSet(exits(seed, seg.far, seg.heading)));
+/** Result at the commit line for the armed turn (spec v2 §3/§5). */
+export function commitTurn(seed: number, seg: Seg, armed: Side | null): { result: ReturnType<typeof resolveAtCommit>; heading: Heading } {
+  const result = resolveAtCommit(toExitSet(exits(seed, seg.far, seg.heading)), armed);
   const heading = result === 'left' ? left(seg.heading) : result === 'right' ? right(seg.heading) : seg.heading;
   return { result, heading };
 }

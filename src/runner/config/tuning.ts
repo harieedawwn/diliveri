@@ -25,8 +25,14 @@ export const GRID = {
 /** §5 Turns */
 export const TURN = {
   commitBeforeCenter: 7, // commit line distance before node centre
-  arcSeconds: 0.4, // turning arc duration, controls locked
-  cameraYawSeconds: 0.35, // camera yaw time for 90 degrees
+  arcSeconds: 0.34, // v2 §3: quarter-circle arc time at base speed (shorter at speed); lanes stay free during it
+  arcRadius: 4.5, // m, arc radius of the middle lane; edge lanes are concentric (±laneWidth), so the lane is kept
+  arcMinSeconds: 0.2, // floor of the arc time at top speed
+  bodyLead: 0.35, // courier yaw leads the path by this share of the arc
+  preArmMeters: 60, // v2 §3: pre-arm reach before the commit line (edge lane, swipe toward the exit)
+  blinkBeforeCommit: 4, // m: armed-turn blinker arrow, in the edge lane before the commit line
+  blinkHz: 3,
+  blinkScale: 1.25,
 } as const;
 
 /** §6 Route guidance */
@@ -150,29 +156,55 @@ export const FEEL = {
   laneLerpSeconds: 0.12, // lateral move between lanes
   fastFallSpeed: 22, // m/s downward when swiping down in the air
   grazeCooldown: 0.35, // s: one graze event is not counted twice
-  animSpeedMin: 5, // rig gait speed at run start (m/s fed to the anim controller)
-  animSpeedMax: 7, // cap: run clip playback stops speeding up here
   pivotSeconds: 0.35, // U-turn body pivot
 } as const;
 
 export const CAMERA = {
-  fov: 62, // vertical fallback; the live value is derived from hFov (see CameraRig)
-  hFov: 33, // deg, target HORIZONTAL fov in portrait: keeps tall 20:9 phones from becoming a tunnel
-  fovMin: 56, // deg, clamp of the derived vertical fov
-  fovMax: 68,
-  back: 5.6, // m behind the courier
-  height: 3.3, // m above ground
-  lookAhead: 9, // m in front, at lookHeight
-  lookHeight: 1.1,
-  lateralFollow: 0.65, // share of the courier's lane offset the camera follows
-  lateralLambda: 9, // damping of that follow
+  // P16 framing vs docs/ref/subway/camera-portrait-3up.jpg, projected with the LOOK.bend drop at 390x844 / 360x800:
+  // courier middle 78 / 77 % of screen height, 11.6 / 11.3 % tall (~1/8.6), far road (90 m) at 29 % from top,
+  // 3 lanes 1.54x the screen width at the courier. Our 3 m lanes are wide for a 1.7 m courier, so 1/7 tall and
+  // lanes = width cannot both hold at a 0.46 aspect; this keeps the courier big and the side lanes on screen.
+  fov: 57, // vertical fallback; the live value is derived from hFov (see CameraRig)
+  hFov: 28, // deg, target HORIZONTAL fov in portrait
+  fovMin: 46, // deg, clamp of the derived vertical fov
+  fovMax: 70, // deg, research round 2: cap vertical fov at ~70, pull back instead of widening
+  back: 9.5, // m behind the courier
+  height: 8, // m above ground (no bounce on jumps)
+  lookAhead: 4, // m in front, at lookHeight
+  lookHeight: 3,
+  slideDip: 0.35, // m, small damped camera dip while sliding
+  dipLambda: 8,
+  lateralFollow: 0.6, // share of the courier's lane offset the camera follows
+  lateralLambda: 7, // damping of that follow
+  yawOmega: 15, // rad/s, critically damped yaw spring (~0.3 s to settle a 90° turn)
+  rollPerYawRate: 0.03, // rad of roll per rad/s of camera yaw rate (into the turn)
+  rollMax: 0.07, // rad (~4°)
+  fovSpeedKick: 4, // deg added from base speed to the speed cap
+  fovFlashKick: 5, // deg added while Flash is active
+  fovLambda: 4,
   shakeAmp: 0.18, // m, graze shake
   shakeSeconds: 0.25,
-  fogNear: 34,
-  fogFar: 96,
-  far: 140,
+  fogNear: 44, // camera sits ~13 m from the courier
+  fogFar: 106,
+  far: 150,
 } as const;
 
+
+/** P16 animation feel (spec v2 Animation). Fades in seconds. */
+export const ANIM = {
+  maxDelta: 0.1, // mixer delta clamp
+  fadeFast: 0.08, // into jump / slide
+  fade: 0.12, // air, tier switch
+  fadeSlow: 0.15, // landing / slide exit back to the run
+  worldPerCharSpeed: 4.5, // world m/s per character m/s: the city is scaled up vs the rig, so 12 m/s plays the run clip at 1x
+  jogBelow: 2.2, // character m/s: below this the jog clip, above the run clip (hysteresis below)
+  tierHysteresis: 0.15,
+  maxTimeScale: 1.8, // never over-scale a clip past this; switch tier or accept slide
+  jumpStartScale: 1.2, // jump_start played faster (the air time is short)
+  laneLean: 0.35, // lane-change lean as turning-rate equivalent per m/s of lateral speed (fed to the post-mixer lean)
+  tossSeconds: 0.45, // procedural delivery toss (right arm)
+  tossArm: 1.1, // rad, arm swing at the toss peak
+} as const;
 
 /** P09 delivery loop and UI timing (not in the spec; tuned by hand). */
 export const FLOW = {

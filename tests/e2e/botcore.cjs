@@ -1,5 +1,6 @@
 // Scripted courier bot (classic script: loaded by node via require, and injected into the page as-is).
 // botStep(sim, K) steers by sim.seg.guide (core/router) and dodges by reading sim.seg.rows. No allocation limits here.
+// Turns are swipe-turns (spec v2 §3): inside the turn window it swipes toward the route exit and changes no lanes.
 // K = { entry, pitch, cls: {kind: 'low'|'overhead'|'full'}, motoSpeed, exitsOf(sim) -> {left, straight, right}, dropAhead?(sim) -> {lane, z} | null }
 function botStep(sim, K) {
   if (sim.phase !== 'run' || sim.idle) return;
@@ -25,6 +26,19 @@ function botStep(sim, K) {
   // U-turn when the destination is behind us (once per segment, only with charges); never past an undelivered drop
   if (seg.guide.move === 'back' && !(drop && drop.z > z - 5) && sim.charges > 0 && sim.turn === 'pending' && sim.pivotT <= 0 && sim.d > K.entry + 12 && sim.d < K.entry + 40) {
     sim.input('uturn');
+    return;
+  }
+  // Swipe-turn: inside the obstacle-free turn window, swipe toward the route exit once; no lane changes there.
+  const toC = sim.toCommit;
+  if (sim.turn === 'pending' && toC >= 0 && toC <= sim.window && !seg.deadEnd) {
+    const e = K.exitsOf(sim);
+    let m = seg.guide.move;
+    if (m !== 'left' && m !== 'right' && m !== 'straight') m = e.straight ? 'straight' : e.left ? 'left' : 'right'; // no route: avoid the wall
+    if ((m === 'left' || m === 'right') && sim.armed !== m && !sim.turnBuffer) sim.input(m);
+    if (low && !sim.airborne) {
+      const t = (low.z + low.len / 2 - z) / Math.max(1, v);
+      if (t <= 0.36 && t > -0.05) sim.input('jump');
+    }
     return;
   }
   // Lane choice: dodge first, else the route lane when a junction is near.

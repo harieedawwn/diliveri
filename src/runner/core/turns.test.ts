@@ -1,20 +1,51 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ExitSet, Lane, resolveTurn, TurnResult } from './turns';
+import { ExitSet, Lane, laneForMove, onSwipe, resolveAtCommit, Side, SwipeCtx, SwipeOutcome, TurnResult } from './turns';
 
 const E = (s: string): ExitSet => ({ left: s.includes('L'), straight: s.includes('S'), right: s.includes('R') });
-const rows: Array<[string, [TurnResult, TurnResult, TurnResult]]> = [
-  ['LSR', ['left', 'straight', 'right']],
-  ['LR', ['left', 'crash', 'right']],
-  ['SL', ['left', 'straight', 'straight']],
-  ['SR', ['straight', 'straight', 'right']],
-  ['L', ['left', 'left', 'left']],
-  ['R', ['right', 'right', 'right']],
-  ['S', ['straight', 'straight', 'straight']],
+const W = 20, PRE = 60;
+const ctx = (exits: string, lane: Lane, toCommit: number, armed: Side | null = null, grounded = true): SwipeCtx =>
+  ({ exits: E(exits), lane, toCommit, window: W, preArm: PRE, armed, grounded });
+
+test('commit: no input goes straight when open, follows a corner, crashes on a T-stem', () => {
+  const rows: Array<[string, TurnResult]> = [['LSR', 'straight'], ['SL', 'straight'], ['SR', 'straight'], ['S', 'straight'], ['L', 'left'], ['R', 'right'], ['LR', 'crash'], ['', 'crash']];
+  for (const [e, want] of rows) assert.equal(resolveAtCommit(E(e), null), want, e);
+});
+test('commit: an armed turn wins when its exit is open', () => {
+  assert.equal(resolveAtCommit(E('LSR'), 'left'), 'left');
+  assert.equal(resolveAtCommit(E('LR'), 'right'), 'right');
+  assert.equal(resolveAtCommit(E('SR'), 'left'), 'straight'); // stale arm toward a wall is ignored
+});
+
+// Table: lane x exits x swipe timing (window / pre-arm / far) -> outcome
+const T: Array<[string, Lane, number, Side, Side | null, SwipeOutcome]> = [
+  // inside the window: any lane turns toward an open exit
+  ['LSR', 0, 10, 'left', null, 'arm'], ['LSR', 1, 10, 'left', null, 'arm'], ['LSR', 2, 10, 'left', null, 'arm'],
+  ['LSR', 1, 10, 'right', null, 'arm'], ['LR', 1, 5, 'right', null, 'arm'], ['R', 0, 2, 'right', null, 'arm'],
+  // inside the window toward a side with no exit: lane change
+  ['SR', 1, 10, 'left', null, 'lane'], ['S', 2, 10, 'left', null, 'lane'],
+  // armed one way, swipe to the other open exit inside the window: re-arm; toward no exit: disarm + lane change
+  ['LSR', 1, 10, 'right', 'left', 'arm'], ['SL', 0, 10, 'right', 'left', 'disarm'],
+  // same direction again: nothing
+  ['LSR', 0, 10, 'left', 'left', 'none'],
+  // pre-arm zone: only from the edge lane next to the exit
+  ['LSR', 0, 45, 'left', null, 'arm'], ['LSR', 1, 45, 'left', null, 'lane'], ['LSR', 2, 45, 'right', null, 'arm'],
+  ['S', 0, 45, 'left', null, 'lane'], ['LSR', 0, 45, 'right', 'left', 'disarm'],
+  // beyond pre-arm reach or past the commit line: always a lane change
+  ['LSR', 0, 61, 'left', null, 'lane'], ['LSR', 0, -1, 'left', null, 'lane'],
 ];
-for (const [exits, want] of rows) {
-  test(`turn table: ${exits}`, () => {
-    for (const lane of [0, 1, 2] as Lane[]) assert.equal(resolveTurn(E(exits), lane), want[lane], `lane ${lane}`);
-  });
+for (const [e, lane, d, dir, armed, want] of T) {
+  test(`swipe ${dir} · ${e} · lane ${lane} · ${d} m · armed ${armed}`, () => assert.equal(onSwipe(ctx(e, lane, d, armed), dir), want));
 }
-test('no exit crashes', () => assert.equal(resolveTurn(E(''), 1), 'crash'));
+test('swipe in the air inside the window is buffered', () => {
+  assert.equal(onSwipe(ctx('LSR', 1, 10, null, false), 'left'), 'buffer');
+  assert.equal(onSwipe(ctx('LSR', 0, 45, null, false), 'left'), 'arm'); // pre-arm needs no ground
+});
+test('route lane = edge lane on the turn side', () => {
+  assert.equal(laneForMove(E('LSR'), 'left'), 0);
+  assert.equal(laneForMove(E('LSR'), 'straight'), 1);
+  assert.equal(laneForMove(E('LSR'), 'right'), 2);
+  assert.equal(laneForMove(E('LR'), 'straight'), null);
+  assert.equal(laneForMove(E('L'), 'left'), 0);
+  assert.equal(laneForMove(E('LSR'), 'back'), null);
+});
