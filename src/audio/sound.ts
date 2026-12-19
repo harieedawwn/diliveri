@@ -101,6 +101,10 @@ class SoundEngine {
     this.ensureMechNodes();
   }
 
+  /** Page hidden / backgrounded: stop the audio clock so nothing plays or drifts (resumeContext undoes it). */
+  suspend(): void { try { void this.ctx?.suspend(); } catch { /* ignore */ } }
+  resumeContext(): void { try { if (this.ctx?.state === 'suspended') void this.ctx.resume(); } catch { /* ignore */ } }
+
   unlock(): void {
     if (typeof window === 'undefined') return;
     const nav = navigator as Navigator & {

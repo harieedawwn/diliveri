@@ -4,6 +4,7 @@ import type { Game } from '../systems/Game';
 import { useRunStore } from '../state/store';
 import { Btn } from './Kit';
 import { KitIcon } from './KitIcon';
+import { FullscreenButton } from './FullscreenButton';
 import { SettingsRows } from './SettingsScreen';
 
 const T = VI.runner;
@@ -27,6 +28,7 @@ export function PauseScreen({ game, onToMain }: { game: Game; onToMain: () => vo
         <h2 className="ui-h ui-h2" style={{ ['--i' as string]: 0 }}>{T.pauseTitle}</h2>
         <Btn size="xl" className="ui-wide" data-testid="resume" style={{ ['--i' as string]: 1 }} onClick={() => { game.sfx('button'); patch({ paused: false }); }}>{T.resume}</Btn>
         <SettingsRows game={game} from={2} />
+        <FullscreenButton style={{ ['--i' as string]: 3 }} />
         <Btn tone="sec" className="ui-wide" data-testid="to-main" style={{ ['--i' as string]: 4 }} onClick={() => { game.sfx('button'); onToMain(); }}>{T.toMain}</Btn>
       </div>
     </div>

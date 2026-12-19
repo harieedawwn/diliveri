@@ -1,0 +1,16 @@
+{
+  "name": "Diliveri",
+  "short_name": "Diliveri",
+  "description": "Trò chơi giao hàng 3D cách điệu trong một khu phố chiều muộn.",
+  "start_url": ".",
+  "scope": ".",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#e9d9c2",
+  "theme_color": "#e9d9c2",
+  "lang": "vi",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

@@ -9,6 +9,8 @@ import { Btn } from './Kit';
 import { KitIcon } from './KitIcon';
 import { panelMoving } from './menuSync';
 import { MO } from './motion';
+import { InAppBanner, IosHint } from './InAppBanner';
+import { isIOS, isStandalone } from '../platform/env';
 
 const T = VI.runner;
 
@@ -40,6 +42,7 @@ export function MainScreen({ game }: { game: Game }) {
   };
   return (
     <div className="ui-screen" data-testid="main">
+      <div className="ui-banners"><InAppBanner /><IosHint show={!!lastRun && isIOS() && !isStandalone()} /></div>
       <div className="ui-logo"><KitIcon name="logo" size={150} alt={VI.brand} /></div>
       <div className="ui-spacer" />
       {choosing ? (

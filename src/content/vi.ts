@@ -6,6 +6,16 @@
 export const VI = {
   brand: 'Diliveri',
 
+  platform: {
+    rotate: 'Xoay dọc để chơi',
+    reload: 'Chạm để tải lại',
+    inApp: 'Mở bằng Chrome/Safari (bấm ••• góc trên) để toàn màn hình và mượt hơn',
+    iosHint: 'Thêm vào màn hình chính để chơi toàn màn hình',
+    dismiss: 'Đóng',
+    fullscreenOn: 'Toàn màn hình',
+    fullscreenOff: 'Thoát toàn màn hình',
+  },
+
   hud: { currencySuffix: 'đ' },
 
   runner: {

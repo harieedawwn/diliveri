@@ -21,3 +21,4 @@
 - 2026-12-18 P23: lane-based turning (two swipes from the middle), no road markers, placement rules table + themes + set pieces with property tests, collision audit per kind (clearRouteLane bug fixed), Slowmo = tip pause only, drop zone ground decal + short veil.
 - 2026-12-18 P24: quiet run HUD (no centre pop-ups), wordless turn card with `…`, loading screen with real progress (warm 0.4 s, Fast 4G 5.6 s), picker camera travels between fixed couriers at 3/4, walk_phone arm guard.
 - P25: fixed frozen courier (CourierRigHost re-mounted a disposed rig when onRigReady changed); removed left-arm post-mixer fix; e2e courier-anim.
+- 2026-12-19 P26: platform shell — first-tap fullscreen + portrait lock + audio unlock, rotate overlay, Zalo/FB banner, iOS hint, pause/audio on hide, context-lost reload, manifest + service worker; e2e platform.spec.

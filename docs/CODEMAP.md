@@ -2,9 +2,9 @@
 Format: path (under src/) · lines · purpose · exports. Tests sit beside: character/animController runner/anim/locomotion runner/art/streetLayout runner/core/coins runner/core/collision runner/core/economy runner/core/grid runner/core/gridMix runner/core/hash runner/core/orders runner/core/patterns/patterns runner/core/patterns/rules runner/core/save runner/core/spawner runner/core/turns runner/nav/route runner/scene/cameraLimits runner/scene/menu/menuPlan runner/scene/menu/menuWalker runner/state/RunSim runner/state/obstacleHits runner/state/segStore runner/state/turning runner/systems/Game runner/systems/powerups runner/ui/turnLabel
 
 App.tsx · 6 ·  · App
-audio/sound.ts · 663 · Soft synthesized WebAudio sound events for Diliveri. · SoundEvent, sound
-character/CourierRigHost.tsx · 51 ·  · CourierRigHostProps, CourierRigHost
-character/GltfCourierRig.ts · 287 ·  · GltfCourierRig
+audio/sound.ts · 667 · Soft synthesized WebAudio sound events for Diliveri. · SoundEvent, sound
+character/CourierRigHost.tsx · 52 ·  · CourierRigHostProps, CourierRigHost
+character/GltfCourierRig.ts · 286 ·  · GltfCourierRig
 character/MechExoFrame.ts · 391 ·  · MechBoneAnchors, MechExoFrame
 character/VanRig.ts · 564 ·  · VanRigPose, VanRigHandle, createVanRig
 character/VehicleRigs.ts · 739 ·  · VehicleVisualState, VehicleRig, BicycleRig, MotorbikeRig
@@ -12,15 +12,15 @@ character/animController.ts · 228 ·  · OverlayClip, CourierAnimController, co
 character/boneOverrides.ts · 257 ·  · CourierBoneOverrides, collectRigBones, type RigBones
 character/courierAttachments.ts · 197 ·  · ResourceTracker, createContactShadow, buildMechAdapters, createCarriedParcels, createGravBootGlows
 character/gaitMath.ts · 65 ·  · GaitWeights, computeGaitWeights, computeEffectiveStride, computeGaitCycleRate
-character/menuLook.ts · 86 · Menu-scene extras on one courier (P22, art kit v3): the PROP_PHONE node (hidden on load, scaled in/out with · MenuLook
+character/menuLook.ts · 67 · Menu-scene extras on one courier (P22, art kit v3): the PROP_PHONE node (hidden on load, scaled in/out with · MenuLook
 character/models.ts · 88 ·  · CourierModelId, CourierModelSpec, ClipMeta, COURIER_MODELS, CLIPS_META, CourierClipName, getCourierModelSpec, getCourierModelUrl, …
 character/poseLayers.ts · 149 ·  · AddBoneEulerFn, SlerpRestEulerFn, WingLagState, applySeatedVehiclePose, applyGravbootsSkaterPose, applyGlideWingPose
 character/rigBones.ts · 61 ·  · RigBones, BONE_NAMES, collectRigBones
 character/softTexture.ts · 14 ·  · createSoftRadialTexture
 character/types.ts · 102 ·  · CharacterMotionSnapshot, CharacterRig, CourierGender, MenuClip, OneShotClip, VehicleKind, RoadsideIncidentType
-content/vi.ts · 80 · Nguồn chữ duy nhất cho giao diện người chơi. Giọng: ngắn, khô, bình thản (docs/bible.md). · VI, formatMoney
-index.css · 40 · 
-main.tsx · 6 · 
+content/vi.ts · 90 · Nguồn chữ duy nhất cho giao diện người chơi. Giọng: ngắn, khô, bình thản (docs/bible.md). · VI, formatMoney
+index.css · 41 · 
+main.tsx · 19 · 
 runner/RunnerApp.tsx · 106 · Runner root: canvas + input + screens. ?seed=123 fixes the city, ?debug=1 shows hitboxes and the perf line. · RunnerApp
 runner/anim/locomotion.ts · 26 · Run playback from speed (spec v2 Animation): world speed -> character speed -> clip time scale from the clip's · Tier, charSpeed, pickTier, tierTimeScale, footSlide
 runner/anim/safeCrossFade.ts · 17 · The only way clips change (spec v2 Animation; research round 2): enable, full weight, effective time scale and · safeCrossFade
@@ -64,6 +64,14 @@ runner/input/gestures.ts · 68 · Swipe / double-tap / keyboard -> runner action
 runner/nav/drawMinimap.ts · 79 · Minimap painter (spec v2 §6): heading-up 2D canvas. Called from a throttled loop, reads plain numbers, no Reac · MapView, ahead, drawMinimap
 runner/nav/feed.ts · 24 · Shared per-sim navigation cache: the turn card and the minimap read the same plan, recomputed only when the se · NavFeed, navFor
 runner/nav/route.ts · 31 · Turn-by-turn guidance for the HUD turn card and the minimap route line (spec v2 §6). Pure: no React, no three. · NavAction, NavInput, NavPlan, planRoute, roundedMeters
+runner/platform/PlatformOverlays.tsx · 19 · Overlays above the whole game: rotate prompt + "tap to reload" after WebGL context loss. · PlatformOverlays
+runner/platform/env.ts · 17 · Environment detection (spec v6 "Platform shell"). Pure reads of navigator/window; every call is safe in SSR/te · isZalo, isFbIab, isInApp, isIOS, isStandalone, isCoarse, flag, setFlag
+runner/platform/firstTap.ts · 20 · The first tap (and every BẮT ĐẦU): fullscreen request + AudioContext resume, both synchronous inside the gestu · onUserGesture, installFirstTap
+runner/platform/fullscreen.ts · 33 · Fullscreen + portrait lock: progressive enhancement, all errors swallowed (no lock in WebViews/iOS, no Fullscr · canFullscreen, isFullscreen, requestFullscreen, exitFullscreen, toggleFullscreen, lockPortrait, onFullscreenChange
+runner/platform/lifecycle.ts · 35 · Pause the run + silence audio when the page is hidden/backgrounded; handle context loss and fullscreen exit. · pauseRun, installLifecycle
+runner/platform/orientation.ts · 16 · Landscape on a touch device => "Xoay dọc để chơi" overlay + pause (spec v6). · isLandscapeTouch, onOrientation
+runner/platform/platformStore.ts · 15 · Platform UI state (zustand): overlays that sit above the whole game. · usePlatform
+runner/platform/sw.ts · 6 · Service worker registration (vite-plugin-pwa, autoUpdate). Harmless where unsupported (iOS WKWebView) or in de · registerSW
 runner/scene/ArtPool.ts · 30 · Object pool over the art registry: objects are created once per (kind, variant) and reused. · ArtPool
 runner/scene/CameraRig.ts · 56 · Portrait close chase camera (v3; logic from P16): low and close behind the courier, yaw trails the travel dire · CameraRig
 runner/scene/PieceFade.ts · 51 · 0.35 s fade-in for street pieces that enter the pool inside the visible range (spec v4 "World streaming"). · PieceFade
@@ -92,15 +100,18 @@ runner/systems/events.ts · 38 · Per-frame world events checked by RunSim: deli
 runner/systems/powerups.ts · 48 · Pickup timers (spec §11). Pure; RunSim owns one instance and ticks it with scaled time. · Upgrades, Powerups
 runner/systems/types.ts · 4 · Type re-exports so UI and store import one place.
 runner/ui/EndRun.tsx · 64 · End of run = money count, nothing else (spec v3 "End of run"). The courier falls and the HUD fades (RunnerApp) · EndRun
+runner/ui/FullscreenButton.tsx · 13 · Fullscreen toggle (spec v6). Rendered only where the Fullscreen API exists; placed in the pause panel (P27 add · FullscreenButton
 runner/ui/Hud.tsx · 59 · Run HUD: top band = pause · tip pill with draining bar · cash pill; under it the minimap frame and the turn ca · Hud
+runner/ui/InAppBanner.tsx · 24 · Zalo / Facebook in-app browser banner (main screen) and the iOS "add to home screen" hint (after the first run · InAppBanner, IosHint
 runner/ui/Kit.tsx · 35 · Small shared UI pieces (docs/DESIGN.md): button, cash pill, screen header. Icons come from the kit (KitIcon) o · Btn, CashPill, ScreenTitle
 runner/ui/KitIcon.tsx · 27 · Gemini UI kit images (docs/spec/ui-kit.md): the ONLY source of 2D art. 1x/2x webp from public/assets/ui, sized · KitIcon, preloadKit
-runner/ui/MainScreen.tsx · 71 · Main tab: kit logo, last-run line and the big BẮT ĐẦU button. It opens the order choice sheet (2 tickets); · TicketBody, MainScreen
+runner/ui/MainScreen.tsx · 74 · Main tab: kit logo, last-run line and the big BẮT ĐẦU button. It opens the order choice sheet (2 tickets); · TicketBody, MainScreen
 runner/ui/Minimap.tsx · 62 · Minimap (spec v2 §6): canvas redrawn ~20 fps from refs, not React state. Press-and-hold enlarges it and slows  · mapSize, Minimap
 runner/ui/OrdersScreen.tsx · 44 · ĐƠN tab: the tickets in full (pay, tip, trait note) and the last run's receipt. · OrdersScreen
-runner/ui/Overlays.tsx · 35 · Delivery toast (kit "Đã giao" stamp + amount near the top, never stops the run) and the pause panel. · DeliveredToast, PauseScreen
+runner/ui/Overlays.tsx · 37 · Delivery toast (kit "Đã giao" stamp + amount near the top, never stops the run) and the pause panel. · DeliveredToast, PauseScreen
 runner/ui/PickerScreen.tsx · 42 · NHÂN VẬT tab: UI only. The 3D couriers stand in the street (P22 reads useMenu: mode 'picker' + preview). · PickerScreen
 runner/ui/Presence.tsx · 34 · Mount/unmount with an exit animation, and a keyed screen switch that lets the old screen leave while the new o · Presence, ScreenSwitch
+runner/ui/RotateOverlay.tsx · 14 · "Xoay dọc để chơi": full-viewport kit surface, plain text only (spec v6). The run is paused by platform/lifecy · RotateOverlay
 runner/ui/SettingsScreen.tsx · 53 · CÀI ĐẶT tab + the same rows inside the pause panel: sound on/off, minimap corner. · SettingsRows, SettingsScreen
 runner/ui/Shell.tsx · 59 · Menu shell (spec v4 UI direction v2): cash pill top-right, one tab screen at a time (cross-switch), floating b · Shell
 runner/ui/ShopScreen.tsx · 47 · NÂNG CẤP tab: one card per power-up: large kit art, name, note, level pips, seconds, price button. · ShopScreen
@@ -113,5 +124,6 @@ runner/ui/motion.ts · 47 · One small motion helper for the runner UI (spec v3 
 runner/ui/turnLabel.ts · 6 · The distance label under the turn-card icon: `…` when the next action is farther than 150 m (spec v5). · FAR_M, distLabel
 styles/hud.css · 62 · Run HUD (spec v2 §6 + v4 UI direction v2): cream pills on the 3D scene, kit icons, transform-only meters.
 styles/kit.css · 98 · UI kit v2 (docs/DESIGN.md): cream surfaces, hairlines, soft layered shadows, tangerine primary. No text stroke
-styles/screens.css · 127 · Menu screens (spec v4 UI direction v2). Portrait first, 360 px minimum, safe areas, 44 px targets.
+styles/screens.css · 135 · Menu screens (spec v4 UI direction v2). Portrait first, 360 px minimum, safe areas, 44 px targets.
 styles/tokens.css · 43 · Diliveri UI tokens, direction v2 (spec v4 "UI direction v2"; docs/DESIGN.md). Change here, nowhere else.
+vite-pwa.d.ts · 4 · 
