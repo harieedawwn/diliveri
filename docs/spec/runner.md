@@ -252,3 +252,48 @@ One clean loading screen at start (kit logo + thin progress bar on the cream bac
 ## Menu fixes
 - `walk_phone`: the left arm sticks out sideways; bring it in to a relaxed swing close to the body (post-mixer bone correction for the menu clip; a Blender fix can come later).
 - Picker: both couriers stay on their own marks; the CAMERA moves to the chosen one (~0.9 s ease-in-out) at a gentle 3/4 angle (20–30° off front, slightly below eye level), not head-on; no walking to the centre.
+
+---
+# v6 changes (2026-12-19): platform shell, graphics tiers, permanent performance guard
+Research: `docs/spec/notes.md` "research round 3 — mobile perf & Zalo". These OVERRIDE earlier sections.
+
+## Platform shell (Zalo first)
+- Zalo/Facebook open links in Android System WebView / iOS WKWebView: no orientation lock anywhere there, no Fullscreen API on iOS, unreliable on Android WebView. Zalo Mini App is NOT an option (Zalo bans standalone games). So fullscreen and portrait lock are progressive enhancements:
+  - Viewport: `width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover`; `html, body { height: 100dvh; overflow: hidden; touch-action: none }`; HUD padded with `env(safe-area-inset-*)`.
+  - **First tap** (loading-screen tap or `BẮT ĐẦU`): synchronously `requestFullscreen({navigationUI:'hide'})` when `document.fullscreenEnabled`, then `screen.orientation.lock('portrait-primary')` inside its `.then`, all errors swallowed. Re-request on every `BẮT ĐẦU` if fullscreen was left. If fullscreen exits mid-run → pause + small "Tiếp tục" button.
+  - A fullscreen toggle button (Settings + pause panel) shown only when `document.fullscreenEnabled`.
+  - Landscape on a touch device (`(orientation: landscape) and (pointer: coarse)` or `screen.orientation.type` landscape) → full-viewport "Xoay dọc để chơi" overlay (kit-styled, no hand-drawn art: text + the phone emoji is NOT allowed; use plain text) and the run pauses.
+  - In-app browser detected (`/zalo/i`, `FBAN|FBAV|FB_IAB|Messenger`): a dismissible one-line banner on the main screen: "Mở bằng Chrome/Safari (bấm ••• góc trên) để toàn màn hình và mượt hơn". Never auto-redirect.
+  - iOS Safari (not standalone): after the first run, a dismissible hint "Thêm vào màn hình chính để chơi toàn màn hình". Web manifest `display: standalone`, `orientation: portrait-primary`, kit icon.
+- Robustness: one shared AudioContext resumed synchronously in the first tap (`navigator.audioSession.type='playback'` when available); pause loop + audio on `visibilitychange`/`pagehide`; `webglcontextlost` → preventDefault, save, show "Chạm để tải lại"; all storage access already try/catch.
+- Service worker (vite-plugin-pwa, generateSW, autoUpdate): CacheFirst for hashed JS/GLB/WASM/fonts/ui images, NetworkFirst for index.html; works in Chrome/Android WebView; harmless where unsupported.
+
+## Graphics tiers: Tự động · Thấp · Trung bình · Cao (Settings "Đồ họa")
+| Knob | Thấp | Trung bình | Cao |
+|---|---|---|---|
+| DPR cap | 1.0 | 1.5 | 2.0 |
+| antialias (context flag) | off | off | on |
+| gl flags | alpha false, stencil false, preserveDrawingBuffer false (all tiers) | | |
+| precision | mediump (visual check; fallback highp) | highp | highp |
+| powerPreference | default | high-performance | high-performance |
+| courier shadow | blob decal (no shadow map) | PCFShadowMap 512, tight frustum | PCFShadowMap 1024 if budget allows, else 512 |
+| fog / camera far / pool depth | ~0.65× | ~0.85× | 1.0× |
+| decorative props (scooters, plants, lanterns, awnings) | ~40 % | ~75 % | 100 % |
+| glow cards | gameplay only (pickups, drop zone, moto headlight) | near + reduced | full |
+| street material | MeshLambert | MeshLambert far / Standard near | current |
+| texture filtering | bilinear mips, aniso 1 | bilinear, road aniso 2 | trilinear, road aniso 4 |
+| frame cap | 30 fps | 60 (auto 30 on thermal ratchet / iOS Low Power) | 60 |
+| inactive courier mixer | paused | paused | paused |
+Gameplay (obstacles, hitboxes, speeds) is identical on every tier. Knobs live in `config/gfxTiers.ts` (one table); code reads only the table.
+- **Auto** (default): seed from self-hosted `@pmndrs/detect-gpu` benchmarks (BLOCKLISTED/tier 0–1 → Thấp, 2 → Trung bình, 3 → Cao, FALLBACK/failed → Trung bình), capped at Trung bình inside Zalo/FB WebViews; 500 ms rAF cadence probe at boot (≈33 ms cadence → treat as 30 Hz capped, don't downgrade for it). Runtime governor: ignore first 30 frames; rolling frame-time buffer (typed array, no allocations); sustained slow frames → step down live knobs immediately (glow → props/fog → shadow); DPR and context flags change only between runs; at most one upgrade between runs after a clean run; once throttled in a session, no auto-upgrade (thermal ratchet). Cache the settled auto tier per build version.
+- Manual choice disables the governor and is saved. Context-creation flags (antialias, precision, powerPreference) apply after a reload; the Settings row says "áp dụng khi mở lại game".
+- Menus: render on demand where nothing moves; never render when hidden.
+
+## DOM UI over WebGL
+No `backdrop-filter` in run HUD; HUD values updated by transient subscriptions writing `textContent` (no React re-render per frame); `contain: layout style paint` on HUD pills; transitions only on transform/opacity; no permanent `will-change`; unmount closed panels.
+
+## Performance guard (forever)
+- `perf-budgets.json` (committed) with per-tier ceilings for draw calls, triangles, textures, geometries, programs; JS heap; restart-leak deltas (0 geometries/textures, heap growth ≤ 20 %); bundle (entry JS gz, total JS gz, total GLB MB). Values come from a measured baseline + small headroom, never invented.
+- `?perf=1` exposes `window.__DILIVERI_PERF__` (snapshot, waitFrames, restartRun, setTier).
+- `npm run perf:check` = build + size-limit + `gltf-transform inspect` gate + Playwright `tests/perf-guard.spec.ts` (Chromium `--use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader`, 390×844, each tier, 3 restart cycles, CDP heap after forced GC). SwiftShader FPS is NOT a metric; only counts/leaks/heap/size.
+- Runs in CI (GitHub Actions) on every push, and the verify step runs it before every commit. Raising a budget needs a one-line reason in the commit message and in `perf-budgets.json` `"notes"`.
